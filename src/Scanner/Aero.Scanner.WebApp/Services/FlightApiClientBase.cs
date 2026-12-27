@@ -2,9 +2,27 @@ using System.Web;
 
 namespace Aero.Scanner.WebApp.Services;
 
-public abstract class FlightApiClientBase
+public abstract class FlightApiClientBase<TDto>(HttpClient client, string path)
 {
-    protected static string BuildUrl(string base_, bool includeAll, DateTime? from, DateTime? to)
+    public async Task<IReadOnlyList<TDto>> GetFlightsAsync(
+        bool includeAll = false,
+        DateTime? from = null,
+        DateTime? to = null,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            var url = BuildUrl(path, includeAll, from, to);
+            var result = await client.GetFromJsonAsync<List<TDto>>(url, ct);
+            return result ?? [];
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
+    private static string BuildUrl(string base_, bool includeAll, DateTime? from, DateTime? to)
     {
         var qs = HttpUtility.ParseQueryString(string.Empty);
         if (includeAll) qs["includeAll"] = "true";
