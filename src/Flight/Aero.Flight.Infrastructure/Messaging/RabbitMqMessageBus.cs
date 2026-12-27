@@ -1,17 +1,16 @@
 using Aero.Flight.Application.Messaging;
 using Aero.Shared.Messaging;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using RabbitMQ.Client;
 
 namespace Aero.Flight.Infrastructure.Messaging;
 
-internal sealed class RabbitMqMessageBus(IConnection connection, ILogger<RabbitMqMessageBus>? logger = null) : IMessageBus
+internal sealed class RabbitMqMessageBus(IConnection connection, ILogger<RabbitMqMessageBus> logger) : IMessageBus
 {
     public async Task<IMessagePublisher> CreatePublisherAsync(CancellationToken ct)
     {
         var channel = await connection.CreateChannelAsync(cancellationToken: ct);
-        return new RabbitMqPublisher(channel, logger ?? NullLogger<RabbitMqMessageBus>.Instance);
+        return new RabbitMqPublisher(channel, logger);
     }
 
     private sealed class RabbitMqPublisher(IChannel channel, ILogger logger) : IMessagePublisher

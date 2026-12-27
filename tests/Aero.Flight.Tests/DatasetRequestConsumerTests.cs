@@ -43,7 +43,7 @@ public class DatasetRequestConsumerTests
             .CreateConnectionAsync(Ct);
 
         var processor = new Processor();
-        using var consumer = new DatasetRequestConsumerService(connection, new RabbitMqMessageBus(connection), processor,
+        using var consumer = new DatasetRequestConsumerService(connection, new RabbitMqMessageBus(connection, NullLogger<RabbitMqMessageBus>.Instance), processor,
             NullLogger<DatasetRequestConsumerService>.Instance);
         await consumer.StartAsync(Ct);
         await consumer.ExecuteTask!;
