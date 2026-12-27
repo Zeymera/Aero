@@ -47,7 +47,7 @@ public class PassengerStatusElementValidator : IElementValidator
         }
         if (fields.Length > 6 && !IsEmptyOrOneOf(fields[6], Consts.YesNoValues))
         {
-            validationResult.AddError(ErrorCodes.PASSENGER_PROFIL_STATUS_VALUE_NOT_CORRECT, "Passenger profile status must be Y or N");
+            validationResult.AddError(ErrorCodes.PASSENGER_PROFILE_STATUS_VALUE_NOT_CORRECT, "Passenger profile status must be Y or N");
             return validationResult;
         }
         if (fields.Length > 7 && !IsEmptyOrOneOf(fields[7], Consts.YesNoValues))

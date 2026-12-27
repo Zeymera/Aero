@@ -20,7 +20,7 @@ public static class ErrorCodes
     public const string BAGGAGE_DETAILS_REQUIRED = "N_01";
 
     public const string PASSENGER_STATUS_VALUE_NOT_CORRECT = "S_01";
-    public const string PASSENGER_PROFIL_STATUS_VALUE_NOT_CORRECT = "S_02";
+    public const string PASSENGER_PROFILE_STATUS_VALUE_NOT_CORRECT = "S_02";
     public const string BAGTAG_STATUS_VALUE_NOT_CORRECT = "S_03";
     public const string AUTHORITY_TO_LOAD_VALUE_NOT_CORRECT = "S_04";
     public const string SEAT_NUMBER_NOT_CORRECT = "S_05";
