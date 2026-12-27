@@ -1,9 +1,10 @@
 ﻿using Aero.Shared.Application.Services;
+using Microsoft.Extensions.Logging;
 using System.Security.Cryptography;
 
 namespace Aero.Shared.Infrastructure.Services;
 
-public class PasswordHasherService : IPasswordHasherService
+public class PasswordHasherService(ILogger<PasswordHasherService>? logger = null) : IPasswordHasherService
 {
     private const int _saltSize = 16;
     private const int _hashSize = 32;
@@ -29,8 +30,9 @@ public class PasswordHasherService : IPasswordHasherService
             var actualHash = Rfc2898DeriveBytes.Pbkdf2(password, salt, _iterations, _algorithm, _hashSize);
             return CryptographicOperations.FixedTimeEquals(actualHash, expectedHash);
         }
-        catch
+        catch (Exception ex)
         {
+            logger?.LogError(ex, "Password verification failed because the stored hash is malformed.");
             return false;
         }
     }

@@ -15,6 +15,9 @@ namespace Aero.Flight.Web.Pages.Flights;
 public partial class FlightEditPanel : IAsyncDisposable
 {
     [Inject]
+    private ILogger<FlightEditPanel> Logger { get; set; } = null!;
+
+    [Inject]
     private PermissionsState Perms { get; set; } = null!;
 
     private bool _canUpdate;
@@ -202,8 +205,9 @@ public partial class FlightEditPanel : IAsyncDisposable
         {
             _statusColors = await Flights.GetFlightStatusColorsAsync();
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            Logger.LogError(ex, "Could not load flight status colors.");
             // Non-critical — StatusColor() falls back to Color.Success if this stays empty.
         }
     }
@@ -214,8 +218,9 @@ public partial class FlightEditPanel : IAsyncDisposable
         {
             _terminals = await LoadMetadataOptionsAsync(MetadataCatalog.RouteOf("terminals"));
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            Logger.LogError(ex, "Could not load Terminal options.");
             Snackbar.Add("Could not load Terminal options.", Severity.Warning);
         }
     }
@@ -229,7 +234,7 @@ public partial class FlightEditPanel : IAsyncDisposable
     private readonly Dictionary<string, string> _airportLabels = [];
 
     private Task<IEnumerable<string>> SearchAirportsAsync(string search, CancellationToken ct) =>
-        MetadataCodeSearch.SearchWithLabelsAsync(MetadataData, MetadataCatalog.RouteOf("airports"), search, _airportLabels, ct);
+        MetadataCodeSearch.SearchWithLabelsAsync(MetadataData, MetadataCatalog.RouteOf("airports"), search, _airportLabels, ct, Logger);
 
     private async Task<IEnumerable<string>> SearchCodesAsync(string route, string search, CancellationToken ct)
     {
@@ -245,8 +250,9 @@ public partial class FlightEditPanel : IAsyncDisposable
         {
             return [];
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            Logger.LogError(ex, "Metadata code search failed for route {Route}.", route);
             return [];
         }
     }
@@ -257,8 +263,9 @@ public partial class FlightEditPanel : IAsyncDisposable
         {
             _countryTypes = await LoadMetadataOptionsAsync(MetadataCatalog.RouteOf("country-types"));
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            Logger.LogError(ex, "Could not load International/Domestic options.");
             Snackbar.Add("Could not load International/Domestic options.", Severity.Warning);
         }
     }
@@ -294,8 +301,9 @@ public partial class FlightEditPanel : IAsyncDisposable
 
             _flightStatuses = options;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            Logger.LogError(ex, "Could not load Status options.");
             Snackbar.Add("Could not load Status options.", Severity.Warning);
         }
     }
@@ -306,8 +314,9 @@ public partial class FlightEditPanel : IAsyncDisposable
         {
             _flightTypes = await LoadMetadataOptionsAsync(MetadataCatalog.RouteOf("flighttypes"));
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            Logger.LogError(ex, "Could not load Flight Type options.");
             Snackbar.Add("Could not load Flight Type options.", Severity.Warning);
         }
     }

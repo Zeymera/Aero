@@ -2,7 +2,7 @@ using Microsoft.JSInterop;
 
 namespace Aero.Scanner.WebApp.Services;
 
-public sealed class ClientTimeService
+public sealed class ClientTimeService(ILogger<ClientTimeService>? logger = null)
 {
     private TimeSpan _offset = TimeSpan.Zero;
     private bool _loaded;
@@ -15,9 +15,10 @@ public sealed class ClientTimeService
             var minutes = await js.InvokeAsync<int>("brs.getUtcOffsetMinutes");
             _offset = TimeSpan.FromMinutes(minutes);
         }
-        catch
+        catch (Exception ex)
         {
             // Fall back to UTC if JS interop is unavailable (pre-render / SSR phase)
+            logger?.LogError(ex, "Could not read the client UTC offset; falling back to UTC.");
             _offset = TimeSpan.Zero;
         }
         _loaded = true;

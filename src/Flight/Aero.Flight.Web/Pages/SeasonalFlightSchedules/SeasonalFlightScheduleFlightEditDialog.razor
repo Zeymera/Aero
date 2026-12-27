@@ -1,6 +1,7 @@
 @using Aero.Flight.Contracts.SeasonalFlightSchedules
 @using Aero.Flight.Web.Services.Metadatas
 @inject IMetadataClient MetadataData
+@inject Microsoft.Extensions.Logging.ILogger<SeasonalFlightScheduleFlightEditDialog> Logger
 
 <MudDialog>
     <DialogContent>
@@ -213,9 +214,9 @@
         string.IsNullOrWhiteSpace(season.Description) ? season.Code : $"{season.Code} — {season.Description}";
 
     private Task<IEnumerable<string>> SearchAirportsAsync(string search, CancellationToken ct) =>
-        MetadataCodeSearch.SearchWithLabelsAsync(MetadataData, MetadataCatalog.RouteOf("airports"), search, _airportLabels, ct);
+        MetadataCodeSearch.SearchWithLabelsAsync(MetadataData, MetadataCatalog.RouteOf("airports"), search, _airportLabels, ct, Logger);
     private Task<IEnumerable<string>> SearchAircraftTypesAsync(string search, CancellationToken ct) =>
-        MetadataCodeSearch.SearchWithLabelsAsync(MetadataData, MetadataCatalog.RouteOf("aircrafttypes"), search, _aircraftTypeLabels, ct);
+        MetadataCodeSearch.SearchWithLabelsAsync(MetadataData, MetadataCatalog.RouteOf("aircrafttypes"), search, _aircraftTypeLabels, ct, Logger);
 
     private async Task SubmitAsync()
     {

@@ -8,7 +8,6 @@ using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Contracts.Tenancy;
 using Aero.TextMessageParser.Contracts.Responses;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using FlightLocalDateBackfill = MigrationsProject::Aero.Scanner.Migrations.FlightLocalDateBackfill;
 

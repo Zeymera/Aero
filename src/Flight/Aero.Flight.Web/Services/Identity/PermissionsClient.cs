@@ -14,14 +14,15 @@ public sealed class PermissionsClient(HttpClient httpClient, IHttpContextAccesso
 
 public static class PermissionsClientExtensions
 {
-    public static async Task<IReadOnlySet<string>> GetMineOrNoneAsync(this IPermissionsClient client, CancellationToken ct = default)
+    public static async Task<IReadOnlySet<string>> GetMineOrNoneAsync(this IPermissionsClient client, CancellationToken ct = default, ILogger? logger = null)
     {
         try
         {
             return await client.GetMineAsync(ct);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            logger?.LogError(ex, "Could not load the current user's permissions; treating them as none.");
             return new HashSet<string>();
         }
     }

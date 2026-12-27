@@ -2,7 +2,7 @@ using Aero.Scanner.Contracts.Dtos;
 
 namespace Aero.Scanner.WebApp.Services;
 
-public sealed class DepartureFlightApiClient(HttpClient client) : FlightApiClientBase
+public sealed class DepartureFlightApiClient(HttpClient client, ILogger<DepartureFlightApiClient>? logger = null) : FlightApiClientBase
 {
     public async Task<IReadOnlyList<DepartureFlightDto>> GetFlightsAsync(
         bool includeAll = false,
@@ -16,8 +16,9 @@ public sealed class DepartureFlightApiClient(HttpClient client) : FlightApiClien
             var result = await client.GetFromJsonAsync<List<DepartureFlightDto>>(url, ct);
             return result ?? [];
         }
-        catch
+        catch (Exception ex)
         {
+            logger?.LogError(ex, "Failed to load departure flights from the Scanner API.");
             return [];
         }
     }
