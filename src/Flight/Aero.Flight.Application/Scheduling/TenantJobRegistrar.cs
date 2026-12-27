@@ -19,7 +19,7 @@ internal sealed class TenantJobRegistrar(
         [nameof(FlightCreatorJob)] = typeof(FlightCreatorJob),
         [nameof(OutboxDispatchJob)] = typeof(OutboxDispatchJob),
         [nameof(InboxProcessorJob)] = typeof(InboxProcessorJob),
-        [nameof(MessaggeCleanupJob)] = typeof(MessaggeCleanupJob),
+        [nameof(MessageCleanupJob)] = typeof(MessageCleanupJob),
         [nameof(SeasonalFlightScheduleProcessorJob)] = typeof(SeasonalFlightScheduleProcessorJob),
     };
 

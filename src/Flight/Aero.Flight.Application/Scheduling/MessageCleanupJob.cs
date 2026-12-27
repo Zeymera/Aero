@@ -9,9 +9,9 @@ using Quartz;
 namespace Aero.Flight.Application.Scheduling;
 
 [DisallowConcurrentExecution]
-internal sealed class MessaggeCleanupJob(
+internal sealed class MessageCleanupJob(
     IServiceScopeFactory scopeFactory, ITenantStore tenantStore, TimeProvider clock,
-    ILogger<MessaggeCleanupJob> logger)
+    ILogger<MessageCleanupJob> logger)
     : IJob
 {
     private static readonly TimeSpan _retention = TimeSpan.FromDays(7);
