@@ -26,7 +26,7 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
 
             try
             {
-                await WriteProblemDetailsAsync(context, ex);
+                await WriteProblemDetailsAsync(context);
             }
             catch (Exception writeEx)
             {
@@ -36,7 +36,7 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
         }
     }
 
-    private static async Task WriteProblemDetailsAsync(HttpContext context, Exception ex)
+    private static async Task WriteProblemDetailsAsync(HttpContext context)
     {
         context.Response.Clear();
         context.Response.ContentType = "application/problem+json";
@@ -46,7 +46,7 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
         {
             Status = StatusCodes.Status500InternalServerError,
             Title = "An unexpected error occurred.",
-            Detail = ex.Message,
+            Detail = "An unexpected error occurred. Please try again later.",
             Instance = context.Request.Path
         };
         problem.Extensions["traceId"] = context.TraceIdentifier;
