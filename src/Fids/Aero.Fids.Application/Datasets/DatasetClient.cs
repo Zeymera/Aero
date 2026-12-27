@@ -1,6 +1,6 @@
 using Aero.Flight.Contracts.Datasets;
+using Aero.Shared.Messaging;
 using Microsoft.Extensions.Logging;
-using System.Collections.Concurrent;
 using System.Text.Json;
 
 namespace Aero.Fids.Application.Datasets;
@@ -50,71 +50,56 @@ public sealed class DatasetClient(IDatasetTransport transport, TimeProvider cloc
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
 
     private readonly TimeSpan _timeout = timeout ?? DefaultTimeout;
-    private readonly ConcurrentDictionary<Guid, Pending> _pending = new();
+    private readonly DatasetRequestClient<byte[]> _requests = new(clock, timeout ?? DefaultTimeout);
 
-    public int PendingCount => _pending.Count;
+    public int PendingCount => _requests.PendingCount;
 
-    public async Task<DatasetResult<T>> RequestAsync<T>(string tenantId, string dataset, DatasetFilters filters, CancellationToken ct)
+    public Task<DatasetResult<T>> RequestAsync<T>(string tenantId, string dataset, DatasetFilters filters, CancellationToken ct)
     {
         var requestId = Guid.NewGuid();
         var request = new DatasetRequest(
             DatasetLimits.SchemaVersion, requestId.ToString(), tenantId, dataset, new DatasetReplyTo(DatasetServices.Fids), clock.GetUtcNow(), filters);
-        var pending = new Pending(tenantId);
-        _pending[requestId] = pending;
-        try
-        {
-            try
+
+        return _requests.RequestAsync(
+            requestId.ToString(), tenantId,
+            async token =>
             {
-                await transport.SendAsync(tenantId, requestId, JsonSerializer.SerializeToUtf8Bytes(request, DatasetJson.Options), ct);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+                await transport.SendAsync(tenantId, requestId, JsonSerializer.SerializeToUtf8Bytes(request, DatasetJson.Options), token);
+                return true;
+            },
+            body => DatasetReplyReader.Read<T>(body, requestId.ToString(), tenantId, dataset, logger),
+            (failure, ex) =>
             {
+                if (failure == DatasetRequestFailure.Timeout)
+                {
+                    logger.LogWarning("No reply to the {Dataset} request {RequestId} of tenant {TenantId} within {Seconds} seconds.",
+                        dataset, requestId, tenantId, _timeout.TotalSeconds);
+                    return Failed<T>(DatasetFailureCodes.Timeout,
+                        $"No answer from Flight within {_timeout.TotalSeconds:0} seconds.", retryable: true);
+                }
+
                 logger.LogError(ex, "Could not send the {Dataset} request {RequestId} of tenant {TenantId}.", dataset, requestId, tenantId);
                 return Failed<T>(DatasetFailureCodes.SendFailed, "The request could not be sent to RabbitMQ.", retryable: true);
-            }
-
-            byte[] body;
-            try
-            {
-                body = await pending.Reply.Task.WaitAsync(_timeout, ct);
-            }
-            catch (TimeoutException)
-            {
-                logger.LogWarning("No reply to the {Dataset} request {RequestId} of tenant {TenantId} within {Seconds} seconds.",
-                    dataset, requestId, tenantId, _timeout.TotalSeconds);
-                return Failed<T>(DatasetFailureCodes.Timeout,
-                    $"No answer from Flight within {_timeout.TotalSeconds:0} seconds.", retryable: true);
-            }
-
-            return DatasetReplyReader.Read<T>(body, requestId.ToString(), tenantId, dataset, logger);
-        }
-        finally
-        {
-            _pending.TryRemove(requestId, out _);
-        }
+            },
+            ct);
     }
 
     public bool Complete(string tenantId, string requestId, ReadOnlyMemory<byte> body)
     {
-        if (!Guid.TryParse(requestId, out var id) || !_pending.TryGetValue(id, out var pending))
+        if (!Guid.TryParse(requestId, out var id))
             return false;
-        if (!string.Equals(pending.TenantId, tenantId, StringComparison.OrdinalIgnoreCase))
-        {
-            logger.LogWarning("Ignored a dataset reply {RequestId} whose tenant {TenantId} is not the one that asked.", requestId, tenantId);
-            return false;
-        }
+        var key = id.ToString();
+        if (_requests.Complete(key, tenantId, body.ToArray()))
+            return true;
 
-        return pending.Reply.TrySetResult(body.ToArray());
+        // Late replies and replies nobody waits for are silent; a reply for another tenant is worth a warning.
+        if (_requests.IsWaiting(key))
+            logger.LogWarning("Ignored a dataset reply {RequestId} whose tenant {TenantId} is not the one that asked.", requestId, tenantId);
+        return false;
     }
 
     private static DatasetResult<T> Failed<T>(string code, string message, bool retryable) =>
         new(default, null, 0, new DatasetFailure(code, message, retryable, []));
-
-    private sealed class Pending(string tenantId)
-    {
-        public string TenantId { get; } = tenantId;
-        public TaskCompletionSource<byte[]> Reply { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    }
 }
 
 /// <summary>Reads a reply message: a gzip success, or the plain JSON of an error.</summary>

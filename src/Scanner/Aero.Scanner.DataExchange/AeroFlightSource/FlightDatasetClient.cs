@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Text.Json;
 using Aero.Shared.Messaging;
 using RabbitMQ.Client;
@@ -32,7 +31,7 @@ internal sealed class FlightDatasetClient(IServiceProvider services, TimeProvide
     internal const string NoReply = "no_reply";
     internal const string BadReply = "bad_reply";
 
-    private readonly ConcurrentDictionary<string, TaskCompletionSource<ReplyMessage>> _pending = new(StringComparer.OrdinalIgnoreCase);
+    private readonly DatasetRequestClient<ReplyMessage> _requests = new(clock, FlightDataset.ReplyTimeout);
     private readonly SemaphoreSlim _startLock = new(1, 1);
     private IChannel? _channel;
 
@@ -76,66 +75,60 @@ internal sealed class FlightDatasetClient(IServiceProvider services, TimeProvide
         }
     }
 
-    public async Task<FlightDatasetResult> RequestFlightsAsync(string tenantId, string direction, DateOnly start, DateOnly end, CancellationToken ct)
+    public Task<FlightDatasetResult> RequestFlightsAsync(string tenantId, string direction, DateOnly start, DateOnly end, CancellationToken ct)
     {
         var requestId = Guid.NewGuid().ToString();
-        var waiting = new TaskCompletionSource<ReplyMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
-        try
-        {
-            var channel = await ChannelAsync(ct);
-            if (channel is null)
-                return FlightDatasetResult.Failed(NoBroker, "No 'rabbitmq' connection is configured.", retryable: true);
-
-            // Registered before publishing, so that a fast reply is not missed.
-            _pending[requestId] = waiting;
-            var request = new DatasetRequest(FlightDataset.SchemaVersion, requestId, tenantId, FlightDataset.Flights,
-                new DatasetReplyTo(FlightDataset.Service), clock.GetUtcNow(),
-                new DatasetFilters(start, end, direction, [FlightDataset.DefaultFlightTypeCode], [], []));
-            var properties = new BasicProperties
+        return _requests.RequestAsync(
+            requestId, tenantId: null,
+            async token =>
             {
-                ContentType = "application/json",
-                MessageId = requestId,
-                Persistent = true,
-                Expiration = ((int)FlightDataset.RequestTtl.TotalMilliseconds).ToString(System.Globalization.CultureInfo.InvariantCulture),
-                Headers = new Dictionary<string, object?>
+                var channel = await ChannelAsync(token);
+                if (channel is null)
+                    return false;
+
+                var request = new DatasetRequest(FlightDataset.SchemaVersion, requestId, tenantId, FlightDataset.Flights,
+                    new DatasetReplyTo(FlightDataset.Service), clock.GetUtcNow(),
+                    new DatasetFilters(start, end, direction, [FlightDataset.DefaultFlightTypeCode], [], []));
+                var properties = new BasicProperties
                 {
-                    [FlightDataset.TenantHeader] = tenantId,
-                    [FlightDataset.RequestIdHeader] = requestId,
-                    [FlightDataset.ReplyServiceHeader] = FlightDataset.Service,
-                },
-            };
-            var bodyBytes = JsonSerializer.SerializeToUtf8Bytes(request, FlightDataset.Json);
-            await channel.BasicPublishAsync(FlightDataset.RequestExchange, FlightDataset.RequestRoutingKey, mandatory: false, properties,
-                bodyBytes, ct);
-            logger.LogDebug("{EventName}: sent {Direction} flights request for tenant {Tenant}, {Start} to {End}, request {RequestId}",
-                "RBMQ-Flight-Dataset", direction, tenantId, start, end, requestId);
-            BusTraffic.Sent(logger, FlightDataset.RequestExchange, FlightDataset.RequestRoutingKey,
-                properties.ContentType, properties.MessageId, properties.ContentEncoding,
-                bodyBytes, properties.Headers);
-
-            ReplyMessage reply;
-            try
+                    ContentType = "application/json",
+                    MessageId = requestId,
+                    Persistent = true,
+                    Expiration = ((int)FlightDataset.RequestTtl.TotalMilliseconds).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    Headers = new Dictionary<string, object?>
+                    {
+                        [FlightDataset.TenantHeader] = tenantId,
+                        [FlightDataset.RequestIdHeader] = requestId,
+                        [FlightDataset.ReplyServiceHeader] = FlightDataset.Service,
+                    },
+                };
+                var bodyBytes = JsonSerializer.SerializeToUtf8Bytes(request, FlightDataset.Json);
+                await channel.BasicPublishAsync(FlightDataset.RequestExchange, FlightDataset.RequestRoutingKey, mandatory: false, properties,
+                    bodyBytes, token);
+                logger.LogDebug("{EventName}: sent {Direction} flights request for tenant {Tenant}, {Start} to {End}, request {RequestId}",
+                    "RBMQ-Flight-Dataset", direction, tenantId, start, end, requestId);
+                BusTraffic.Sent(logger, FlightDataset.RequestExchange, FlightDataset.RequestRoutingKey,
+                    properties.ContentType, properties.MessageId, properties.ContentEncoding,
+                    bodyBytes, properties.Headers);
+                return true;
+            },
+            reply => Read(reply, requestId, tenantId),
+            (failure, ex) =>
             {
-                reply = await waiting.Task.WaitAsync(FlightDataset.ReplyTimeout, clock, ct);
-            }
-            catch (TimeoutException)
-            {
-                logger.LogWarning("No answer from Flight to request {RequestId} for tenant {TenantId} within {Seconds} seconds.",
-                    requestId, tenantId, FlightDataset.ReplyTimeout.TotalSeconds);
-                return FlightDatasetResult.Failed(NoReply, "No answer from Flight.", retryable: true);
-            }
-
-            return Read(reply, requestId, tenantId);
-        }
-        catch (Exception ex) when (!ct.IsCancellationRequested)
-        {
-            logger.LogError(ex, "Sending the flights request {RequestId} for tenant {TenantId} failed.", requestId, tenantId);
-            return FlightDatasetResult.Failed(NoBroker, "The request could not be sent.", retryable: true);
-        }
-        finally
-        {
-            _pending.TryRemove(requestId, out _);
-        }
+                switch (failure)
+                {
+                    case DatasetRequestFailure.NoTransport:
+                        return FlightDatasetResult.Failed(NoBroker, "No 'rabbitmq' connection is configured.", retryable: true);
+                    case DatasetRequestFailure.Timeout:
+                        logger.LogWarning("No answer from Flight to request {RequestId} for tenant {TenantId} within {Seconds} seconds.",
+                            requestId, tenantId, FlightDataset.ReplyTimeout.TotalSeconds);
+                        return FlightDatasetResult.Failed(NoReply, "No answer from Flight.", retryable: true);
+                    default:
+                        logger.LogError(ex, "Sending the flights request {RequestId} for tenant {TenantId} failed.", requestId, tenantId);
+                        return FlightDatasetResult.Failed(NoBroker, "The request could not be sent.", retryable: true);
+                }
+            },
+            ct);
     }
 
     // The reply is matched by the request id, which is also the correlation id and the end of the routing key.
@@ -151,14 +144,12 @@ internal sealed class FlightDatasetClient(IServiceProvider services, TimeProvide
         if (string.IsNullOrEmpty(requestId) && routingKey.StartsWith(FlightDataset.Service + ".", StringComparison.Ordinal))
             requestId = routingKey[(FlightDataset.Service.Length + 1)..];
 
-        if (string.IsNullOrEmpty(requestId) || !_pending.TryGetValue(requestId, out var waiting))
+        if (string.IsNullOrEmpty(requestId) || !_requests.Complete(requestId, null, new ReplyMessage(properties.Type, properties.ContentEncoding, body)))
         {
             // Late or for nobody: ignored.
             logger.LogDebug("Ignoring a dataset reply with routing key {RoutingKey}: nothing waits for it.", routingKey);
             return;
         }
-
-        waiting.TrySetResult(new ReplyMessage(properties.Type, properties.ContentEncoding, body));
     }
 
     internal FlightDatasetResult Read(ReplyMessage reply, string requestId, string tenantId)
