@@ -15,7 +15,7 @@ internal static class HttpResponseExtensions
     /// — 500+: returns a generic message (never shows internal exception details).
     /// </summary>
     internal static async Task<string> ReadApiErrorAsync(
-        this HttpResponseMessage response, CancellationToken ct = default)
+        this HttpResponseMessage response, CancellationToken ct = default, ILogger? logger = null)
     {
         var body = await response.Content.ReadAsStringAsync(ct);
 
@@ -75,7 +75,10 @@ internal static class HttpResponseExtensions
                     return text;
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            logger?.LogError(ex, "Could not parse the API error body (status {StatusCode}).", (int)response.StatusCode);
+        }
 
         return "An error occurred. Please try again.";
     }

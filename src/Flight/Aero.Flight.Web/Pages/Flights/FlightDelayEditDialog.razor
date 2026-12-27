@@ -2,6 +2,7 @@
 @using Aero.Flight.Contracts.Responses.Flights
 @using Aero.Flight.Web.Services.Metadatas
 @inject IMetadataClient MetadataData
+@inject Microsoft.Extensions.Logging.ILogger<FlightDelayEditDialog> Logger
 
 <MudDialog>
     <DialogContent>
@@ -51,7 +52,7 @@
     }
 
     private Task<IEnumerable<string>> SearchDelayReasonsAsync(string search, CancellationToken ct) =>
-        MetadataCodeSearch.SearchAsync(MetadataData, MetadataCatalog.RouteOf("delayreasons"), search, ct);
+        MetadataCodeSearch.SearchAsync(MetadataData, MetadataCatalog.RouteOf("delayreasons"), search, ct, Logger);
 
     private async Task SubmitAsync()
     {

@@ -9,7 +9,8 @@ namespace Aero.Scanner.WebApp.Services;
 public sealed class AuthTokenHandler(
     IHttpContextAccessor httpContextAccessor,
     IHttpClientFactory clientFactory,
-    CircuitServicesAccessor circuit) : DelegatingHandler
+    CircuitServicesAccessor circuit,
+    ILogger<AuthTokenHandler> logger) : DelegatingHandler
 {
     private static readonly TimeSpan _refreshThreshold = TimeSpan.FromMinutes(2);
     private static readonly JwtSecurityTokenHandler _jwtHandler = new();
@@ -49,15 +50,16 @@ public sealed class AuthTokenHandler(
         return response;
     }
 
-    private static bool IsNearExpiry(string jwt)
+    private bool IsNearExpiry(string jwt)
     {
         try
         {
             var token = _jwtHandler.ReadJwtToken(jwt);
             return token.ValidTo <= DateTime.UtcNow.Add(_refreshThreshold);
         }
-        catch
+        catch (Exception ex)
         {
+            logger.LogError(ex, "Could not read the JWT expiry; treating the token as expired.");
             return true;
         }
     }
@@ -83,21 +85,23 @@ public sealed class AuthTokenHandler(
 
             return result.Token;
         }
-        catch
+        catch (Exception ex)
         {
+            logger.LogError(ex, "Token refresh failed.");
             return null;
         }
     }
 
-    private static async Task TryUpdateCookieAsync(HttpContext ctx, LoginResponse result, string tenantId)
+    private async Task TryUpdateCookieAsync(HttpContext ctx, LoginResponse result, string tenantId)
     {
         try
         {
             await SessionPrincipalFactory.SignInAsync(ctx, result, tenantId);
         }
-        catch
+        catch (Exception ex)
         {
             // Cookie update is best-effort; failure is acceptable in Blazor Server circuits
+            logger.LogError(ex, "Could not update the session cookie after a token refresh.");
         }
     }
 }

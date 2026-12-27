@@ -6,7 +6,7 @@ namespace Aero.Flight.Web.Services.Metadatas;
 internal static class MetadataCodeSearch
 {
     public static async Task<IEnumerable<string>> SearchAsync(
-        IMetadataClient Metadata, string route, string search, CancellationToken ct)
+        IMetadataClient Metadata, string route, string search, CancellationToken ct, ILogger? logger = null)
     {
         if (ct.IsCancellationRequested)
             return [];
@@ -15,8 +15,9 @@ internal static class MetadataCodeSearch
         {
             return CodeSearch.Find(await Metadata.GetAllAsync(route, ct), search);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            logger?.LogError(ex, "Metadata code search failed for route {Route}.", route);
             return [];
         }
     }
@@ -26,7 +27,7 @@ internal static class MetadataCodeSearch
     // `labels` as a side effect rather than returning pairs, matching how ItemTemplate/ToStringFunc
     // need a code-keyed lookup rather than a list.
     public static async Task<IEnumerable<string>> SearchWithLabelsAsync(
-        IMetadataClient Metadata, string route, string search, Dictionary<string, string> labels, CancellationToken ct)
+        IMetadataClient Metadata, string route, string search, Dictionary<string, string> labels, CancellationToken ct, ILogger? logger = null)
     {
         if (ct.IsCancellationRequested)
             return [];
@@ -35,8 +36,9 @@ internal static class MetadataCodeSearch
         {
             return CodeSearch.Find(await Metadata.GetAllAsync(route, ct), search, labels);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            logger?.LogError(ex, "Metadata code search failed for route {Route}.", route);
             return [];
         }
     }

@@ -2,7 +2,7 @@ using Aero.Scanner.Contracts.Dtos;
 
 namespace Aero.Scanner.WebApp.Services;
 
-public sealed class DepartureBagApiClient(HttpClient client)
+public sealed class DepartureBagApiClient(HttpClient client, ILogger<DepartureBagApiClient>? logger = null)
 {
     private const string _loadFailed = "The bag list could not be loaded. Please try again.";
 
@@ -16,8 +16,9 @@ public sealed class DepartureBagApiClient(HttpClient client)
                 return ([], _loadFailed);
             return (await response.Content.ReadFromJsonAsync<List<DepartureBagDto>>(ct) ?? [], null);
         }
-        catch
+        catch (Exception ex)
         {
+            logger?.LogError(ex, "Failed to load the bag list for flight {FlightId}.", flightId);
             return ([], _loadFailed);
         }
     }

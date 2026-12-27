@@ -6,6 +6,7 @@
 @using Aero.Shared.Contracts.Responses
 @inject IFlightsClient Flights
 @inject IMetadataClient Metadata
+@inject Microsoft.Extensions.Logging.ILogger<FlightDelayTable> Logger
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 @using Aero.Flight.Domain.Identity
@@ -198,7 +199,7 @@
     }
 
     private Task<IEnumerable<string>> SearchDelayReasonsAsync(string search, CancellationToken ct) =>
-        MetadataCodeSearch.SearchAsync(Metadata, MetadataCatalog.RouteOf("delayreasons"), search, ct);
+        MetadataCodeSearch.SearchAsync(Metadata, MetadataCatalog.RouteOf("delayreasons"), search, ct, Logger);
 
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 

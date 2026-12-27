@@ -2,7 +2,7 @@ using System.Web;
 
 namespace Aero.Scanner.WebApp.Services;
 
-public abstract class FlightApiClientBase<TDto>(HttpClient client, string path)
+public abstract class FlightApiClientBase<TDto>(HttpClient client, string path, ILogger logger)
 {
     public async Task<IReadOnlyList<TDto>> GetFlightsAsync(
         bool includeAll = false,
@@ -16,8 +16,9 @@ public abstract class FlightApiClientBase<TDto>(HttpClient client, string path)
             var result = await client.GetFromJsonAsync<List<TDto>>(url, ct);
             return result ?? [];
         }
-        catch
+        catch (Exception ex)
         {
+            logger.LogError(ex, "Failed to load flights from {Path}", path);
             return [];
         }
     }

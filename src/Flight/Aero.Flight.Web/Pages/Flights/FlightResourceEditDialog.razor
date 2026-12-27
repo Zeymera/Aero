@@ -2,6 +2,7 @@
 @using Aero.Flight.Web.Services.Flights
 @using Aero.Flight.Web.Services.Metadatas
 @inject IMetadataClient Metadata
+@inject Microsoft.Extensions.Logging.ILogger<FlightResourceEditDialog> Logger
 
 <MudDialog>
     <DialogContent>
@@ -256,7 +257,7 @@
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
     private async Task<IEnumerable<string>> SearchPayerCompaniesAsync(string search, CancellationToken ct) =>
-        await MetadataCodeSearch.SearchAsync(Metadata, MetadataCatalog.RouteOf("companies"), search, ct);
+        await MetadataCodeSearch.SearchAsync(Metadata, MetadataCatalog.RouteOf("companies"), search, ct, Logger);
 
     private void Cancel() => MudDialog.Cancel();
 
