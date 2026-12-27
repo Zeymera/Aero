@@ -1,7 +1,7 @@
 [CmdletBinding(DefaultParameterSetName = 'Single')]
 param(
     [Parameter(Position = 0, ParameterSetName = 'Single')]
-    [string]$FileName = "09_bcm_fom_valid.txt",
+    [string]$FileName = "01_bsm_basic_valid.txt",
 
     [Parameter(ParameterSetName = 'All')]
     [switch]$All = $null,
