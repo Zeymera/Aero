@@ -1,5 +1,7 @@
 using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Application.OpsFlights;
 using Aero.Flight.Application.OpsFlights.Commands;
+using Aero.Shared.Domain;
 using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Contracts.Tenancy;
 using Microsoft.EntityFrameworkCore;
@@ -21,42 +23,64 @@ internal sealed class SeasonalFlightScheduleProcessorJob(
             scopeFactory, tenantStore, logger, "Seasonal flight schedule processor", tenantId, ProcessForTenantAsync, cancellationToken);
     }
 
-    private async Task ProcessForTenantAsync(IServiceProvider sp, TenantInfo tenant, CancellationToken ct)
+    private Task ProcessForTenantAsync(IServiceProvider sp, TenantInfo tenant, CancellationToken ct) =>
+        ProcessAsync(sp.GetRequiredService<IFlightDbContext>(), sp.GetRequiredService<IFlightCreationService>(), tenant.Id, ct);
+
+    internal async Task ProcessAsync(IFlightDbContext db, IFlightCreationService creationService, string tenantId, CancellationToken ct)
     {
-        var db = sp.GetRequiredService<IFlightDbContext>();
-        var creationService = sp.GetRequiredService<IFlightCreationService>();
+        var zone = await LoadZoneAsync(db, tenantId, ct);
+        var targetDate = ScheduleTime.LocalDate(clock.GetUtcNow(), zone).AddDays(1);
 
-        var targetDate = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime.Date.AddDays(1));
-        var targetDayOfWeek = ((int)new DateTime(targetDate.Year, targetDate.Month, targetDate.Day).DayOfWeek + 6) % 7 + 1;
-        var targetStart = new DateTimeOffset(targetDate.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-        var targetEnd = targetStart.AddDays(1);
-
-        var arrivalsCreated = await CreateArrivalsAsync(db, creationService, targetDate, targetDayOfWeek, targetStart, targetEnd, ct);
-        var departuresCreated = await CreateDeparturesAsync(db, creationService, targetDate, targetDayOfWeek, targetStart, targetEnd, ct);
+        var arrivalsCreated = await CreateArrivalsAsync(db, creationService, targetDate, zone, ct);
+        var departuresCreated = await CreateDeparturesAsync(db, creationService, targetDate, zone, ct);
 
         logger.LogInformation(
             "Seasonal flight schedule processor created {ArrivalCount} arrival(s) and {DepartureCount} departure(s) for tenant {TenantId} on {Date}.",
-            arrivalsCreated, departuresCreated, tenant.Id, targetDate);
+            arrivalsCreated, departuresCreated, tenantId, targetDate);
     }
 
-    private static async Task<int> CreateArrivalsAsync(
-        IFlightDbContext db, IFlightCreationService creationService, DateOnly targetDate, int targetDayOfWeek,
-        DateTimeOffset targetStart, DateTimeOffset targetEnd, CancellationToken ct)
+    // Like FlightDay: no setting means UTC, and an unknown or empty id also falls back to UTC (the flight date uses it too), here with a warning.
+    private async Task<TimeZoneInfo> LoadZoneAsync(IFlightDbContext db, string tenantId, CancellationToken ct)
     {
+        var id = await db.Query<AeroConfiguration>()
+            .Where(c => c.ConfigurationName == FlightDay.TimeZoneConfigName)
+            .Select(c => c.Value)
+            .FirstOrDefaultAsync(ct);
+        if (id is null)
+            return TimeZoneInfo.Utc;
+        if (TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone))
+            return zone;
+
+        logger.LogWarning("Tenant {TenantId} has an unknown time zone '{TimeZone}' in {Setting}; seasonal flights are generated in UTC.",
+            tenantId, id, FlightDay.TimeZoneConfigName);
+        return TimeZoneInfo.Utc;
+    }
+
+    private static DateTimeOffset DayStart(DateOnly date) => new(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+
+    private static bool Covers(DateTimeOffset begin, DateTimeOffset end, DateOnly day) =>
+        begin < DayStart(day).AddDays(1) && end >= DayStart(day);
+
+    private async Task<int> CreateArrivalsAsync(
+        IFlightDbContext db, IFlightCreationService creationService, DateOnly targetDate, TimeZoneInfo zone, CancellationToken ct)
+    {
+        var from = DayStart(targetDate.AddDays(-1));
+        var to = DayStart(targetDate.AddDays(1));
         var candidates = await db.SeasonalFlightScheduleArrivalFlightSet
             .AsNoTracking()
             .Include(f => f.Season)
-            .Where(f => f.PeriodBegin < targetEnd && f.PeriodEnd >= targetStart
-                && f.Season!.BeginDate < targetEnd && f.Season.EndDate >= targetStart)
+            .Where(f => f.PeriodBegin < to && f.PeriodEnd >= from && f.Season!.BeginDate < to && f.Season.EndDate >= from)
             .ToListAsync(ct);
 
         var created = 0;
         foreach (var candidate in candidates)
         {
-            if (!OperatesOn(candidate.OpsDays, targetDayOfWeek))
+            var opsDate = ScheduleTime.OperatingDate(targetDate, candidate.IsOverMidnight);
+            if (!Covers(candidate.PeriodBegin, candidate.PeriodEnd, opsDate) || !Covers(candidate.Season!.BeginDate, candidate.Season.EndDate, opsDate)
+                || !OperatesOn(candidate.OpsDays, ScheduleTime.IsoDayOfWeek(opsDate)))
                 continue;
 
-            var time = OnTargetDate(candidate.Sta, targetDate);
+            var time = ScheduleTime.FlightTime(targetDate, candidate.Sta, zone, logger);
             var input = new ArrivalFlightCreationInput(
                 candidate.AirlineCode, candidate.FlightNumber, time, candidate.OriginAirportCode,
                 PreviousAirportCode: candidate.PreviousAirportCode,
@@ -72,24 +96,26 @@ internal sealed class SeasonalFlightScheduleProcessorJob(
         return created;
     }
 
-    private static async Task<int> CreateDeparturesAsync(
-        IFlightDbContext db, IFlightCreationService creationService, DateOnly targetDate, int targetDayOfWeek,
-        DateTimeOffset targetStart, DateTimeOffset targetEnd, CancellationToken ct)
+    private async Task<int> CreateDeparturesAsync(
+        IFlightDbContext db, IFlightCreationService creationService, DateOnly targetDate, TimeZoneInfo zone, CancellationToken ct)
     {
+        var from = DayStart(targetDate.AddDays(-1));
+        var to = DayStart(targetDate.AddDays(1));
         var candidates = await db.SeasonalFlightScheduleDepartureFlightSet
             .AsNoTracking()
             .Include(f => f.Season)
-            .Where(f => f.PeriodBegin < targetEnd && f.PeriodEnd >= targetStart
-                && f.Season!.BeginDate < targetEnd && f.Season.EndDate >= targetStart)
+            .Where(f => f.PeriodBegin < to && f.PeriodEnd >= from && f.Season!.BeginDate < to && f.Season.EndDate >= from)
             .ToListAsync(ct);
 
         var created = 0;
         foreach (var candidate in candidates)
         {
-            if (!OperatesOn(candidate.OpsDays, targetDayOfWeek))
+            var opsDate = ScheduleTime.OperatingDate(targetDate, candidate.IsOverMidnight);
+            if (!Covers(candidate.PeriodBegin, candidate.PeriodEnd, opsDate) || !Covers(candidate.Season!.BeginDate, candidate.Season.EndDate, opsDate)
+                || !OperatesOn(candidate.OpsDays, ScheduleTime.IsoDayOfWeek(opsDate)))
                 continue;
 
-            var time = OnTargetDate(candidate.Std, targetDate);
+            var time = ScheduleTime.FlightTime(targetDate, candidate.Std, zone, logger);
             var input = new DepartureFlightCreationInput(
                 candidate.AirlineCode, candidate.FlightNumber, time, candidate.DestinationAirportCode,
                 NextAirportCode: candidate.NextAirportCode,
@@ -103,8 +129,6 @@ internal sealed class SeasonalFlightScheduleProcessorJob(
 
         return created;
     }
-    private static DateTimeOffset OnTargetDate(DateTimeOffset scheduled, DateOnly targetDate) =>
-        new(targetDate.Year, targetDate.Month, targetDate.Day, scheduled.Hour, scheduled.Minute, scheduled.Second, scheduled.Offset);
 
     private static bool OperatesOn(string? opsDays, int isoDayOfWeek) =>
         opsDays is { Length: 7 } && opsDays[isoDayOfWeek - 1] == (char)('0' + isoDayOfWeek);
