@@ -22,6 +22,7 @@ internal sealed class MetadataDatasetProvider(IServiceProvider services)
             [MetadataDatasetNames.ArrivalBelts] = Source<ArrivalBelt, ArrivalBeltResponse>(),
             [MetadataDatasetNames.DepartureBelts] = Source<DepartureBelt, DepartureBeltResponse>(),
             [MetadataDatasetNames.ParkPositions] = Source<ParkPosition, ParkPositionResponse>(),
+            [MetadataDatasetNames.FlightTypes] = Source<FlightType, FlightTypeResponse>(),
         };
 
     public async Task<Dictionary<string, IReadOnlyCollection<object>>> LoadAsync(DatasetFilters filters, CancellationToken ct)

@@ -8,9 +8,9 @@ public sealed class FlightTypeReader : IMetadataReader<FlightType, FlightTypeRes
 {
     public string GetCode(FlightType entity) => entity.Code;
 
-    public FlightTypeResponse ToResponse(FlightType entity) => new(entity.Code, entity.Description, entity.DisplayCode);
+    public FlightTypeResponse ToResponse(FlightType entity) => new(entity.Code, entity.Description, entity.DisplayCode, entity.Category);
 
     public Expression<Func<FlightType, string>> CodeSelector { get; } = e => e.Code;
     public Expression<Func<FlightType, FlightTypeResponse>> Projection { get; } =
-        e => new FlightTypeResponse(e.Code, e.Description, e.DisplayCode);
+        e => new FlightTypeResponse(e.Code, e.Description, e.DisplayCode, e.Category);
 }

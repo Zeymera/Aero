@@ -16,7 +16,7 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223114009_RenameFlightStatusCodes";
+    public override string LastMigrationId => "20261228092740_FlightTypeCategory";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2132,6 +2132,13 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("Code")
                     .HasMaxLength(1)
                     .HasColumnType("citext");
+
+                b.Property<string>("Category")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(1)
+                    .HasColumnType("character varying(1)")
+                    .HasDefaultValue("P");
 
                 b.Property<string>("Description")
                     .HasMaxLength(100)

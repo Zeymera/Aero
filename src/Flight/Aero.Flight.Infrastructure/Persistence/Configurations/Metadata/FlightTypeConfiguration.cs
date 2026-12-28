@@ -13,5 +13,6 @@ internal sealed class FlightTypeConfiguration : IEntityTypeConfiguration<FlightT
         builder.Property(f => f.Code).IsRequired().HasMaxLength(1).HasColumnType("citext");
         builder.Property(f => f.Description).HasMaxLength(100);
         builder.Property(f => f.DisplayCode).HasMaxLength(1);
+        builder.Property(f => f.Category).IsRequired().HasMaxLength(1).HasDefaultValue("P");
     }
 }

@@ -1,20 +1,20 @@
-code,description,display_code
-A,Additional Freight/Mail,I
-B,Shuttle Mode,I
-C,Charter Passenger,P
-D,General/Business Aviation,I
-E,Governmental,I
-F,Scheduled Cargo,I
-G,Transit Passenger,I
-H,Charter Cargo and/or Mail,I
-I,Ambulance / Rescue / Humanitarian,I
-J,Scheduled Passenger,P
-K,Training (School/Crew check),I
-M,Mail only,I
-N,Police,I
-P,Positioning / Ferry,I
-Q,Scheduled Passenger/Cargo Combi,P
-T,Technical Test,I
-V,Service operated by surface vehicle,I
-W,Military,I
-X,Technical Stop,I
+code,description,display_code,category
+A,Additional Freight/Mail,I,F
+B,Shuttle Mode,I,P
+C,Charter Passenger,P,P
+D,General/Business Aviation,I,O
+E,Governmental,I,O
+F,Scheduled Cargo,I,F
+G,Transit Passenger,I,P
+H,Charter Cargo and/or Mail,I,F
+I,Ambulance / Rescue / Humanitarian,I,O
+J,Scheduled Passenger,P,P
+K,Training (School/Crew check),I,O
+M,Mail only,I,F
+N,Police,I,O
+P,Positioning / Ferry,I,O
+Q,Scheduled Passenger/Cargo Combi,P,P
+T,Technical Test,I,O
+V,Service operated by surface vehicle,I,O
+W,Military,I,O
+X,Technical Stop,I,O

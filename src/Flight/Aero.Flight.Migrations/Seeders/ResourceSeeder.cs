@@ -339,8 +339,8 @@ internal sealed class ResourceSeeder(AeroFlightDbContext db, ILogger<ResourceSee
 
     private Task SeedFlightTypesAsync(CancellationToken ct) =>
         SeedRawSqlAsync("flight_types", db.FlightTypeSet.Select(f => f.Code), "flight types",
-            r => InsertMetadataRow("FlightType", ["Code", "Description", "DisplayCode"],
-                r["code"], r["description"], r["display_code"]), ct);
+            r => InsertMetadataRow("FlightType", ["Code", "Description", "DisplayCode", "Category"],
+                r["code"], r["description"], r["display_code"], r["category"]), ct);
 
     private Task SeedArrivalBeltStatusesAsync(CancellationToken ct) =>
         SeedRawSqlAsync("arrivalbelt_statuses", db.ArrivalBeltStatusSet.Select(b => b.Code), "arrival belt statuses",

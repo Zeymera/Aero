@@ -71,9 +71,10 @@ public static class MetadataDatasetNames
     public const string ArrivalBelts = "arrivalbelts";
     public const string DepartureBelts = "departurebelts";
     public const string ParkPositions = "parkpositions";
+    public const string FlightTypes = "flighttypes";
 
     public static readonly IReadOnlyList<string> All =
-        [Airports, Airlines, Countries, Terminals, Gates, Counters, ArrivalBelts, DepartureBelts, ParkPositions];
+        [Airports, Airlines, Countries, Terminals, Gates, Counters, ArrivalBelts, DepartureBelts, ParkPositions, FlightTypes];
 }
 
 public static class DatasetLimits

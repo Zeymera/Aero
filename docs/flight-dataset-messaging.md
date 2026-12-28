@@ -90,11 +90,13 @@ JSON, camelCase, `schemaVersion` 1.
   "dataset": "metadata",
   "reply": { "service": "fids" },
   "filters": {
-    "names": ["airports", "airlines", "countries", "terminals", "gates", "counters", "arrivalbelts", "departurebelts", "parkpositions"],
+    "names": ["airports", "airlines", "countries", "terminals", "gates", "counters", "arrivalbelts", "departurebelts", "parkpositions", "flighttypes"],
     "since": null
   }
 }
 ```
+
+`flighttypes` rows are `{"code": "C", "description": "Charter Passenger", "displayCode": "P", "category": "P"}`; `category` is one letter: `P` passenger, `F` freight and mail, `O` other. Flight type codes are global (not per tenant) and include `C` and `J`.
 
 `names` are the route names of the REST metadata lists. Empty = every dataset Flight supports for messaging. `since` (optional) returns only rows created or changed after that time; deleted rows are not reported.
 
@@ -258,7 +260,7 @@ REST endpoints, who uses them:
 |---|---|---|---|---|
 | `POST /api/auth/client-token` | yes | yes | no | removed in step 5 (the Text Message Parser keeps its own `POST /api/textparser-auth/client-token`) |
 | `GET /api/flights` | yes | yes | yes | keep |
-| `GET /api/metadata/{airports, airlines, countries, terminals, gates, counters, arrivalbelts, departurebelts, parkpositions}` | yes | no | yes | keep |
+| `GET /api/metadata/{airports, airlines, countries, terminals, gates, counters, arrivalbelts, departurebelts, parkpositions, flighttypes}` | yes | no | yes | keep |
 
 The tenant time zone has no endpoint of its own: it was part of the client-token response of the Flight API (removed) and now comes in every reply.
 
