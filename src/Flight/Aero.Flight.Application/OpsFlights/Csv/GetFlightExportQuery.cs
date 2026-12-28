@@ -18,7 +18,8 @@ public sealed record GetFlightExportQuery(
     IReadOnlyList<string>? TerminalCodes = null,
     IReadOnlyList<string>? CountryTypes = null,
     IReadOnlyList<string>? Statuses = null,
-    IReadOnlyList<string>? FlightTypeCodes = null);
+    IReadOnlyList<string>? FlightTypeCodes = null,
+    bool ExcludeCancelled = false);
 
 public sealed record FlightExport(DateOnly From, DateOnly To, string TimeZone, IReadOnlyList<FlightExportRow> Rows);
 
@@ -71,6 +72,9 @@ public sealed class GetFlightExportQueryHandler(IFlightDbContext db, IAeroConfig
                     d.Delays.Select(x => new DelayRaw(x.DelayCode, x.DelayMinutes)).ToList(),
                     d.LoadInfo.PaxTotal)).ToListAsync(ct));
         }
+
+        if (query.ExcludeCancelled)
+            raws.RemoveAll(r => string.Equals(r.Status, FlightStatusCodes.Cancelled, StringComparison.OrdinalIgnoreCase));
 
         var airlineCodes = raws.Select(r => r.AirlineCode).Distinct().ToList();
         var iata = (await db.Query<Airline>().Where(a => airlineCodes.Contains(a.Id)).Select(a => new { a.Id, a.IataCode }).ToListAsync(ct))

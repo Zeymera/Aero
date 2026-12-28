@@ -7,7 +7,7 @@ Small-airport tools on the Flights page (Flight Web) and the Flight API.
 `GET /api/flights/export` (permission `flight.view`) returns a CSV of flights. Query: `fromDate`, `toDate` (tenant local day;
 same window rules as the flight list, at most `Flights.MaxRangeDays`), `direction` (A, D, Arrival, Departure; repeatable),
 `airlineCode`, `search`, `terminalCode`, `countryType`, `statuses`, `flightType`, and `delimiter` (`,` by default, `;` for Excel in Turkey).
-The Flights page has an Export CSV button that sends the current filter and dates.
+The Flights page has an Export CSV button that sends the current filter and dates. It keeps all statuses, cancelled (CNL) included. The API names the file `flights_<from>_<to>.csv`; the page download does the same (`flights_2026-12-28_2026-12-30.csv`). With only one date set it is `flights_from_<date>.csv` or `flights_until_<date>.csv`, with none `flights.csv` (the page cannot know the API default window). Optional `excludeCancelled=true` drops CNL flights (the day sheet uses it).
 
 UTF-8 with BOM, CRLF, ISO dates (`yyyy-MM-dd`), 24 hour local times (`yyyy-MM-dd HH:mm`). A text cell that starts with `=`, `+`, `-` or `@`
 gets a leading apostrophe so a spreadsheet does not run it as a formula. One row per flight, in time order.
@@ -19,7 +19,7 @@ terminal, gate, belt, counter, stand, delay_minutes (sum), delay_code, pax_total
 ## Day sheet
 
 Page `/flights/day-sheet`: pick a date, see the arrivals and departures of that tenant-local day in one table in time order, with a Print
-button (the menu and toolbar are hidden when printing) and an Export CSV button for the same day. API: `GET /api/flights/day-sheet?date=yyyy-MM-dd`.
+button (the menu and toolbar are hidden when printing) and an Export CSV button for the same day (file `day-sheet_yyyy-MM-dd.csv`, page route `/flights/day-sheet.csv?date=`). Cancelled flights (status CNL) are not listed, in the table or in the CSV; the page says so in a small note. API: `GET /api/flights/day-sheet?date=yyyy-MM-dd`.
 
 ## Import
 

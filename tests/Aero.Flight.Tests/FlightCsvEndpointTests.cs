@@ -64,6 +64,9 @@ public class FlightCsvEndpointTests
             await creation.CreateArrivalAsync(new("TK", "TK 100", day.AddHours(10), "LHR", AircraftCode: null, TerminalCode: null, Comment: "=cmd|' /C calc'!A0"), Ct);
             await creation.CreateDepartureAsync(new("TK", "TK 101", day.AddHours(9), "LHR"), Ct);
             await creation.CreateDepartureAsync(new("9Y", "9Y 7", day.AddDays(3).AddHours(9), "JFK"), Ct);
+            var (_, cancelled) = await creation.CreateDepartureAsync(new("TK", "TK 102", day.AddHours(11), "LHR"), Ct);
+            cancelled!.FlightUpdateStatus(Aero.Flight.Domain.Metadatas.FlightStatusCodes.Cancelled);
+            await db.SaveChangesAsync(Ct);
         }
 
         await app.StartAsync(Ct);
@@ -135,6 +138,36 @@ public class FlightCsvEndpointTests
         Assert.DoesNotContain("TK 100", departures);
         Assert.Contains("9Y 7", wide);
         Assert.Contains("direction;airline;flight_number", wide);
+    }
+
+    [Fact]
+    public async Task The_day_sheet_and_its_csv_hide_cancelled_flights_but_the_plain_export_keeps_them()
+    {
+        var (app, viewer) = await StartAsync("Viewer", seed: true);
+        await using var _ = app;
+
+        var sheet = await viewer.GetStringAsync("/api/flights/day-sheet?date=2026-12-30", Ct);
+        var sheetCsv = await viewer.GetStringAsync("/api/flights/export?fromDate=2026-12-30&toDate=2026-12-30&excludeCancelled=true", Ct);
+        var export = await viewer.GetStringAsync("/api/flights/export?fromDate=2026-12-30&toDate=2026-12-30", Ct);
+
+        Assert.Contains("TK 101", sheet);
+        Assert.DoesNotContain("TK 102", sheet);
+        Assert.DoesNotContain("TK 102", sheetCsv);
+        Assert.Contains("TK 102", export);
+    }
+
+    [Fact]
+    public async Task The_export_file_name_carries_the_date_range_and_falls_back_with_one_bound()
+    {
+        var (app, viewer) = await StartAsync("Viewer", seed: true);
+        await using var _ = app;
+        var response = await viewer.GetAsync("/api/flights/export?fromDate=2026-12-28&toDate=2026-12-30", Ct);
+
+        Assert.Equal("flights_2026-12-28_2026-12-30.csv", response.Content.Headers.ContentDisposition!.FileName);
+        Assert.Equal("flights_2026-12-28_2026-12-30.csv", web::Aero.Flight.Web.Endpoints.Flights.FlightCsvDownloadEndpoints.ExportFileName("2026-12-28", "2026-12-30"));
+        Assert.Equal("flights_from_2026-12-28.csv", web::Aero.Flight.Web.Endpoints.Flights.FlightCsvDownloadEndpoints.ExportFileName("2026-12-28", null));
+        Assert.Equal("flights_until_2026-12-30.csv", web::Aero.Flight.Web.Endpoints.Flights.FlightCsvDownloadEndpoints.ExportFileName(null, "2026-12-30"));
+        Assert.Equal("flights.csv", web::Aero.Flight.Web.Endpoints.Flights.FlightCsvDownloadEndpoints.ExportFileName(null, null));
     }
 
     private sealed class TestTenant : ITenantContext

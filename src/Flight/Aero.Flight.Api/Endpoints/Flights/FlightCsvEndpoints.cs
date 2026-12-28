@@ -27,11 +27,12 @@ public static class FlightCsvEndpoints
             string[]? statuses,
             string[]? flightType,
             string? delimiter,
+            bool? excludeCancelled,
             IQueryHandler<GetFlightExportQuery, FlightExport> handler,
             CancellationToken ct) =>
         {
             var export = await handler.HandleAsync(
-                new GetFlightExportQuery(fromDate, toDate, Directions(direction), airlineCode, search, terminalCode, countryType, statuses, flightType), ct);
+                new GetFlightExportQuery(fromDate, toDate, Directions(direction), airlineCode, search, terminalCode, countryType, statuses, flightType, excludeCancelled ?? false), ct);
             var bytes = FlightExportCsv.ToBytes(export.Rows, CsvWriter.ParseDelimiter(delimiter));
             return Results.File(bytes, _csvContentType, $"flights_{export.From:yyyy-MM-dd}_{export.To:yyyy-MM-dd}.csv");
         });
@@ -42,7 +43,7 @@ public static class FlightCsvEndpoints
             HttpContext ctx,
             CancellationToken ct) =>
         {
-            var export = await handler.HandleAsync(new GetFlightExportQuery(date, date), ct);
+            var export = await handler.HandleAsync(new GetFlightExportQuery(date, date, ExcludeCancelled: true), ct);
             return ApiResult.Ok(ctx, new FlightDaySheet(date, export.TimeZone, export.Rows));
         });
 

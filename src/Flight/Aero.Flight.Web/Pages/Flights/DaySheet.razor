@@ -24,6 +24,7 @@
 }
 else if (_sheet is not null)
 {
+    <p id="day-sheet-note" style="margin:0 0 8px 0"><small>Cancelled flights are not listed.</small></p>
     <h2 id="day-sheet-title" style="margin:0 0 8px 0">Day sheet @_sheet.Date.ToString("yyyy-MM-dd") <small>(@_sheet.Rows.Count flight(s), local time @_sheet.TimeZone)</small></h2>
     <table class="day-sheet-table" id="day-sheet-table">
         <thead>
@@ -69,7 +70,7 @@ else if (_sheet is not null)
     private FlightDaySheet? _sheet;
     private bool _loading;
 
-    private string CsvUrl => $"/flights/export.csv?fromDate={_date:yyyy-MM-dd}&toDate={_date:yyyy-MM-dd}";
+    private string CsvUrl => $"/flights/day-sheet.csv?date={_date:yyyy-MM-dd}";
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
