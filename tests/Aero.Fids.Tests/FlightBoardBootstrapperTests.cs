@@ -151,6 +151,19 @@ public class FlightBoardBootstrapperTests
     }
 
     [Fact]
+    public async Task A_rejected_flight_type_shows_the_error_code_the_reasons_and_the_requested_types()
+    {
+        var f = new Fixture();
+        f.Api.FlightFailure = new DatasetFailure("validation_failed", "Invalid.", false, ["'C' is not a flight type code."]);
+
+        var result = await Reload(f);
+
+        Assert.Equal("validation_failed", result.ErrorCode);
+        Assert.Equal(["'C' is not a flight type code."], result.Reasons);
+        Assert.Equal(["C", "J"], result.FlightTypeCodes);
+    }
+
+    [Fact]
     public async Task A_caller_that_cancels_stops_waiting_but_does_not_cancel_the_shared_load()
     {
         var f = new Fixture();

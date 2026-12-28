@@ -60,6 +60,13 @@ else if (_reload is { Error: { } error } failed)
         {
             <div>Code: <b>@errorCode</b></div>
         }
+        @if (failed.ErrorCode == "validation_failed")
+        {
+            <div class="mt-1">
+                Aero Flight rejected the request. A flight type FIDS requests (@(failed.FlightTypeCodes is { Count: > 0 } sent ? string.Join(", ", sent) : "none")) must exist in Flight.
+                Check the reasons below; for a flight type that Flight does not know, switch it off on the <a href="admin/flight-types">Flight Types</a> page and request again.
+            </div>
+        }
         @foreach (var reason in failed.Reasons ?? [])
         {
             <div>• @reason</div>

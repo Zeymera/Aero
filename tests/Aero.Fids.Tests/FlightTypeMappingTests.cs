@@ -117,6 +117,41 @@ public class FlightTypeMappingTests
     }
 
     [Fact]
+    public void The_metadata_request_asks_for_the_flight_types_of_Flight()
+    {
+        Assert.Contains("flighttypes", FlightDatasetRequests.Metadata().Names!);
+    }
+
+    [Fact]
+    public void What_Flight_lists_wins_over_a_seeded_row_and_the_list_shows_the_category()
+    {
+        var list = FlightTypeSelection.List([FlightTypeMapping.Create("C", "Old", "X", true)], [new("C", "Charter Passenger", Category: "P")]);
+
+        var type = Assert.Single(list);
+        Assert.Equal(("Charter Passenger", "P", true, true), (type.Name, type.Category, type.Requested, type.Saved));
+    }
+
+    [Fact]
+    public void Flight_categories_F_and_O_are_not_requested_by_default_and_seeded_C_and_J_stay_without_a_list()
+    {
+        FlightTypeInfo[] known = [new("J", "Scheduled Passenger", Category: "P"), new("C", "Charter Passenger", Category: "P"), new("F", "Cargo", Category: "F"), new("X", "Other", Category: "O")];
+        Assert.Equal(["C", "J"], FlightTypeSelection.RequestedCodes([], known));
+
+        FlightTypeMapping[] seeded = [.. FlightTypeDefaults.Passenger.Select(t => FlightTypeMapping.Create(t.Code, t.Name, t.Category, true))];
+        Assert.Equal(["C", "J"], FlightTypeSelection.RequestedCodes(seeded, []));
+    }
+
+    [Fact]
+    public void A_flighttypes_reply_in_camelCase_from_Flight_reads_with_its_category()
+    {
+        var reply = JsonSerializer.Deserialize<ReferenceDatasetData>(
+            """{"flighttypes":[{"code":"C","description":"Charter Passenger","displayCode":"C","category":"P"},{"code":"F","description":"Cargo","category":"F"}]}""",
+            new JsonSerializerOptions(JsonSerializerDefaults.Web));
+
+        Assert.Equal(["P", "F"], reply!.FlightTypes!.Select(t => t.Category));
+    }
+
+    [Fact]
     public void The_flights_request_carries_every_requested_type()
     {
         var filters = FlightDatasetRequests.Flights(FlightTypes.Departure, new DateOnly(2026, 12, 28), ["C", "J"]);

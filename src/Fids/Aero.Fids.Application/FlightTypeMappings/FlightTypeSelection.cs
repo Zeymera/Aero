@@ -37,7 +37,8 @@ public static class FlightTypeSelection
         {
             var code = row.Code.ToUpperInvariant();
             byCode.TryGetValue(code, out var listed);
-            byCode[code] = new(code, row.Name ?? listed?.Name, row.Category ?? listed?.Category, row.Requested, true);
+            // What Flight lists wins over what the row kept from the seed or from an earlier list.
+            byCode[code] = new(code, listed?.Name ?? row.Name, listed?.Category ?? row.Category, row.Requested, true);
         }
 
         return [.. byCode.Values.OrderBy(t => t.Code, StringComparer.Ordinal)];

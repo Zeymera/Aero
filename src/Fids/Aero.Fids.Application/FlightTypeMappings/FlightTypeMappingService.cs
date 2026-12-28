@@ -28,6 +28,12 @@ public sealed class FlightTypeMappingService(
         name = Clean(name, 100, "Name");
         category = Clean(category, 10, "Category")?.ToUpperInvariant();
 
+        // Flight rejects a request with a flight type it does not know, so a type is only switched on when Flight lists it.
+        // Without a list from Flight (an older Flight, or not loaded) any code is accepted.
+        var listed = referenceData.Get(tenant.TenantId).FlightTypes;
+        if (requested && listed.Count > 0 && !listed.Any(t => string.Equals(t.Code, code, StringComparison.OrdinalIgnoreCase)))
+            throw new FidsValidationException($"Flight has no flight type {code}, so FIDS cannot request it. Add it in Flight first.");
+
         var existing = await db.FlightTypeMappingSet.FirstOrDefaultAsync(m => m.Code == code, ct);
         if (existing is null)
         {

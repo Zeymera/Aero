@@ -178,7 +178,7 @@ public sealed class FlightBoardBootstrapper(
             if (failure is not null)
             {
                 logger.LogWarning("Reload of the boards of tenant {TenantId} failed: {Code}. The boards stay as they were.", tenantId, failure.Code);
-                return Failed(referenceRefreshed, failure);
+                return Failed(referenceRefreshed, failure, flightTypeCodes);
             }
 
             var tenantTimeZone = timeZones.Get(tenantId);
@@ -223,8 +223,8 @@ public sealed class FlightBoardBootstrapper(
             _reloads.TryRemove(tenantId, out _);
         }
 
-        static BoardReloadResult Failed(bool referenceRefreshed, DatasetFailure failure) =>
-            new(referenceRefreshed, failure.Message, ErrorCode: failure.Code, Reasons: failure.Reasons);
+        static BoardReloadResult Failed(bool referenceRefreshed, DatasetFailure failure, IReadOnlyList<string> flightTypeCodes) =>
+            new(referenceRefreshed, failure.Message, ErrorCode: failure.Code, Reasons: failure.Reasons, FlightTypeCodes: flightTypeCodes);
     }
 
     private static FidsFlight? ToFidsFlight(
