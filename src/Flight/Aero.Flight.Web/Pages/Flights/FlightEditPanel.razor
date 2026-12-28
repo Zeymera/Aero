@@ -124,7 +124,7 @@ else
                                           Disabled="@IsLocked" />
                         </MudItem>
                         <MudItem xs="12" md="3">
-                            <CodeSelect Options="@(_flightStatuses.Select(o => new CodeSelectOption(o.Code, o.Label)))" @bind-Value="_model.StatusCode" Label="Status" Required="true"
+                            <CodeSelect Options="StatusChoices" @bind-Value="_model.StatusCode" Label="Status" Required="true"
                                         RequiredError="Status is required" Disabled="@(IsBilled || !_canUpdate)" />
                         </MudItem>
                         <MudItem xs="12" md="3">

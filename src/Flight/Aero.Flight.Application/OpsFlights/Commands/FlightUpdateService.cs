@@ -24,7 +24,8 @@ public interface IFlightUpdateService
 
 public sealed class FlightUpdateService(
     IFlightDbContext db, IRuleEngine ruleEngine, IFlightCountryTypeResolver countryTypeResolver, IFlightAutoLinker autoLinker,
-    IResourceAutoCloseService resourceAutoClose, ILogger<FlightUpdateService>? logger = null)
+    IResourceAutoCloseService resourceAutoClose, ILogger<FlightUpdateService>? logger = null,
+    IStatusRightsProvider? rightsProvider = null)
     : IFlightUpdateService
 {
     public async Task<UpdateFlightResult> ReplaceArrivalAsync(long id, UpdateArrivalFlightRequest request, CancellationToken ct)
@@ -46,7 +47,7 @@ public sealed class FlightUpdateService(
             return new UpdateFlightResult(UpdateFlightOutcome.UnknownAirline, null);
 
         UpdateFlightSteps.ApplyFlightNumber(flight, r.FlightNumber);
-        UpdateFlightSteps.ApplyStatus(flight, r.StatusCode);
+        FlightStatusChanges.Apply(flight, r.StatusCode, await RightsAsync(ct));
         if (rescheduled)
         {
             flight.UpdateSta(r.Sta);
@@ -90,7 +91,7 @@ public sealed class FlightUpdateService(
             return new UpdateFlightResult(UpdateFlightOutcome.UnknownAirline, null);
 
         UpdateFlightSteps.ApplyFlightNumber(flight, r.FlightNumber);
-        UpdateFlightSteps.ApplyStatus(flight, r.StatusCode);
+        FlightStatusChanges.Apply(flight, r.StatusCode, await RightsAsync(ct));
         if (rescheduled)
         {
             flight.UpdateStd(r.Std);
@@ -118,8 +119,7 @@ public sealed class FlightUpdateService(
     public async Task PatchArrivalAsync(ArrivalFlight flight, ArrivalFlightUpdated message, CancellationToken ct)
     {
         var previousAircraftCode = flight.AircraftCode;
-        WarnIfBilling(flight.FlightNumber, message.StatusCode);
-        flight.ApplyUpdate(message);
+        flight.ApplyUpdate(message with { StatusCode = KeepAllowedStatus(flight, message.StatusCode) });
         // A patch changes neither the number nor the scheduled time.
         await FinalizeArrivalAsync(flight, previousAircraftCode, () => Task.FromResult(false), ct);
     }
@@ -127,8 +127,7 @@ public sealed class FlightUpdateService(
     public async Task PatchDepartureAsync(DepartureFlight flight, DepartureFlightUpdated message, CancellationToken ct)
     {
         var previousAircraftCode = flight.AircraftCode;
-        WarnIfBilling(flight.FlightNumber, message.FlightStatusCode);
-        flight.ApplyUpdate(message);
+        flight.ApplyUpdate(message with { FlightStatusCode = KeepAllowedStatus(flight, message.FlightStatusCode) });
         // A patch changes neither the number nor the scheduled time.
         await FinalizeDepartureAsync(flight, previousAircraftCode, () => Task.FromResult(false), ct);
     }
@@ -160,9 +159,28 @@ public sealed class FlightUpdateService(
         return true;
     }
 
-    private void WarnIfBilling(string flightNumber, string? status)
+    // A message never bills or unbills a flight and cannot make a change the status table forbids. The change is dropped
+    // with a warning and the rest of the message still applies.
+    private string? KeepAllowedStatus(OpsFlight flight, string? status)
     {
+        if (status is null || status == flight.Status)
+            return status;
         if (status == FlightStatusCodes.Invoiced)
-            logger?.LogWarning("Flight {Flight}: status INV in a message ignored; billing status is not set by messages.", flightNumber);
+        {
+            logger?.LogWarning("Flight {FlightId} {Flight}: status INV in a message ignored; billing status is not set by messages.", flight.Id, flight.FlightNumber);
+            return null;
+        }
+
+        var decision = FlightStatusPolicy.Check(flight is ArrivalFlight, flight.Status, status, StatusRights.None);
+        if (decision.IsAllowed)
+            return status;
+
+        logger?.LogWarning("Flight {FlightId} {Flight}: status change {From} to {To} in a message ignored. {Reason}",
+            flight.Id, flight.FlightNumber, flight.Status, status, decision.Reason);
+        return null;
     }
+
+    private async Task<StatusRights> RightsAsync(CancellationToken ct) =>
+        rightsProvider is null ? StatusRights.None : await rightsProvider.GetAsync(ct);
+
 }

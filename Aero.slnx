@@ -20,6 +20,7 @@
     <File Path="docs/Flight-Inbound-Message-Examples.md" />
     <File Path="docs/flight-csv-import-export.md" />
     <File Path="docs/flight-dataset-messaging.md" />
+    <File Path="docs/flight-status-rules.md" />
     <File Path="docs/iata-rp1745-analysis.md" />
     <File Path="docs/logging.md" />
     <File Path="docs/Reference-Data-and-Ops-Architecture.md" />

@@ -33,6 +33,7 @@ builder.AddGatewayTrust();
 builder.Services.Configure<Aero.Flight.Application.Datasets.DatasetOptions>(builder.Configuration.GetSection("Dataset"));
 builder.Services.AddFlightInfrastructure();
 builder.Services.AddFlightApplication();
+builder.Services.AddScoped<Aero.Flight.Application.OpsFlights.Commands.IStatusRightsProvider, HttpStatusRightsProvider>();
 builder.Services.AddSharedAuth(builder.Configuration);
 
 // Quartz-scheduled jobs (in-memory job store, single shared scheduler; each job loops all tenants)

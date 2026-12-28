@@ -91,10 +91,14 @@
         </TemplateColumn>
         <TemplateColumn Title="Status" HeaderClass="movements-group-arrival" Sortable="false" Filterable="false">
             <CellTemplate>
-                @if (context.Item.ArrivalId is not null)
+                @if (context.Item.ArrivalId is not null && !_canUpdate)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="@StatusColor(context.Item.ArrivalStatus ?? "")">@context.Item.ArrivalStatus</MudChip>
+                }
+                else if (context.Item.ArrivalId is not null)
                 {
                     <div @onclick:stopPropagation="true">
-                        <CodeSelect @key="(context.Item.ArrivalId, _statusRevision)" Options="StatusSelectOptions" ToStringFunc="@(code => code)" Margin="Margin.Dense" Value="@(context.Item.ArrivalStatus ?? "")"
+                        <CodeSelect @key="(context.Item.ArrivalId, _statusRevision)" Options="StatusChoices(context.Item.ArrivalStatus, isArrival: true)" ToStringFunc="@(code => code)" Margin="Margin.Dense" Value="@(context.Item.ArrivalStatus ?? "")"
                                     ValueChanged="@(v => UpdateStatusAsync(context.Item, isArrival: true, v ?? ""))"
                                     Disabled="@BilledFlight.Is(context.Item.ArrivalStatus)"
                                     InputClass="@StatusColorClass(context.Item.ArrivalStatus)"
@@ -136,10 +140,14 @@
         </TemplateColumn>
         <TemplateColumn Title="Status" HeaderClass="movements-group-departure" Sortable="false" Filterable="false">
             <CellTemplate>
-                @if (context.Item.DepartureId is not null)
+                @if (context.Item.DepartureId is not null && !_canUpdate)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="@StatusColor(context.Item.DepartureStatus ?? "")">@context.Item.DepartureStatus</MudChip>
+                }
+                else if (context.Item.DepartureId is not null)
                 {
                     <div @onclick:stopPropagation="true">
-                        <CodeSelect @key="(context.Item.DepartureId, _statusRevision)" Options="StatusSelectOptions" ToStringFunc="@(code => code)" Margin="Margin.Dense" Value="@(context.Item.DepartureStatus ?? "")"
+                        <CodeSelect @key="(context.Item.DepartureId, _statusRevision)" Options="StatusChoices(context.Item.DepartureStatus, isArrival: false)" ToStringFunc="@(code => code)" Margin="Margin.Dense" Value="@(context.Item.DepartureStatus ?? "")"
                                     ValueChanged="@(v => UpdateStatusAsync(context.Item, isArrival: false, v ?? ""))"
                                     Disabled="@BilledFlight.Is(context.Item.DepartureStatus)"
                                     InputClass="@StatusColorClass(context.Item.DepartureStatus)"
@@ -254,6 +262,12 @@
     private IEnumerable<CodeSelectOption> TerminalSelectOptions => _terminals.Select(t => new CodeSelectOption(t.Code, t.Label));
 
     private bool _canCreate;
+    private bool _canUpdate;
+    private IReadOnlySet<string> _permissions = new HashSet<string>();
+
+    private IEnumerable<CodeSelectOption> StatusChoices(string? current, bool isArrival) =>
+        FlightStatusChoices.Codes(isArrival, current, _permissions)
+            .Select(code => new CodeSelectOption(code, EditableStatusOptions.FirstOrDefault(s => s.Code == code)?.Label ?? code));
 
     private string ExportUrl
     {
@@ -279,7 +293,9 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _canCreate = (await Perms.GetAsync()).Contains(FlightPermissions.FlightCreate);
+        _permissions = await Perms.GetAsync();
+        _canCreate = _permissions.Contains(FlightPermissions.FlightCreate);
+        _canUpdate = _permissions.Contains(FlightPermissions.FlightUpdate);
         if (AuthState is not null)
         {
             var state = await AuthState;

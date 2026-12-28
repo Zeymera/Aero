@@ -26,10 +26,14 @@ internal sealed partial class IdentitySeeder(
         var adminRole = await EnsureRoleAsync("Admin", "Full system access — all operations permitted", ct);
         var viewAllRole = await EnsureRoleAsync("ViewAll", "Read access to all resources", ct);
         var writeRole = await EnsureRoleAsync("WriteMetadata", "Create and update Metadata data", ct);
+        var billingRole = await EnsureRoleAsync("BillingSystem", "The billing system: invoices flights and may set an invoiced flight back to Completed", ct);
 
         await EnsurePermissionCatalogAsync(ct);
         await PermissionCodeMigrator.ReplaceAsync(db, _replacedCodes, ct);
-        await AssignPermissionsAsync(adminRole, _allPermissions.Select(p => p.Code), ct);
+        // Reversing an invoice is for the billing system only, so no human role gets it by default.
+        await AssignPermissionsAsync(adminRole, _allPermissions.Select(p => p.Code).Where(c => c != FlightPermissions.FlightInvoiceReverse), ct);
+        await AssignPermissionsAsync(billingRole,
+            [FlightPermissions.FlightView, FlightPermissions.FlightUpdate, FlightPermissions.FlightInvoice, FlightPermissions.FlightInvoiceReverse], ct);
         await AssignPermissionsAsync(viewAllRole, [FlightPermissions.MetadataView, FlightPermissions.FlightView, FlightPermissions.SeasonalFlightScheduleView, FlightPermissions.RuleView], ct);
         await AssignPermissionsAsync(writeRole, [FlightPermissions.MetadataView, FlightPermissions.MetadataCreate, FlightPermissions.MetadataUpdate], ct);
 

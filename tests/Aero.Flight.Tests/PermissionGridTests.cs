@@ -23,20 +23,22 @@ public class PermissionGridTests
     }
 
     [Fact]
-    public void The_grid_has_only_view_create_update_and_delete_columns()
+    public void The_grid_has_the_four_standard_columns_and_the_two_billing_ones()
     {
-        Assert.Equal(_actions, Grid().Actions);
+        Assert.Equal([.. _actions, "invoice", "invoice-reverse"], Grid().Actions);
     }
 
     [Fact]
-    public void Every_area_offers_all_four_actions()
+    public void Every_area_offers_all_four_actions_and_only_flights_adds_the_billing_ones()
     {
         var grid = Grid();
         Assert.Equal(
             ["Flights", "Metadata (lookups)", "Roles", "Rules", "Seasonal schedule", "Settings", "Users"],
             grid.Rows.Select(r => r.Area).Order(StringComparer.Ordinal));
         foreach (var row in grid.Rows)
-            Assert.Equal(_actions, row.Cells.Keys.OrderBy(a => Array.IndexOf(_actions, a)));
+            Assert.Equal(_actions, row.Cells.Keys.Where(_actions.Contains).OrderBy(a => Array.IndexOf(_actions, a)));
+        Assert.Equal(["invoice", "invoice-reverse"], grid.Rows.Single(r => r.Area == "Flights").Cells.Keys.Where(a => !_actions.Contains(a)).Order());
+        Assert.All(grid.Rows.Where(r => r.Area != "Flights"), r => Assert.Equal(4, r.Cells.Count));
     }
 
     [Fact]

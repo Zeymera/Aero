@@ -1,6 +1,7 @@
 using Aero.Flight.Application.Interfaces;
 using Aero.Flight.Application.OpsFlights.Resources;
 using Aero.Flight.Application.Rules;
+using Aero.Flight.Domain.Metadatas;
 using Aero.Flight.Domain.Ops;
 using Aero.Flight.Domain.Rules;
 using Aero.Shared.Application;
@@ -13,7 +14,8 @@ public sealed record UpdateFlightStatusCommand<TFlight>(long Id, string StatusCo
 public sealed record UpdateFlightTerminalCommand<TFlight>(long Id, string? TerminalCode) where TFlight : OpsFlight;
 public sealed record UpdateFlightRegistrationCommand<TFlight>(long Id, string? AircraftCode) where TFlight : OpsFlight;
 
-public sealed class UpdateFlightStatusCommandHandler<TFlight>(IFlightDbContext db, IRuleEngine ruleEngine, IResourceAutoCloseService resourceAutoClose)
+public sealed class UpdateFlightStatusCommandHandler<TFlight>(
+    IFlightDbContext db, IRuleEngine ruleEngine, IResourceAutoCloseService resourceAutoClose, IStatusRightsProvider? rightsProvider = null)
     : ICommandHandler<UpdateFlightStatusCommand<TFlight>, bool>
     where TFlight : OpsFlight
 {
@@ -23,7 +25,14 @@ public sealed class UpdateFlightStatusCommandHandler<TFlight>(IFlightDbContext d
         if (flight is null)
             return false;
 
-        UpdateFlightSteps.ApplyStatus(flight, command.StatusCode);
+        FlightStatusChanges.Apply(flight, command.StatusCode, rightsProvider is null ? StatusRights.None : await rightsProvider.GetAsync(ct));
+
+        // Reversing an invoice changes the status and nothing else, so no rule or auto-close may touch the flight.
+        if (flight.InvoiceReversal)
+        {
+            await db.SaveChangesAsync(ct);
+            return true;
+        }
 
         await ruleEngine.EvaluateAsync(flight is ArrivalFlight ? RuleTrigger.ArrivalUpdated : RuleTrigger.DepartureUpdated, flight, ct);
         await ruleEngine.EvaluateAsync(RuleTrigger.FlightUpdated, flight, ct);

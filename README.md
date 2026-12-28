@@ -63,6 +63,8 @@ web hosts call for all their users), a 10 MB body limit and a 2 minute activity 
 
 Flights can be exported to CSV, printed as a day sheet and created from a CSV file; see `docs/flight-csv-import-export.md`.
 
+Which status change is allowed, and who may invoice a flight, is set by one policy; see `docs/flight-status-rules.md`.
+
 ### Gateway shared secret
 
 `flight-api`, `scanner-api` and `textmessageparser-api` accept only calls that came through the gateway. The gateway adds

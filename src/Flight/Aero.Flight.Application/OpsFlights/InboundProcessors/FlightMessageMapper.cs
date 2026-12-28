@@ -29,10 +29,11 @@ internal static class FlightMessageMapper
         Apply(m.PaxTotal, v => f.UpdatePaxTotal(v));
     }
 
-    // CNL goes through the same path as the API so CancellationDateTime is set; INV (billing) is never set by a message.
+    // CNL goes through the same path as the API so CancellationDateTime is set. A message has no billing rights, so it never
+    // sets or leaves INV. A change the policy refuses is skipped; FlightUpdateService has already logged it.
     private static void ApplyStatus(OpsFlight f, string status)
     {
-        if (status != FlightStatusCodes.Invoiced)
+        if (FlightStatusPolicy.Check(f is ArrivalFlight, f.Status, status, StatusRights.None).IsAllowed)
             UpdateFlightSteps.ApplyStatus(f, status);
     }
 

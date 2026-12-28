@@ -24,5 +24,9 @@ public sealed class RuleValidationExceptionMiddleware(RequestDelegate next)
         {
             await ApiResult.Conflict(ctx, "FLIGHT_BILLED", ex.Message).ExecuteAsync(ctx);
         }
+        catch (FlightStatusChangeException ex)
+        {
+            await ApiResult.Conflict(ctx, "FLIGHT_STATUS_NOT_ALLOWED", ex.Message).ExecuteAsync(ctx);
+        }
     }
 }

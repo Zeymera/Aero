@@ -59,16 +59,33 @@ public static class BilledFlightGuard
             throw new BilledFlightException($"Departure {departure}");
     }
 
-    // Read from the database, so the save that bills a flight is still allowed.
+    // Read from the database, so the save that bills a flight is still allowed. A status whose IsUpdatable is false locks
+    // its flights the same way; INV is always one, even when the status table is empty.
     private static IQueryable<string> BilledArrivals(DbContext context, HashSet<long> ids) => context.Set<ArrivalFlight>()
         .AsNoTracking()
-        .Where(f => ids.Contains(f.Id) && f.Status == FlightStatusCodes.Invoiced)
+        .Where(f => ids.Contains(f.Id) && (f.Status == FlightStatusCodes.Invoiced
+            || context.Set<FlightStatus>().Any(s => s.Code == f.Status && !s.IsUpdatable)))
         .Select(f => f.AirlineCode + f.FlightNumber);
 
     private static IQueryable<string> BilledDepartures(DbContext context, HashSet<long> ids) => context.Set<DepartureFlight>()
         .AsNoTracking()
-        .Where(f => ids.Contains(f.Id) && f.Status == FlightStatusCodes.Invoiced)
+        .Where(f => ids.Contains(f.Id) && (f.Status == FlightStatusCodes.Invoiced
+            || context.Set<FlightStatus>().Any(s => s.Code == f.Status && !s.IsUpdatable)))
         .Select(f => f.AirlineCode + f.FlightNumber);
+
+    // The one change an invoiced flight accepts: INV back to COM, nothing else on the row, asked for through ReverseInvoice.
+    private static bool IsInvoiceReversal(EntityEntry entry)
+    {
+        if (entry.Entity is not OpsFlight { InvoiceReversal: true } || entry.State != EntityState.Modified)
+            return false;
+
+        var status = entry.Property(nameof(OpsFlight.Status));
+        if (status.OriginalValue as string != FlightStatusCodes.Invoiced || status.CurrentValue as string != FlightStatusCodes.Completed)
+            return false;
+
+        string[] allowed = [nameof(OpsFlight.Status), nameof(OpsFlight.UpdatedAt), nameof(OpsFlight.UpdatedBy)];
+        return entry.Properties.Where(p => p.IsModified).All(p => allowed.Contains(p.Metadata.Name));
+    }
 
     private static (HashSet<long> Arrivals, HashSet<long> Departures) Touched(DbContext context)
     {
@@ -82,12 +99,12 @@ public static class BilledFlightGuard
 
             if (entry.Entity is ArrivalFlight arrival)
             {
-                if (entry.State != EntityState.Added)
+                if (entry.State != EntityState.Added && !IsInvoiceReversal(entry))
                     arrivals.Add(arrival.Id);
             }
             else if (entry.Entity is DepartureFlight departure)
             {
-                if (entry.State != EntityState.Added)
+                if (entry.State != EntityState.Added && !IsInvoiceReversal(entry))
                     departures.Add(departure.Id);
             }
             else if (entry.Entity is FlightLoadInfo && entry.Metadata.FindOwnership() is { } ownership)

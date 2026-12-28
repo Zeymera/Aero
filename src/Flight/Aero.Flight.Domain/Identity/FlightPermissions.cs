@@ -10,6 +10,8 @@ public static class FlightPermissions
     public const string FlightCreate = "flight.create";
     public const string FlightUpdate = "flight.update";
     public const string FlightDelete = "flight.delete";
+    public const string FlightInvoice = "flight.invoice";
+    public const string FlightInvoiceReverse = "flight.invoice-reverse";
     public const string SeasonalFlightScheduleView = "seasonalflightschedule.view";
     public const string SeasonalFlightScheduleCreate = "seasonalflightschedule.create";
     public const string SeasonalFlightScheduleUpdate = "seasonalflightschedule.update";
@@ -33,6 +35,8 @@ public static class FlightPermissions
         (FlightCreate, "Create flights and their details"),
         (FlightUpdate, "Update flights and their details"),
         (FlightDelete, "Delete flights and their details"),
+        (FlightInvoice, "Set a flight to Invoiced"),
+        (FlightInvoiceReverse, "Billing system only: set an invoiced flight back to Completed"),
         (SeasonalFlightScheduleView, "View seasonal flight schedules"),
         (SeasonalFlightScheduleCreate, "Create seasonal flight schedules"),
         (SeasonalFlightScheduleUpdate, "Update seasonal flight schedules"),

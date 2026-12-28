@@ -84,10 +84,10 @@ public class RuleFlightStatusTests
         const string name = nameof(A_status_change_runs_the_rule_only_for_the_chosen_statuses);
         var id = await DepartureWithRuleAsync(name);
 
-        await SetStatusAsync(name, id, "COM");
+        await SetStatusAsync(name, id, "OFB");
         await AssertStoredAsync(name, 0, 0, null);
 
-        await SetStatusAsync(name, id, "DIV");
+        await SetStatusAsync(name, id, "EST");
         await AssertStoredAsync(name, 2, 1, "matched");
     }
 
@@ -97,9 +97,9 @@ public class RuleFlightStatusTests
         const string name = nameof(Later_status_changes_do_not_add_the_resources_again);
         var id = await DepartureWithRuleAsync(name);
 
-        await SetStatusAsync(name, id, "DIV");
         await SetStatusAsync(name, id, "EST");
-        await SetStatusAsync(name, id, "DIV");
+        await SetStatusAsync(name, id, "SKD");
+        await SetStatusAsync(name, id, "EST");
 
         await AssertStoredAsync(name, 2, 1, "matched");
     }
@@ -113,7 +113,7 @@ public class RuleFlightStatusTests
         await using (var context = Open(name))
         {
             var service = new FlightUpdateService(context, Engine(context), new FlightCountryTypeResolver(context), new FlightAutoLinker(context), AutoClose);
-            await service.ReplaceDepartureAsync(id, new UpdateDepartureFlightRequest(_noon, "LHR", "J", "101", "DIV"), Ct);
+            await service.ReplaceDepartureAsync(id, new UpdateDepartureFlightRequest(_noon, "LHR", "J", "101", "EST"), Ct);
         }
 
         await AssertStoredAsync(name, 2, 1, "matched");
@@ -122,7 +122,7 @@ public class RuleFlightStatusTests
         {
             var service = new FlightUpdateService(context, Engine(context), new FlightCountryTypeResolver(context), new FlightAutoLinker(context), AutoClose);
             var flight = await context.Set<DepartureFlight>().SingleAsync(Ct);
-            await service.PatchDepartureAsync(flight, new DepartureFlightUpdated("101", _noon, id, FlightStatusCode: "EST"), Ct);
+            await service.PatchDepartureAsync(flight, new DepartureFlightUpdated("101", _noon, id, FlightStatusCode: "SKD"), Ct);
         }
 
         await AssertStoredAsync(name, 2, 1, "matched");

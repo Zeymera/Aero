@@ -42,10 +42,24 @@ public abstract class OpsFlight : AuditBase<long>
         FlightNumber = flightNumber;
     }
 
+    private bool _invoiceReversal;
+
+    // Not stored. Tells BilledFlightGuard that this save sets INV back to COM and changes nothing else.
+    public bool InvoiceReversal => _invoiceReversal;
+
     public void FlightUpdateStatus(string status)
     {
         if (Status == status) return;
         Status = status;
+        _invoiceReversal = false;
+    }
+
+    public void ReverseInvoice()
+    {
+        if (Status != FlightStatusCodes.Invoiced)
+            throw new InvalidOperationException("Only an invoiced flight can be reversed.");
+        Status = FlightStatusCodes.Completed;
+        _invoiceReversal = true;
     }
     internal void UpdateFlightDate(DateTimeOffset dateTime)
     {

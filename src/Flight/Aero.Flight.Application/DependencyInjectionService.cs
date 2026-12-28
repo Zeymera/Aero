@@ -50,6 +50,7 @@ using Aero.Shared.Domain.Enums;
 using Aero.Shared.Domain.Identity;
 using Aero.Shared.Domain.Identity.Audits;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Aero.Flight.Application;
 
@@ -106,6 +107,7 @@ public static class DependencyInjectionService
         services.AddScoped<IFlightCsvImportService, FlightCsvImportService>();
         services.AddScoped<IQueryHandler<GetFlightExportQuery, FlightExport>, GetFlightExportQueryHandler>();
         services.AddScoped<IFlightUpdateService, FlightUpdateService>();
+        services.TryAddScoped<IStatusRightsProvider, NoStatusRights>();
         services.AddScoped<IQueryHandler<GetFlightsQuery, PagedResult<MergedFlightRow>>, GetFlightsQueryHandler>();
         services.AddScoped<ICommandHandler<CreateArrivalFlightCommand, CreateFlightResult>, CreateArrivalFlightCommandHandler>();
         services.AddScoped<ICommandHandler<CreateDepartureFlightCommand, CreateFlightResult>, CreateDepartureFlightCommandHandler>();

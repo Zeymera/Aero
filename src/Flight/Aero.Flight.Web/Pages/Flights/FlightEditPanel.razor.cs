@@ -3,6 +3,7 @@ using Aero.Flight.Domain.Identity;
 using Aero.Flight.Web.Services.Identity;
 using Aero.Flight.Web.Services.Flights;
 using Aero.Flight.Web.Services.Metadatas;
+using Aero.Flight.Web.Shared;
 using Aero.Shared.Application.Managers;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -22,10 +23,17 @@ public partial class FlightEditPanel : IAsyncDisposable
 
     private bool _canUpdate;
     private bool _canDelete;
+    private IReadOnlySet<string> _permissions = new HashSet<string>();
+
+    // Only the statuses this user may pick for this flight; the stored one stays so the box shows it.
+    private IEnumerable<CodeSelectOption> StatusChoices =>
+        FlightStatusChoices.Codes(_isArrival, _storedStatus, _permissions)
+            .Select(code => new CodeSelectOption(code, _flightStatuses.FirstOrDefault(s => s.Code == code)?.Label ?? code));
 
     protected override async Task OnInitializedAsync()
     {
         var permissions = await Perms.GetAsync();
+        _permissions = permissions;
         _canUpdate = permissions.Contains(FlightPermissions.FlightUpdate);
         _canDelete = permissions.Contains(FlightPermissions.FlightDelete);
     }
