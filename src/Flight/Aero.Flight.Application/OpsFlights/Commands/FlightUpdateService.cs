@@ -5,9 +5,11 @@ using Aero.Flight.Application.OpsFlights.Resources;
 using Aero.Flight.Application.Rules;
 using Aero.Flight.Contracts.Inbound;
 using Aero.Flight.Contracts.Requests.Flights;
+using Aero.Flight.Domain.Metadatas;
 using Aero.Flight.Domain.Ops;
 using Aero.Flight.Domain.Rules;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Aero.Flight.Application.OpsFlights.Commands;
 
@@ -22,7 +24,7 @@ public interface IFlightUpdateService
 
 public sealed class FlightUpdateService(
     IFlightDbContext db, IRuleEngine ruleEngine, IFlightCountryTypeResolver countryTypeResolver, IFlightAutoLinker autoLinker,
-    IResourceAutoCloseService resourceAutoClose)
+    IResourceAutoCloseService resourceAutoClose, ILogger<FlightUpdateService>? logger = null)
     : IFlightUpdateService
 {
     public async Task<UpdateFlightResult> ReplaceArrivalAsync(long id, UpdateArrivalFlightRequest request, CancellationToken ct)
@@ -116,6 +118,7 @@ public sealed class FlightUpdateService(
     public async Task PatchArrivalAsync(ArrivalFlight flight, ArrivalFlightUpdated message, CancellationToken ct)
     {
         var previousAircraftCode = flight.AircraftCode;
+        WarnIfBilling(flight.FlightNumber, message.StatusCode);
         flight.ApplyUpdate(message);
         // A patch changes neither the number nor the scheduled time.
         await FinalizeArrivalAsync(flight, previousAircraftCode, () => Task.FromResult(false), ct);
@@ -124,6 +127,7 @@ public sealed class FlightUpdateService(
     public async Task PatchDepartureAsync(DepartureFlight flight, DepartureFlightUpdated message, CancellationToken ct)
     {
         var previousAircraftCode = flight.AircraftCode;
+        WarnIfBilling(flight.FlightNumber, message.FlightStatusCode);
         flight.ApplyUpdate(message);
         // A patch changes neither the number nor the scheduled time.
         await FinalizeDepartureAsync(flight, previousAircraftCode, () => Task.FromResult(false), ct);
@@ -154,5 +158,11 @@ public sealed class FlightUpdateService(
         await UpdateFlightSteps.RelinkIfAircraftChangedAsync(previousAircraftCode, flight.AircraftCode,
             c => autoLinker.TryLinkDepartureAsync(flight, c), ct);
         return true;
+    }
+
+    private void WarnIfBilling(string flightNumber, string? status)
+    {
+        if (status == FlightStatusCodes.Invoiced)
+            logger?.LogWarning("Flight {Flight}: status INV in a message ignored; billing status is not set by messages.", flightNumber);
     }
 }

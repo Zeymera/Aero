@@ -1,4 +1,6 @@
 using Aero.Flight.Contracts.Inbound;
+using Aero.Flight.Application.OpsFlights.Commands;
+using Aero.Flight.Domain.Metadatas;
 using Aero.Flight.Domain.Ops;
 
 namespace Aero.Flight.Application.OpsFlights.InboundProcessors;
@@ -7,24 +9,31 @@ internal static class FlightMessageMapper
 {
     public static void ApplyUpdate(this ArrivalFlight f, ArrivalFlightUpdated m)
     {
-        Apply(m.StatusCode, v => f.FlightUpdateStatus(v));
+        Apply(m.StatusCode, v => ApplyStatus(f, v));
         Apply(m.Eta, v => f.UpdateEta(v));
         Apply(m.Ata, v => f.RecordAta(v));
         Apply(m.OnBlock, v => f.RecordOnBlock(v));
         Apply(m.TerminalCode, v => f.UpdateTerminal(v));
         Apply(m.ParkPositionCode, v => f.UpdateParkPosition(v));
-        Apply(m.PaxTotal, v => f.UpdatePaxCounts(v, null, null, null, null, null, null, null));
+        Apply(m.PaxTotal, v => f.UpdatePaxTotal(v));
     }
 
     public static void ApplyUpdate(this DepartureFlight f, DepartureFlightUpdated m)
     {
-        Apply(m.FlightStatusCode, v => f.FlightUpdateStatus(v));
+        Apply(m.FlightStatusCode, v => ApplyStatus(f, v));
         Apply(m.Etd, v => f.UpdateEtd(v));
         Apply(m.Atd, v => f.RecordAtd(v));
         Apply(m.OffBlock, v => f.RecordOffBlock(v));
         Apply(m.TerminalCode, v => f.UpdateTerminal(v));
         Apply(m.ParkPositionCode, v => f.UpdateParkPosition(v));
-        Apply(m.PaxTotal, v => f.UpdatePaxCounts(v, null, null, null, null, null, null, null));
+        Apply(m.PaxTotal, v => f.UpdatePaxTotal(v));
+    }
+
+    // CNL goes through the same path as the API so CancellationDateTime is set; INV (billing) is never set by a message.
+    private static void ApplyStatus(OpsFlight f, string status)
+    {
+        if (status != FlightStatusCodes.Invoiced)
+            UpdateFlightSteps.ApplyStatus(f, status);
     }
 
     private static void Apply<T>(T? value, Action<T> apply) where T : struct

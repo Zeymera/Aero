@@ -20,6 +20,9 @@ public sealed class FlightLoadInfo
 
     internal FlightLoadInfo() { }
 
+    // Only the total; transit, assistance, class and crew counts stay as they are.
+    public void UpdatePaxTotal(int total) => PaxTotal = total;
+
     public void UpdateCounts(int? total, int? transit, int? assistanceRequired,
         int? pax1, int? pax2, int? pax3, int? crewNumber, int? crewCockpit)
     {

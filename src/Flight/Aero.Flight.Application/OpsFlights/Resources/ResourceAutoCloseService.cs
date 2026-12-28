@@ -1,4 +1,5 @@
 using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Domain.Metadatas;
 using Aero.Flight.Domain.Ops;
 using Aero.Flight.Domain.Ops.Resources;
 using Aero.Shared.Application.Managers;
@@ -41,6 +42,10 @@ public sealed class ResourceAutoCloseService(IFlightDbContext db, IAeroConfigMan
     {
         if (string.IsNullOrWhiteSpace(statusCode))
             return false;
+
+        // A cancelled flight always gives its resources back, whatever the setting says. Rows and plan times stay for history.
+        if (string.Equals(statusCode, FlightStatusCodes.Cancelled, StringComparison.OrdinalIgnoreCase))
+            return true;
 
         var enabled = await aeroConfig.GetAsync("Resources.AutoCloseOnCompletion.Enabled", ct);
         if (!string.Equals(enabled, "true", StringComparison.OrdinalIgnoreCase))

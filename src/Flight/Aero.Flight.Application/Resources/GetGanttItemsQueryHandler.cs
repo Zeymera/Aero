@@ -87,6 +87,8 @@ public sealed class GetGanttItemsQueryHandler(IFlightDbContext db, IAeroConfigMa
         }
 
         var items = await positions
+            .Where(s => !((s.ArrivalFlight == null || s.ArrivalFlight.Status == FlightStatusCodes.Cancelled)
+                && (s.DepartureFlight == null || s.DepartureFlight.Status == FlightStatusCodes.Cancelled)))
             .Where(s => s.Code != null && (s.BeginActual ?? s.BeginPlan) <= end && (s.EndActual ?? s.EndPlan) >= start)
             .Select(s => new RawItem(
             s.Id, (s.ArrivalFlightId ?? s.DepartureFlightId) ?? 0, s.Code, s.BeginActual ?? s.BeginPlan, s.EndActual ?? s.EndPlan,
@@ -103,9 +105,12 @@ public sealed class GetGanttItemsQueryHandler(IFlightDbContext db, IAeroConfigMa
         return await MaterializeAsync("ParkPosition", items, query, ct);
     }
 
-    private IQueryable<ArrivalFlight> Arrivals(GetGanttItemsQuery query) => (query.Filter ?? FlightFilter.None).Arrivals(db.Query<ArrivalFlight>());
+    // A cancelled flight keeps its resource rows for history but is not drawn.
+    private IQueryable<ArrivalFlight> Arrivals(GetGanttItemsQuery query) =>
+        (query.Filter ?? FlightFilter.None).Arrivals(db.Query<ArrivalFlight>()).Where(f => f.Status != FlightStatusCodes.Cancelled);
 
-    private IQueryable<DepartureFlight> Departures(GetGanttItemsQuery query) => (query.Filter ?? FlightFilter.None).Departures(db.Query<DepartureFlight>());
+    private IQueryable<DepartureFlight> Departures(GetGanttItemsQuery query) =>
+        (query.Filter ?? FlightFilter.None).Departures(db.Query<DepartureFlight>()).Where(f => f.Status != FlightStatusCodes.Cancelled);
 
     // The days shown, in UTC. Every query filters on it in SQL, so only the resources in view are read.
     private static (DateTimeOffset Start, DateTimeOffset End) RangeOf(GetGanttItemsQuery query) => (

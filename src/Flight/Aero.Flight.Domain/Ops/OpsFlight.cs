@@ -153,6 +153,8 @@ public abstract class OpsFlight : AuditBase<long>
         int? crewNumber, int? crewCockpit)
         => LoadInfo.UpdateCounts(total, transit, assistanceRequired, pax1, pax2, pax3, crewNumber, crewCockpit);
 
+    public void UpdatePaxTotal(int total) => LoadInfo.UpdatePaxTotal(total);
+
     public void UpdateWeightData(decimal? baggageWeight, decimal? baggageTotal, decimal? cargoWeight,
         decimal? mailWeight, decimal? totalWeight, decimal? equipmentWeight, decimal? cabinLuggage)
         => LoadInfo.UpdateWeights(baggageWeight, baggageTotal, cargoWeight, mailWeight, totalWeight, equipmentWeight, cabinLuggage);
