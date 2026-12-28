@@ -24,8 +24,6 @@ public sealed class ArrivalBaggageEvent
     public string AirlineCode { get; private set; } = string.Empty;
     public string FlightNumber { get; private set; } = string.Empty;
     public string FlightDate { get; private set; } = string.Empty;
-    /// <summary><see cref="FlightDate"/> with its year, see <see cref="FlightDateResolver"/>; null when it could not be read.</summary>
-    public DateOnly? FlightDay { get; private set; }
     /// <summary>The boarding airport of the inbound flight (.I).</summary>
     public string? Origin { get; private set; }
     /// <summary>JSON of <see cref="ArrivalBaggageEventData"/>.</summary>
@@ -36,7 +34,7 @@ public sealed class ArrivalBaggageEvent
 
     public static ArrivalBaggageEvent Create(long textMessageId, string messageType, string tagNumber,
         DateTime eventTimeUtc, int partNumber, char? ackRequest, char? sourceIndicator, string sourceAirport,
-        string airlineCode, string flightNumber, string flightDate, DateOnly? flightDay, string? origin, ArrivalBaggageEventData data) =>
+        string airlineCode, string flightNumber, string flightDate, string? origin, ArrivalBaggageEventData data) =>
         new()
         {
             TextMessageId = textMessageId,
@@ -51,7 +49,6 @@ public sealed class ArrivalBaggageEvent
             AirlineCode = airlineCode,
             FlightNumber = flightNumber,
             FlightDate = flightDate,
-            FlightDay = flightDay,
             Origin = string.IsNullOrEmpty(origin) ? null : origin,
             Data = JsonSerializer.Serialize(data, BaggageEventData.JsonOptions),
             CreatedAtUtc = DateTime.UtcNow

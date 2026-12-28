@@ -35,7 +35,6 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
 {
     private const string _tenant = "AYT";
     private const string _tag = "0220123456";
-    private static readonly DateOnly _day = new(2026, 11, 12);
     private static readonly DateTime _received = new(2026, 11, 12, 6, 0, 0, DateTimeKind.Utc);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -189,16 +188,16 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
         new(FlightStatusMap.Arrival, $"A{days}", "TK", "100", _received.AddDays(days).AddHours(3), null, "JFK", null, null, null, null, null);
 
     private static ParsedMessageResponse Bag(long id, string type = "BSM", string tag = _tag, string seat = "12A", string number = "400", int days = 0) =>
-        new(id, id, type, null, 'L', "IST", "TK", number, "12NOV", "JFK", true, true, null, [tag], [],
+        new(id, id, type, null, 'L', "IST", "TK", number, _received.AddDays(days).ToString("ddMMM", System.Globalization.CultureInfo.InvariantCulture).ToUpperInvariant(), "JFK", true, true, null, [tag], [],
             type is "BSM" or "BSMCHG" ? new ParsedPassengerResponse('C', "DOE/JOHN", "001", "123", 'Y', null, seat) : null,
-            null, _received, FlightDay: _day.AddDays(days));
+            null, _received);
 
     private static ArrivalBaggageEventResponse ArrivalBag(long id, string type = "BSM") =>
         new(id, id, type, _received, null, 'X', "IST", "TK", "100", "12NOV", "JFK", 'Y', _tag, null, [],
-            type == "BSM" ? new ParsedPassengerResponse('C', "DOE/JOHN", "001", "123", 'Y', null, "12A") : null, null, _received, _day);
+            type == "BSM" ? new ParsedPassengerResponse('C', "DOE/JOHN", "001", "123", 'Y', null, "12A") : null, null, _received);
 
     private static FlightEventResponse Fom(long id) =>
-        new(id, id, "FOM", _received, null, 'L', "TK", "400", "12NOV", "IST", "JFK", "JFK", "JFK", ["JFK"], _received, _day);
+        new(id, id, "FOM", _received, null, 'L', "TK", "400", "12NOV", "IST", "JFK", "JFK", "JFK", ["JFK"], _received);
 
     /// <summary>What the parser has published for the tenant and the BRS has not received yet.</summary>
     private sealed class Feed
@@ -243,7 +242,7 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
         var row = Assert.Single(await host.RowsAsync());
         Assert.Equal(InboxStatus.Processed, row.Status);
         Assert.Equal(MessageIds.For(_tenant, MessageStreams.Departure, 1), row.MessageId);
-        Assert.Equal("departure:TK400:2026-11-12", row.OrderingKey);
+        Assert.Equal("departure:TK400:12NOV", row.OrderingKey);
         Assert.Equal([TrackingEventType.BsmReceived], await host.HistoryAsync());
     }
 

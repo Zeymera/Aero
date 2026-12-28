@@ -20,8 +20,8 @@ public class ArrivalDayOffsetTests(ScannerPostgresFixture postgres) : IClassFixt
 
     private static ArrivalBaggageEventResponse Message(string type, long id, DateOnly? day, string flightDate = "12NOV", string seat = "12A",
         string number = "100", string origin = "JFK") =>
-        new(id, id, type, _received, null, 'X', "IST", "TK", number, flightDate, origin, 'Y', _tag, null, [],
-            type == "BSMDEL" ? null : new ParsedPassengerResponse('C', "DOE/JOHN", "001", "123", 'Y', null, seat), null, _received, day);
+        new(id, id, type, _received, null, 'X', "IST", "TK", number, day is { } d ? d.ToString("ddMMM", System.Globalization.CultureInfo.InvariantCulture).ToUpperInvariant() : flightDate, origin, 'Y', _tag, null, [],
+            type == "BSMDEL" ? null : new ParsedPassengerResponse('C', "DOE/JOHN", "001", "123", 'Y', null, seat), null, _received);
 
     private static ArrivalBaggageEventResponse Bsm(long id = 1) => Message("BSM", id, _day);
     private static ArrivalBaggageEventResponse Chg(long id = 2) => Message("BSMCHG", id, _day, seat: "14C");
@@ -126,17 +126,6 @@ public class ArrivalDayOffsetTests(ScannerPostgresFixture postgres) : IClassFixt
 
         Assert.Equal(ApplyOutcome.Applied, await ApplyAsync(cs, Bsm()));
         Assert.Equal(["JFK:live"], await BagsAsync(cs));
-    }
-
-    [Theory(DisplayName = "A message without a full date can only be placed with an offset of 0")]
-    [InlineData(0, ApplyOutcome.Applied)]
-    [InlineData(1, ApplyOutcome.Deferred)]
-    public async Task Without_a_full_date(int days, ApplyOutcome expected)
-    {
-        var cs = await DatabaseAsync(0, 1);
-        await ConfigureAsync(cs, days);
-
-        Assert.Equal(expected, await ApplyAsync(cs, Message("BSM", 1, null)));
     }
 
     [Fact(DisplayName = "BSM CHG and BSM DEL of a configured flight act on the bag of the configured date")]

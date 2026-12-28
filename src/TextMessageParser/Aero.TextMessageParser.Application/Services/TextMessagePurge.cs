@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aero.TextMessageParser.Application.Persistence;
 using Aero.TextMessageParser.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -34,8 +35,12 @@ public sealed class TextMessagePurge(
     {
         var receivedBefore = nowUtc.AddDays(-retention.Value.Days);
         var lastReceivedBefore = nowUtc - duplicates.Value.Window;
-        // A flight date is local to the airport: west of UTC it is still "today" there when UTC is a day further.
-        var openFrom = DateOnly.FromDateTime(nowUtc).AddDays(-1);
+        // A flight date has no year. It is local to the airport (west of UTC it is still "today" there when UTC is a day further), so
+        // the open dates run from yesterday on, as far ahead as messages are kept.
+        var today = DateOnly.FromDateTime(nowUtc);
+        var openDates = Enumerable.Range(-1, retention.Value.Days + 2)
+            .Select(offset => today.AddDays(offset).ToString("ddMMM", CultureInfo.InvariantCulture).ToUpperInvariant())
+            .Distinct().ToList();
 
         var old = db.TextMessages.Where(m => m.ReceivedAtUtc < receivedBefore
             && (m.Status == TextMessageStatus.Processed || m.Status == TextMessageStatus.Error));
@@ -46,11 +51,11 @@ public sealed class TextMessagePurge(
             && !db.ArrivalBaggageEvents.Any(e => e.TextMessageId == m.Id && (e.Applied || e.MessageType == Consts.BPM) && !e.IsConsumed)
             && !db.DepartureFlightEvents.Any(e => e.TextMessageId == m.Id
                 && (e.MessageType == Consts.FOM || e.MessageType == Consts.FCM)
-                && e.FlightDay >= openFrom
+                && openDates.Contains(e.FlightDate)
                 && !db.DepartureFlightEvents.Any(later => later.Id > e.Id
                     && (later.MessageType == Consts.FOM || later.MessageType == Consts.FCM)
                     && later.AirlineCode == e.AirlineCode && later.FlightNumber == e.FlightNumber
-                    && later.FlightDay == e.FlightDay && later.FlightDate == e.FlightDate && later.Airport == e.Airport)));
+                    && later.FlightDate == e.FlightDate && later.Airport == e.Airport)));
 
         // In batches, so that a first run over a long history is not one huge transaction.
         var deleted = 0;

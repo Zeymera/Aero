@@ -25,7 +25,7 @@ internal sealed class DepartureFlightEventConfiguration : IEntityTypeConfigurati
         // The outbox: events the broker has not confirmed yet.
         builder.HasIndex(e => e.Id).HasDatabaseName("IX_DepartureFlightEvents_Unconsumed").HasFilter("\"IsConsumed\" = false AND \"Applied\" = true");
         // The last FOM or FCM of a flight, whose destinations the next event carries on.
-        builder.HasIndex(e => new { e.AirlineCode, e.FlightNumber, e.FlightDay, e.FlightDate, e.Airport, e.Id })
+        builder.HasIndex(e => new { e.AirlineCode, e.FlightNumber, e.FlightDate, e.Airport, e.Id })
             .HasDatabaseName("IX_DepartureFlightEvents_Flight");
         // A text message is processed once: one event per message.
         builder.HasIndex(e => e.TextMessageId).IsUnique().HasDatabaseName("UX_DepartureFlightEvents_Message");

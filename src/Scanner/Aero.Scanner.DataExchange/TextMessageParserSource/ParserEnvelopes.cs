@@ -19,16 +19,16 @@ internal static class ParserEnvelopes
 
     public static MessageEnvelope For(string tenantId, ParsedMessageResponse e) =>
         Envelope(tenantId, MessageStreams.Departure, e.Id, MessageTypes.DepartureBaggage, e.EventTimeUtc ?? e.CreatedAtUtc,
-            InboxKeys.Ordering(MessageStreams.Departure, e.AirlineCode, e.FlightNumber, e.FlightDay, e.FlightDate), e);
+            InboxKeys.Ordering(MessageStreams.Departure, e.AirlineCode, e.FlightNumber, e.FlightDate), e);
 
     public static MessageEnvelope For(string tenantId, ArrivalBaggageEventResponse e) =>
         Envelope(tenantId, MessageStreams.Arrival, e.Id, MessageTypes.ArrivalBaggage, e.EventTimeUtc,
-            InboxKeys.Ordering(MessageStreams.Arrival, e.AirlineCode, e.FlightNumber, e.FlightDay, e.FlightDate), e);
+            InboxKeys.Ordering(MessageStreams.Arrival, e.AirlineCode, e.FlightNumber, e.FlightDate), e);
 
     // A key of their own: a flight state that waits (for a destination the BRS does not have) must not hold back bags.
     public static MessageEnvelope For(string tenantId, FlightEventResponse e) =>
         Envelope(tenantId, MessageStreams.Flight, e.Id, MessageTypes.FlightState, e.EventTimeUtc,
-            InboxKeys.Ordering(MessageStreams.Flight, e.AirlineCode, e.FlightNumber, e.FlightDay, e.FlightDate), e);
+            InboxKeys.Ordering(MessageStreams.Flight, e.AirlineCode, e.FlightNumber, e.FlightDate), e);
 
     /// <summary>
     /// The envelope to store for a message body from the broker. Null when it is not a message of this tenant that this

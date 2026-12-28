@@ -17,7 +17,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225114330_SingularTableNames";
+    public override string LastMigrationId => "20261228104512_RemoveFlightDay";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -64,9 +64,6 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(10)
                     .HasColumnType("character varying(10)");
-
-                b.Property<DateOnly?>("FlightDay")
-                    .HasColumnType("date");
 
                 b.Property<string>("FlightNumber")
                     .IsRequired()
@@ -161,9 +158,6 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(10)
                     .HasColumnType("character varying(10)");
 
-                b.Property<DateOnly?>("FlightDay")
-                    .HasColumnType("date");
-
                 b.Property<string>("FlightNumber")
                     .IsRequired()
                     .HasMaxLength(6)
@@ -257,9 +251,6 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(10)
                     .HasColumnType("character varying(10)");
 
-                b.Property<DateOnly?>("FlightDay")
-                    .HasColumnType("date");
-
                 b.Property<string>("FlightNumber")
                     .IsRequired()
                     .HasMaxLength(6)
@@ -293,7 +284,7 @@ partial class TextMessageParserDbContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasDatabaseName("UX_DepartureFlightEvents_Message");
 
-                b.HasIndex("AirlineCode", "FlightNumber", "FlightDay", "FlightDate", "Airport", "Id")
+                b.HasIndex("AirlineCode", "FlightNumber", "FlightDate", "Airport", "Id")
                     .HasDatabaseName("IX_DepartureFlightEvents_Flight");
 
                 b.ToTable("DepartureFlightEvent", "ops");

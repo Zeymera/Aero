@@ -57,7 +57,7 @@ public class FlightNumberPathTests(ScannerPostgresFixture postgres) : IClassFixt
 
         var (airline, number) = Read(flightElement);
         var message = new ParsedMessageResponse(1, 1, "BSM", null, 'L', "IST", airline, number, "12NOV", "AMS", true, true, null, [_tag], [],
-            new ParsedPassengerResponse('C', "DOE/JOHN", "001", "123", 'Y', null, "12A"), null, _now.UtcDateTime, FlightDay: _day);
+            new ParsedPassengerResponse('C', "DOE/JOHN", "001", "123", 'Y', null, "12A"), null, _now.UtcDateTime);
 
         Assert.Equal(ApplyOutcome.Applied, await ScannerPostgresFixture.Applier(db).ApplyBagEventAsync(message, Ct));
     }
@@ -76,7 +76,7 @@ public class FlightNumberPathTests(ScannerPostgresFixture postgres) : IClassFixt
 
         var (airline, number) = Read(flightElement);
         var message = new ArrivalBaggageEventResponse(1, 1, "BSM", _now.UtcDateTime, null, 'X', "IST", airline, number, "12NOV", "JFK", 'Y', _tag, null, [],
-            new ParsedPassengerResponse('C', "DOE/JOHN", "001", "123", 'Y', null, "12A"), null, _now.UtcDateTime, _day);
+            new ParsedPassengerResponse('C', "DOE/JOHN", "001", "123", 'Y', null, "12A"), null, _now.UtcDateTime);
 
         Assert.Equal(ApplyOutcome.Applied, await ScannerPostgresFixture.Applier(db).ApplyArrivalBagEventAsync(message, Ct));
     }
@@ -144,7 +144,7 @@ public class FlightNumberPathTests(ScannerPostgresFixture postgres) : IClassFixt
 
         var (airline, number) = Read(flightElement);
         var message = new ParsedMessageResponse(1, 1, "BSM", null, 'L', "IST", airline, number, "12NOV", "DOH", true, true, null, [_tag], [],
-            new ParsedPassengerResponse('C', "DOE/JOHN", "001", "123", 'Y', null, "12A"), null, _now.UtcDateTime, FlightDay: _day);
+            new ParsedPassengerResponse('C', "DOE/JOHN", "001", "123", 'Y', null, "12A"), null, _now.UtcDateTime);
 
         Assert.Equal(ApplyOutcome.Applied, await ScannerPostgresFixture.Applier(db).ApplyBagEventAsync(message, Ct));
     }

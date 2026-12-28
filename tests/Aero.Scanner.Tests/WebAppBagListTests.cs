@@ -39,7 +39,7 @@ public class WebAppBagListTests(ScannerPostgresFixture postgres) : IClassFixture
         {
             await ScannerPostgresFixture.Applier(db).ApplyBagEventAsync(new ParsedMessageResponse(1, 1, "BSM", null, 'L', "AYT", "TK",
                 "TK0400", "12NOV", "JFK", true, true, null, [_tag], [],
-                new ParsedPassengerResponse('C', "DOE/JOHN", "001", "123", 'Y', null, "12A"), null, received, FlightDay: day), Ct);
+                new ParsedPassengerResponse('C', "DOE/JOHN", "001", "123", 'Y', null, "12A"), null, received), Ct);
         }
 
         await using var app = await TrackingApiHost.StartAsync(cs, app => app.MapDepartureBagEndpoints());

@@ -31,7 +31,7 @@ public abstract class ArrivalBagHandler(BrsOperations ops, string messageType) :
         var offsets = await Ops.Db.ArrivalDayOffsetSet.Where(o => o.AirlineCode == e.AirlineCode).ToListAsync(ct);
         var days = offsets.FirstOrDefault(o => FlightNumbers.Canonical(o.AirlineCode, o.FlightNumber) == number)?.DaysAfterDeparture;
         var nearby = await Ops.Db.ArrivalFlightSet.ArrivingAsync(e, ct);
-        var flights = days is { } configured ? nearby.DaysAfterDeparture(e.FlightDay, configured) : nearby;
+        var flights = days is { } configured ? nearby.DaysAfterDeparture(e.FlightDate, configured) : nearby;
         return await ApplyAsync(e, new ArrivalMatch(flights, nearby, days is not null), ct);
     }
 

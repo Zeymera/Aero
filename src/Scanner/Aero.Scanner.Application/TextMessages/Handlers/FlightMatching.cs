@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aero.Scanner.Domain.Aggregates.Flights;
 using Aero.TextMessageParser.Contracts.Responses;
 using Microsoft.EntityFrameworkCore;
@@ -5,9 +6,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Aero.Scanner.Application.TextMessages.Handlers;
 
 /// <summary>
-/// How an event of the parser finds its BRS flight. A message carries the departure date at the origin; the parser resolves it to a
-/// full date (FlightDay). An event without one is matched on the ddMMM text alone, which does not tell the years apart. A flight
-/// without a local date (written before the backfill ran) is also matched on the text.
+/// How an event of the parser finds its BRS flight. A message carries the departure date at the origin as IATA text (ddMMM, for
+/// example 12NOV), and flights are matched on that text. It has no year, so dates are compared by day and month only.
 /// </summary>
 public static class FlightMatching
 {
@@ -17,22 +17,19 @@ public static class FlightMatching
 
     /// <summary>The departure flights of this airline and number that leave on the date of the message.</summary>
     public static IQueryable<DepartureFlight> Departing(this IQueryable<DepartureFlight> flights,
-        string airlineCode, string flightNumber, DateOnly? flightDay, string flightDate)
+        string airlineCode, string flightNumber, string flightDate)
     {
         var number = FlightNumbers.Canonical(airlineCode, flightNumber);
-        flights = flights.Where(f => f.AirlineCode == airlineCode && f.FlightNumber == number);
-        return flightDay is { } day
-            ? flights.Where(f => f.FlightLocalDate == day || (f.FlightLocalDate == null && f.FlightIataDate == flightDate))
-            : flights.Where(f => f.FlightIataDate == flightDate);
+        return flights.Where(f => f.AirlineCode == airlineCode && f.FlightNumber == number && f.FlightIataDate == flightDate);
     }
 
     /// <summary>
     /// Of the arrivals <see cref="ArrivingAsync"/> found, those on the configured number of days after the departure date. None when
-    /// that arrival is not in the BRS: a neighbouring date is another day's flight. A date that cannot be compared (an event without a
-    /// full date, a flight without a local date) is only taken for an offset of 0, where the ddMMM text already says the same.
+    /// that arrival is not in the BRS: a neighbouring date is another day's flight. A date that cannot be compared is only taken for
+    /// an offset of 0, where the text already says the same.
     /// </summary>
-    public static IReadOnlyList<ArrivalFlight> DaysAfterDeparture(this IReadOnlyList<ArrivalFlight> arrivals, DateOnly? departureDay, int days) =>
-        [.. arrivals.Where(f => f.FlightLocalDate is { } local && departureDay is { } day ? local.DayNumber - day.DayNumber == days : days == 0)];
+    public static IReadOnlyList<ArrivalFlight> DaysAfterDeparture(this IReadOnlyList<ArrivalFlight> arrivals, string departureDate, int days) =>
+        [.. arrivals.Where(f => DaysBetween(departureDate, f.FlightIataDate) is { } offset ? offset == days : days == 0)];
 
     /// <summary>
     /// The arrival flights the inbound flight of the event can be, the best first: the arrival date nearest to the departure date,
@@ -43,25 +40,38 @@ public static class FlightMatching
     {
         var number = FlightNumbers.Canonical(e.AirlineCode, e.FlightNumber);
         flights = flights.Where(f => f.AirlineCode == e.AirlineCode && f.FlightNumber == number);
-        if (e.FlightDay is { } day)
-        {
-            var from = day.AddDays(-_daysBeforeDeparture);
-            var to = day.AddDays(_daysAfterDeparture);
-            flights = flights.Where(f => (f.FlightLocalDate >= from && f.FlightLocalDate <= to)
-                || (f.FlightLocalDate == null && f.FlightIataDate == e.FlightDate));
-        }
-        else
-            flights = flights.Where(f => f.FlightIataDate == e.FlightDate);
+        var dates = Window(e.FlightDate);
+        flights = flights.Where(f => dates.Contains(f.FlightIataDate));
 
         var found = await flights.ToListAsync(ct);
         return [.. found
-            .OrderBy(f => Math.Abs(DaysAfter(f, e.FlightDay)))
+            .OrderBy(f => Math.Abs(DaysBetween(e.FlightDate, f.FlightIataDate) ?? 0))
             .ThenByDescending(f => IsFrom(f, e.Origin))
-            .ThenByDescending(f => DaysAfter(f, e.FlightDay))];
+            .ThenByDescending(f => DaysBetween(e.FlightDate, f.FlightIataDate) ?? 0)];
     }
 
-    private static int DaysAfter(ArrivalFlight flight, DateOnly? day) =>
-        flight.FlightLocalDate is { } local && day is { } departure ? local.DayNumber - departure.DayNumber : 0;
+    private static string[] Window(string flightDate)
+    {
+        if (Parse(flightDate) is not { } day)
+            return [flightDate];
+        return [.. Enumerable.Range(-_daysBeforeDeparture, _daysBeforeDeparture + _daysAfterDeparture + 1)
+            .Select(offset => day.AddDays(offset).ToString("ddMMM", CultureInfo.InvariantCulture).ToUpperInvariant())];
+    }
+
+    // A leap year, so that 29FEB can be read; the year is not part of the text.
+    private static DateOnly? Parse(string text) =>
+        text.Length == 5 && DateOnly.TryParseExact(text + "2000", "ddMMMyyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
+            ? day
+            : null;
+
+    /// <summary>The days from one ddMMM date to another, the shorter way round the year; null when one cannot be read.</summary>
+    private static int? DaysBetween(string from, string to)
+    {
+        if (Parse(from) is not { } a || Parse(to) is not { } b)
+            return null;
+        var days = b.DayNumber - a.DayNumber;
+        return days < -183 ? days + 366 : days > 183 ? days - 366 : days;
+    }
 
     private static bool IsFrom(ArrivalFlight flight, string? origin) =>
         !string.IsNullOrWhiteSpace(origin)
