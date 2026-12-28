@@ -37,6 +37,7 @@ builder.Services.AddSingleton<IPasswordHasherService, PasswordHasherService>();
 builder.Services.AddScoped<FidsIdentitySeeder>();
 builder.Services.AddScoped<FieldMappingSeeder>();
 builder.Services.AddScoped<StatusMappingSeeder>();
+builder.Services.AddScoped<FlightTypeMappingSeeder>();
 builder.Services.AddScoped<DisplayClientSeeder>();
 builder.Services.AddScoped<FidsSettingSeeder>();
 
@@ -73,6 +74,7 @@ foreach (var tenant in tenants)
     await services.GetRequiredService<FidsIdentitySeeder>().SeedAsync(ct);
     await services.GetRequiredService<FieldMappingSeeder>().SeedAsync(ct);
     await services.GetRequiredService<StatusMappingSeeder>().SeedAsync(ct);
+    await services.GetRequiredService<FlightTypeMappingSeeder>().SeedAsync(ct);
     await services.GetRequiredService<DisplayClientSeeder>().SeedAsync(ct);
     await services.GetRequiredService<FidsSettingSeeder>().SeedAsync(ct);
     var languageRows = await ScreenLanguageSeeder.SeedAsync(db, ct);

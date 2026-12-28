@@ -13,7 +13,7 @@ public class DatasetClientTests
 {
     private const string _tenant = "LTBA";
     private static readonly DateTimeOffset _now = new(2026, 12, 26, 8, 0, 0, TimeSpan.Zero);
-    private static readonly DatasetFilters _filters = FlightDatasetRequests.Flights("Arrival", new DateOnly(2026, 12, 26));
+    private static readonly DatasetFilters _filters = FlightDatasetRequests.Flights("Arrival", new DateOnly(2026, 12, 26), ["C", "J"]);
 
     private static Task<DatasetResult<List<MergedFlightRow>>> Ask(DatasetClient client, CancellationToken? ct = null) =>
         client.RequestAsync<List<MergedFlightRow>>(_tenant, DatasetNames.Flights, _filters, ct ?? TestContext.Current.CancellationToken);
@@ -61,7 +61,7 @@ public class DatasetClientTests
         Assert.Equal(new DateOnly(2026, 12, 25), request.Filters!.StartDate);
         Assert.Equal(new DateOnly(2026, 12, 27), request.Filters.EndDate);
         Assert.Equal("A", request.Filters.Direction);
-        Assert.Equal(["J"], request.Filters.FlightTypeCodes);
+        Assert.Equal(["C", "J"], request.Filters.FlightTypeCodes);
         Assert.True((request.Filters.EndDate!.Value.DayNumber - request.Filters.StartDate!.Value.DayNumber) <= DatasetLimits.MaxRangeDays);
         using var json = JsonDocument.Parse(body);
         Assert.Equal("2026-12-25", json.RootElement.GetProperty("filters").GetProperty("startDate").GetString());

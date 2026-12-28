@@ -16,6 +16,7 @@ public interface IFidsDbContext : IDataStoreContext, IDisposable, IAsyncDisposab
     DbSet<ScreenTranslation> ScreenTranslationSet { get; }
     DbSet<FieldMapping> FieldMappingSet { get; }
     DbSet<StatusMapping> StatusMappingSet { get; }
+    DbSet<FlightTypeMapping> FlightTypeMappingSet { get; }
     DbSet<SignageImage> SignageImageSet { get; }
     DbSet<ScreenDesign> ScreenDesignSet { get; }
     DbSet<ScreenDesignVersion> ScreenDesignVersionSet { get; }

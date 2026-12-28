@@ -22,6 +22,9 @@ public static class FidsFlightFields
 
     public const string TenantTimeZone = "TenantTimeZone";
 
+    // The IATA service type (J, C, ...) of the flight: live updates are kept only for the flight types the tenant requests.
+    public const string FlightTypeCode = "FlightTypeCode";
+
     public const string Gates = "Gates";
     public const string GateStatuses = "GateStatuses";
     public const string Belts = "Belts";
@@ -38,6 +41,7 @@ public static class FidsFlightFields
         FlightDate, Status,
         ScheduledTime, EstimatedTime, TerminalCode, RouteAirportCode, RouteViaAirportCode, TenantTimeZone,
         Gates, GateStatuses, Belts, BeltStatuses, Counters, CounterStatuses, CounterDisplayCodes, Spots, SpotStatuses,
+        FlightTypeCode,
     ];
 
     public static readonly IReadOnlyList<string> Required = [FlightId, FlightType];

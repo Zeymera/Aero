@@ -30,7 +30,7 @@ public class FlightBoardBootstrapperTests
             Store = new FlightBoardStore(Clock, Zones);
             Reference = new ReferenceDataStore(Api, Zones, Clock, NullLogger<ReferenceDataStore>.Instance);
             Bootstrapper = new FlightBoardBootstrapper(
-                Api, Reference, Store, new FakeStatusMappings(), Zones, Clock, NullLogger<FlightBoardBootstrapper>.Instance);
+                Api, Reference, Store, new FakeStatusMappings(), new FakeFlightTypeMappings("C", "J"), Zones, Clock, NullLogger<FlightBoardBootstrapper>.Instance);
         }
     }
 
@@ -144,7 +144,7 @@ public class FlightBoardBootstrapperTests
         Assert.Equal(new DateOnly(2026, 12, 2), filters.StartDate);
         Assert.Equal(new DateOnly(2026, 12, 4), filters.EndDate);
         Assert.Equal("A", filters.Direction);
-        Assert.Equal(["J"], filters.FlightTypeCodes);
+        Assert.Equal(["C", "J"], filters.FlightTypeCodes);
         Assert.Empty(filters.Statuses!);
         Assert.Empty(filters.Resources!);
         Assert.Equal("Africa/Nairobi", f.Zones.Get(_tenantId));

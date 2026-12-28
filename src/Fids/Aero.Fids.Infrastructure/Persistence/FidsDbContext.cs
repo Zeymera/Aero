@@ -19,6 +19,7 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
     public DbSet<ScreenTranslation> ScreenTranslationSet => Set<ScreenTranslation>();
     public DbSet<FieldMapping> FieldMappingSet => Set<FieldMapping>();
     public DbSet<StatusMapping> StatusMappingSet => Set<StatusMapping>();
+    public DbSet<FlightTypeMapping> FlightTypeMappingSet => Set<FlightTypeMapping>();
     public DbSet<SignageImage> SignageImageSet => Set<SignageImage>();
     public DbSet<ScreenDesign> ScreenDesignSet => Set<ScreenDesign>();
     public DbSet<ScreenDesignVersion> ScreenDesignVersionSet => Set<ScreenDesignVersion>();
@@ -134,6 +135,16 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
             // Not DB-unique — Postgres treats NULL FlightType as distinct, so "one row per
             // (Dimension, FlightType, ExternalValue)" is enforced in StatusMappingService instead.
             entity.HasIndex(s => new { s.Dimension, s.FlightType, s.ExternalValue });
+        });
+
+        modelBuilder.Entity<FlightTypeMapping>(entity =>
+        {
+            entity.ToTable("FlightTypeMapping");
+            entity.HasKey(f => f.Id);
+            entity.Property(f => f.Code).IsRequired().HasMaxLength(10);
+            entity.Property(f => f.Name).HasMaxLength(100);
+            entity.Property(f => f.Category).HasMaxLength(10);
+            entity.HasIndex(f => f.Code).IsUnique();
         });
 
         modelBuilder.Entity<SignageImage>(entity =>

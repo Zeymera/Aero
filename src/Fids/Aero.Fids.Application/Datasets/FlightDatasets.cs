@@ -15,24 +15,25 @@ public sealed record ReferenceDatasetData(
     IReadOnlyList<ResourceInfo>? Counters,
     IReadOnlyList<ResourceInfo>? ArrivalBelts,
     IReadOnlyList<ResourceInfo>? DepartureBelts,
-    IReadOnlyList<ResourceInfo>? ParkPositions);
+    IReadOnlyList<ResourceInfo>? ParkPositions,
+    IReadOnlyList<FlightTypeInfo>? FlightTypes = null);
 
 public static class FlightDatasetRequests
 {
-    /// <summary>Yesterday to tomorrow: two days apart, inside the 3 day rule. Yesterday is in because a flight dated then can be timed today.</summary>
-    public static DatasetFilters Flights(string flightType, DateOnly today) => new(
+    /// <summary>Yesterday to tomorrow: two days apart, inside the 3 day rule. Yesterday is in because a flight dated then can be timed today. The flight types (J, C, ...) are the ones the tenant requests, see <see cref="Aero.Fids.Application.FlightTypeMappings.IFlightTypeMappingRegistry"/>.</summary>
+    public static DatasetFilters Flights(string flightType, DateOnly today, IReadOnlyList<string> flightTypeCodes) => new(
         StartDate: today.AddDays(-1),
         EndDate: today.AddDays(1),
         Direction: flightType == FlightTypes.Arrival ? "A" : "D",
-        FlightTypeCodes: [DatasetLimits.DefaultFlightTypeCode],
+        FlightTypeCodes: [.. flightTypeCodes],
         Statuses: [], // all: the live path takes every status, and a restart must not lose boarding or delayed flights
         Resources: []); // all
 
     public static DatasetFilters Metadata() => new(Names: [.. MetadataDatasetNames.All]);
 
     public static Task<DatasetResult<List<MergedFlightRow>>> RequestFlightsAsync(
-        this IDatasetClient client, string tenantId, string flightType, DateOnly today, CancellationToken ct) =>
-        client.RequestAsync<List<MergedFlightRow>>(tenantId, DatasetNames.Flights, Flights(flightType, today), ct);
+        this IDatasetClient client, string tenantId, string flightType, DateOnly today, IReadOnlyList<string> flightTypeCodes, CancellationToken ct) =>
+        client.RequestAsync<List<MergedFlightRow>>(tenantId, DatasetNames.Flights, Flights(flightType, today, flightTypeCodes), ct);
 
     public static Task<DatasetResult<ReferenceDatasetData>> RequestMetadataAsync(
         this IDatasetClient client, string tenantId, CancellationToken ct) =>

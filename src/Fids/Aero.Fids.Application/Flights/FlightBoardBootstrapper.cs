@@ -1,4 +1,5 @@
 using Aero.Fids.Application.Datasets;
+using Aero.Fids.Application.FlightTypeMappings;
 using Aero.Fids.Application.ReferenceData;
 using Aero.Fids.Application.Statuses;
 using Aero.Fids.Domain.Boards;
@@ -18,6 +19,7 @@ namespace Aero.Fids.Application.Flights;
 /// </summary>
 public sealed class FlightBoardBootstrapper(
     IDatasetClient datasets, IReferenceDataStore referenceData, IFlightBoardStore store, IStatusMappingRegistry statusMappings,
+    IFlightTypeMappingRegistry flightTypeMappings,
     ITenantTimeZones timeZones, TimeProvider clock, ILogger<FlightBoardBootstrapper> logger)
     : IFlightBoardBootstrapper, IDisposable
 {
@@ -70,7 +72,8 @@ public sealed class FlightBoardBootstrapper(
             // Names first, so loaded flights carry them; the reply also tells the tenant's time zone. A failed reference load still lets the board load.
             await referenceData.EnsureLoadedAsync(tenantId, ct);
             var reference = referenceData.Get(tenantId);
-            var (result, _) = await RequestFlightsAsync(tenantId, flightType, ct);
+            var flightTypeCodes = await flightTypeMappings.GetRequestedCodesAsync(tenantId, ct);
+            var (result, _) = await RequestFlightsAsync(tenantId, flightType, flightTypeCodes, ct);
             if (result.Data is not { } rows)
             {
                 logger.LogError(
@@ -99,10 +102,10 @@ public sealed class FlightBoardBootstrapper(
     // The window is the tenant's local yesterday to tomorrow. Until the time zone is known the window is made with UTC, and when the reply
     // tells a zone with another local date, the request is made once more with that date.
     private async Task<(DatasetResult<List<MergedFlightRow>> Result, DateOnly Today)> RequestFlightsAsync(
-        string tenantId, string flightType, CancellationToken ct)
+        string tenantId, string flightType, IReadOnlyList<string> flightTypeCodes, CancellationToken ct)
     {
         var today = TenantLocalTime.DateOf(clock.GetUtcNow(), timeZones.Get(tenantId));
-        var result = await datasets.RequestFlightsAsync(tenantId, flightType, today, ct);
+        var result = await datasets.RequestFlightsAsync(tenantId, flightType, today, flightTypeCodes, ct);
         if (result.Succeeded)
         {
             timeZones.Set(tenantId, result.TenantTimeZone);
@@ -110,7 +113,7 @@ public sealed class FlightBoardBootstrapper(
             if (local != today)
             {
                 today = local;
-                result = await datasets.RequestFlightsAsync(tenantId, flightType, today, ct);
+                result = await datasets.RequestFlightsAsync(tenantId, flightType, today, flightTypeCodes, ct);
             }
         }
 
@@ -163,8 +166,9 @@ public sealed class FlightBoardBootstrapper(
             if (!timeZones.IsKnown(tenantId))
                 await metadataTask;
 
-            var arrivalsTask = RequestFlightsAsync(tenantId, FlightTypes.Arrival, ct);
-            var departuresTask = RequestFlightsAsync(tenantId, FlightTypes.Departure, ct);
+            var flightTypeCodes = await flightTypeMappings.GetRequestedCodesAsync(tenantId, ct);
+            var arrivalsTask = RequestFlightsAsync(tenantId, FlightTypes.Arrival, flightTypeCodes, ct);
+            var departuresTask = RequestFlightsAsync(tenantId, FlightTypes.Departure, flightTypeCodes, ct);
             var referenceResult = await metadataTask;
             referenceRefreshed = referenceResult.Loaded;
             var (arrivalsResult, today) = await arrivalsTask;
@@ -201,7 +205,8 @@ public sealed class FlightBoardBootstrapper(
 
             var result = new BoardReloadResult(
                 referenceRefreshed, null, today.AddDays(-1), today.AddDays(1),
-                Counts(FlightTypes.Arrival, arrivals), Counts(FlightTypes.Departure, departures), merge.Previous);
+                Counts(FlightTypes.Arrival, arrivals), Counts(FlightTypes.Departure, departures), merge.Previous,
+                FlightTypeCodes: flightTypeCodes);
             logger.LogInformation(
                 "Reloaded the boards of tenant {TenantId}: arrivals {Arrivals}, departures {Departures}.",
                 tenantId, result.Arrivals, result.Departures);

@@ -8,6 +8,9 @@ public sealed record AirlineInfo(string Code, string? IataCode, string? IcaoCode
 
 public sealed record CountryInfo(string Code, string Name);
 
+// Category is the IATA service type category (P is passenger). Flight's own list has none yet; it is null until Flight sends it.
+public sealed record FlightTypeInfo(string Code, string? Description, string? DisplayCode = null, string? Category = null);
+
 public sealed record TerminalInfo(string Code, string? Description);
 
 public sealed record ResourceInfo(string Code, string? TerminalCode, string? Description);
@@ -18,6 +21,7 @@ public static class ReferenceEntities
     public const string Airport = "Airport";
     public const string Airline = "Airline";
     public const string Country = "Country";
+    public const string FlightType = "FlightType";
     public const string Terminal = "Terminal";
     public const string Gate = "Gate";
     public const string Counter = "Counter";
@@ -26,7 +30,7 @@ public static class ReferenceEntities
     public const string ParkPosition = "ParkPosition";
 
     public static readonly IReadOnlyList<string> All =
-        [Airport, Airline, Country, Terminal, Gate, Counter, ArrivalBelt, DepartureBelt, ParkPosition];
+        [Airport, Airline, Country, FlightType, Terminal, Gate, Counter, ArrivalBelt, DepartureBelt, ParkPosition];
 
     // Entities whose names appear on flights; a change to one of them changes what boards show.
     public static bool NamesFlights(string entity) => entity is Airport or Airline or Country;

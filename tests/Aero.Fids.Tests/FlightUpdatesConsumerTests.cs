@@ -36,7 +36,7 @@ public class FlightUpdatesConsumerTests
         var store = new FlightBoardStore(new FakeClock(_now), zones);
         var mappings = new Mappings();
         var names = new NoNames();
-        using var consumer = new FlightUpdatesConsumer(null!, store, mappings, mappings, names, hub, zones,
+        using var consumer = new FlightUpdatesConsumer(null!, store, mappings, mappings, new FakeFlightTypeMappings("C", "J"), names, hub, zones,
             new BoardPublisher(hub, store, mappings, names, NullLogger<BoardPublisher>.Instance), NullLogger<FlightUpdatesConsumer>.Instance);
         var body = Encoding.UTF8.GetBytes($$"""{"id":7,"type":"{{flightType}}","date":"2026-12-02","sta":"2026-12-02T10:00:00+00:00"}""");
 

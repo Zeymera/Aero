@@ -16,7 +16,7 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225114320_SingularTableNames";
+    public override string LastMigrationId => "20261228092144_FlightTypeMapping";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -121,6 +121,38 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("TargetField", "FlightType");
 
                 b.ToTable("FieldMapping");
+            });
+
+        modelBuilder.Entity("Aero.Fids.Domain.Flights.FlightTypeMapping", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Category")
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.Property<string>("Name")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<bool>("Requested")
+                    .HasColumnType("boolean");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Code")
+                    .IsUnique();
+
+                b.ToTable("FlightTypeMapping");
             });
 
         modelBuilder.Entity("Aero.Fids.Domain.Flights.StatusMapping", b =>

@@ -11,7 +11,8 @@ namespace Aero.Fids.Application.ReferenceData;
 /// </summary>
 public sealed class TenantReferenceData(
     IReadOnlyList<AirportInfo> airports, IReadOnlyList<AirlineInfo> airlines, IReadOnlyList<CountryInfo> countries,
-    IReadOnlyList<TerminalInfo> terminals, IReadOnlyDictionary<string, IReadOnlyList<ResourceInfo>> resourcesByDisplayType)
+    IReadOnlyList<TerminalInfo> terminals, IReadOnlyDictionary<string, IReadOnlyList<ResourceInfo>> resourcesByDisplayType,
+    IReadOnlyList<FlightTypeInfo>? flightTypes = null)
 {
     private static readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
 
@@ -28,6 +29,7 @@ public sealed class TenantReferenceData(
     public IReadOnlyList<AirlineInfo> Airlines { get; } = airlines;
     public IReadOnlyList<CountryInfo> Countries { get; } = countries;
     public IReadOnlyList<TerminalInfo> Terminals { get; } = terminals;
+    public IReadOnlyList<FlightTypeInfo> FlightTypes { get; } = flightTypes ?? [];
 
     // Keyed by DisplayClientTypes (Gate, Counter, ArrivalBelt, DepartureBelt, Spot).
     public IReadOnlyDictionary<string, IReadOnlyList<ResourceInfo>> ResourcesByDisplayType { get; } = resourcesByDisplayType;
@@ -92,15 +94,16 @@ public sealed class TenantReferenceData(
         var deleted = string.Equals(operation, "deleted", StringComparison.OrdinalIgnoreCase) || data is not { ValueKind: JsonValueKind.Object };
         return entity switch
         {
-            ReferenceEntities.Airport => new(Replace(Airports, a => a.Code, code, deleted ? null : Read<AirportInfo>(data)), Airlines, Countries, Terminals, ResourcesByDisplayType),
-            ReferenceEntities.Airline => new(Airports, Replace(Airlines, a => a.Code, code, deleted ? null : Read<AirlineInfo>(data)), Countries, Terminals, ResourcesByDisplayType),
-            ReferenceEntities.Country => new(Airports, Airlines, Replace(Countries, c => c.Code, code, deleted ? null : Read<CountryInfo>(data)), Terminals, ResourcesByDisplayType),
-            ReferenceEntities.Terminal => new(Airports, Airlines, Countries, Replace(Terminals, t => t.Code, code, deleted ? null : Read<TerminalInfo>(data)), ResourcesByDisplayType),
+            ReferenceEntities.Airport => new(Replace(Airports, a => a.Code, code, deleted ? null : Read<AirportInfo>(data)), Airlines, Countries, Terminals, ResourcesByDisplayType, FlightTypes),
+            ReferenceEntities.Airline => new(Airports, Replace(Airlines, a => a.Code, code, deleted ? null : Read<AirlineInfo>(data)), Countries, Terminals, ResourcesByDisplayType, FlightTypes),
+            ReferenceEntities.Country => new(Airports, Airlines, Replace(Countries, c => c.Code, code, deleted ? null : Read<CountryInfo>(data)), Terminals, ResourcesByDisplayType, FlightTypes),
+            ReferenceEntities.Terminal => new(Airports, Airlines, Countries, Replace(Terminals, t => t.Code, code, deleted ? null : Read<TerminalInfo>(data)), ResourcesByDisplayType, FlightTypes),
+            ReferenceEntities.FlightType => new(Airports, Airlines, Countries, Terminals, ResourcesByDisplayType, Replace(FlightTypes, t => t.Code, code, deleted ? null : Read<FlightTypeInfo>(data))),
             _ when DisplayTypeFor(entity) is { } displayType => new(Airports, Airlines, Countries, Terminals,
                 new Dictionary<string, IReadOnlyList<ResourceInfo>>(ResourcesByDisplayType, StringComparer.OrdinalIgnoreCase)
                 {
                     [displayType] = Replace(ResourcesOf(displayType), r => r.Code, code, deleted ? null : Read<ResourceInfo>(data)),
-                }),
+                }, FlightTypes),
             _ => this,
         };
     }

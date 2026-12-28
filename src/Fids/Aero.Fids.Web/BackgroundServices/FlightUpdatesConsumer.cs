@@ -1,5 +1,6 @@
 using Aero.Fids.Application;
 using Aero.Fids.Application.FieldMappings;
+using Aero.Fids.Application.FlightTypeMappings;
 using Aero.Fids.Application.Flights;
 using Aero.Fids.Application.ReferenceData;
 using Aero.Fids.Application.Statuses;
@@ -17,7 +18,7 @@ namespace Aero.Fids.Web.BackgroundServices;
 
 internal sealed class FlightUpdatesConsumer(
     IConnection connection, IFlightBoardStore store, IFieldMappingRegistry fieldMappings,
-    IStatusMappingRegistry statusMappings, IReferenceDataStore referenceData,
+    IStatusMappingRegistry statusMappings, IFlightTypeMappingRegistry flightTypeMappings, IReferenceDataStore referenceData,
     IHubContext<BoardHub> hub, ITenantTimeZones timeZones, BoardPublisher publisher, ILogger<FlightUpdatesConsumer> logger)
     : RabbitMqConsumer(new QueueBinding(QueueNames.AeroFidsFlightUpdates, ExchangeNames.Events, "#"), logger)
 {
@@ -55,6 +56,15 @@ internal sealed class FlightUpdatesConsumer(
         {
             if (store.Remove(tenantId, entry.FlightType, entry.FlightId, out var removed) && removed is not null)
                 await publisher.PublishRemovedAsync(tenantId, [removed], ct);
+            return;
+        }
+
+        // The flight types the tenant requests are the only ones on the boards, as in the initial load. A message without a
+        // flight type code (no field mapping for it, or an older Flight) is accepted.
+        if (entry.FlightTypeCode is { } typeCode && !(await flightTypeMappings.GetRequestedCodesAsync(tenantId, ct)).Contains(typeCode, StringComparer.OrdinalIgnoreCase))
+        {
+            if (store.Remove(tenantId, entry.FlightType, entry.FlightId, out var notRequested) && notRequested is not null)
+                await publisher.PublishRemovedAsync(tenantId, [notRequested], ct);
             return;
         }
 

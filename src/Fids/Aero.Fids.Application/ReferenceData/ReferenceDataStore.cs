@@ -106,6 +106,7 @@ public sealed class ReferenceDataStore(
         var airlines = reply.Airlines ?? [];
         var countries = reply.Countries ?? [];
         var terminals = reply.Terminals ?? [];
+        var flightTypes = reply.FlightTypes ?? [];
         var resources = new Dictionary<string, IReadOnlyList<ResourceInfo>>(StringComparer.OrdinalIgnoreCase)
         {
             [DisplayClientTypes.Gate] = reply.Gates ?? [],
@@ -116,10 +117,10 @@ public sealed class ReferenceDataStore(
         };
 
         // One swap: readers see the old snapshot or the new one.
-        _data[tenantId] = new TenantReferenceData(airports, airlines, countries, terminals, resources);
+        _data[tenantId] = new TenantReferenceData(airports, airlines, countries, terminals, resources, flightTypes);
         logger.LogInformation(
-            "Loaded reference data for tenant {TenantId}: {Airports} airports, {Airlines} airlines, {Countries} countries, {Terminals} terminals, {Resources} resources.",
-            tenantId, airports.Count, airlines.Count, countries.Count, terminals.Count, resources.Values.Sum(r => r.Count));
+            "Loaded reference data for tenant {TenantId}: {Airports} airports, {Airlines} airlines, {Countries} countries, {Terminals} terminals, {FlightTypes} flight types, {Resources} resources.",
+            tenantId, airports.Count, airlines.Count, countries.Count, terminals.Count, flightTypes.Count, resources.Values.Sum(r => r.Count));
         return new(true, null);
     }
 }
