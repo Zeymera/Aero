@@ -14,7 +14,7 @@ public sealed record ArrivalFlightCreationInput(
     IReadOnlyList<(string AirlineCode, string FlightNumber)>? Codeshares = null,
     string? AircraftCode = null, string? AircraftTypeCode = null, string? OperatingAirlineCode = null,
     string? TerminalCode = null, string? HandlingAgentCode = null, string? Comment = null,
-    int? PaxTotal = null, string? DefaultGateCode = null);
+    int? PaxTotal = null, string? DefaultGateCode = null, DateTimeOffset? Estimated = null);
 
 public sealed record DepartureFlightCreationInput(
     string AirlineCode, string FlightNumber, DateTimeOffset Std, string DestinationAirportCode,
@@ -24,7 +24,7 @@ public sealed record DepartureFlightCreationInput(
     IReadOnlyList<(string AirlineCode, string FlightNumber)>? Codeshares = null,
     string? AircraftCode = null, string? AircraftTypeCode = null, string? OperatingAirlineCode = null,
     string? TerminalCode = null, string? HandlingAgentCode = null, string? Comment = null,
-    int? PaxTotal = null, string? DefaultGateCode = null);
+    int? PaxTotal = null, string? DefaultGateCode = null, DateTimeOffset? Estimated = null);
 
 public interface IFlightCreationService
 {
@@ -50,6 +50,7 @@ public sealed class FlightCreationService(
         var countryType = await countryTypeResolver.ResolveAsync([origin, previous], ct);
         var flight = ArrivalFlight.Create(input.AirlineCode, flightNumber, input.Sta, origin, countryType, previous);
         flight.SetFlightDate(flightDate);
+        if (input.Estimated is { } estimated) flight.UpdateEta(estimated);
 
         if (input.FlightTypeCode is { } flightTypeCode) flight.UpdateFlightTypeCode(flightTypeCode);
         if (input.StatusCode is { } statusCode) flight.FlightUpdateStatus(statusCode);
@@ -90,6 +91,7 @@ public sealed class FlightCreationService(
         var countryType = await countryTypeResolver.ResolveAsync([destination, next], ct);
         var flight = DepartureFlight.Create(input.AirlineCode, flightNumber, input.Std, destination, countryType, next);
         flight.SetFlightDate(flightDate);
+        if (input.Estimated is { } estimated) flight.UpdateEtd(estimated);
 
         if (input.FlightTypeCode is { } flightTypeCode) flight.UpdateFlightTypeCode(flightTypeCode);
         if (input.StatusCode is { } statusCode) flight.FlightUpdateStatus(statusCode);

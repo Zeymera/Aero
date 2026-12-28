@@ -1,0 +1,116 @@
+@page "/flights/day-sheet"
+@attribute [Authorize]
+@using Aero.Flight.Contracts.Responses.Flights
+@using Aero.Flight.Domain.Identity
+@using Aero.Flight.Web.Services.Flights
+@inject IFlightsClient Flights
+@inject ISnackbar Snackbar
+@inject IJSRuntime JsRuntime
+
+<PageTitle>Day sheet — AeroFlight</PageTitle>
+
+<RequirePermission Code="@FlightPermissions.FlightView">
+<div class="d-flex align-center mb-3 no-print" style="gap:16px; flex-wrap:wrap">
+    <MudText Typo="Typo.h5">Day sheet</MudText>
+    <MudDatePicker Date="_date" DateChanged="OnDateChangedAsync" Label="Date" Variant="Variant.Outlined" Margin="Margin.Dense"
+                   DateFormat="yyyy-MM-dd" Style="min-width:180px" />
+    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Print" OnClick="PrintAsync" Disabled="@(_sheet is null)">Print</MudButton>
+    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Download" Href="@CsvUrl" Disabled="@(_sheet is null)">Export CSV</MudButton>
+</div>
+
+@if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else if (_sheet is not null)
+{
+    <h2 id="day-sheet-title" style="margin:0 0 8px 0">Day sheet @_sheet.Date.ToString("yyyy-MM-dd") <small>(@_sheet.Rows.Count flight(s), local time @_sheet.TimeZone)</small></h2>
+    <table class="day-sheet-table" id="day-sheet-table">
+        <thead>
+            <tr>
+                <th>Time</th><th>A/D</th><th>Flight</th><th>Airport</th><th>Via</th><th>Reg.</th><th>Type</th><th>Est.</th><th>Actual</th>
+                <th>Status</th><th>Term.</th><th>Gate</th><th>Belt</th><th>Counter</th><th>Stand</th><th>Delay</th><th>Pax</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var row in _sheet.Rows)
+            {
+                <tr>
+                    <td>@row.Scheduled.ToString("HH:mm")</td>
+                    <td>@row.Direction</td>
+                    <td>@row.FlightNumber</td>
+                    <td>@row.OtherAirport</td>
+                    <td>@row.ViaAirport</td>
+                    <td>@row.Registration</td>
+                    <td>@row.AircraftType</td>
+                    <td>@TimeOf(row.Estimated, row.Scheduled)</td>
+                    <td>@TimeOf(row.Actual, row.Scheduled)</td>
+                    <td>@row.Status</td>
+                    <td>@row.Terminal</td>
+                    <td>@row.Gate</td>
+                    <td>@row.Belt</td>
+                    <td>@row.Counter</td>
+                    <td>@row.Stand</td>
+                    <td>@(row.DelayMinutes is { } m ? $"{m:0.##} {row.DelayCode}" : row.DelayCode)</td>
+                    <td>@row.PaxTotal</td>
+                </tr>
+            }
+            @if (_sheet.Rows.Count == 0)
+            {
+                <tr><td colspan="17">No flights on this day.</td></tr>
+            }
+        </tbody>
+    </table>
+}
+</RequirePermission>
+
+@code {
+    private DateTime? _date = DateTime.Today;
+    private FlightDaySheet? _sheet;
+    private bool _loading;
+
+    private string CsvUrl => $"/flights/export.csv?fromDate={_date:yyyy-MM-dd}&toDate={_date:yyyy-MM-dd}";
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task OnDateChangedAsync(DateTime? date)
+    {
+        _date = date;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (_date is not { } date)
+            return;
+
+        _loading = true;
+        try
+        {
+            _sheet = await Flights.GetDaySheetAsync(DateOnly.FromDateTime(date));
+        }
+        catch (Exception)
+        {
+            _sheet = null;
+            Snackbar.Add("Could not load the day sheet.", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private static string TimeOf(DateTimeOffset? value, DateTimeOffset scheduled) =>
+        value is not { } v ? "" : v.Date == scheduled.Date ? v.ToString("HH:mm") : v.ToString("dd.MM HH:mm");
+
+    private async Task PrintAsync()
+    {
+        try
+        {
+            await JsRuntime.InvokeVoidAsync("print");
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or InvalidOperationException)
+        {
+        }
+    }
+}

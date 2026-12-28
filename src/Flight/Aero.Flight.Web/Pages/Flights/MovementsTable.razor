@@ -18,6 +18,15 @@
     <MudTooltip Text="Refresh">
         <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="@(() => LoadAsync())" />
     </MudTooltip>
+    <MudTooltip Text="Export CSV (current filter and dates)">
+        <MudIconButton Icon="@Icons.Material.Filled.Download" Href="@ExportUrl" id="export-csv" />
+    </MudTooltip>
+    @if (_canCreate)
+    {
+        <MudTooltip Text="Import CSV">
+            <MudIconButton Icon="@Icons.Material.Filled.Upload" OnClick="OpenImportAsync" id="import-csv" />
+        </MudTooltip>
+    }
     @if (_canCreate)
     {
         <MudTooltip Text="Create Flight">
@@ -245,6 +254,28 @@
     private IEnumerable<CodeSelectOption> TerminalSelectOptions => _terminals.Select(t => new CodeSelectOption(t.Code, t.Label));
 
     private bool _canCreate;
+
+    private string ExportUrl
+    {
+        get
+        {
+            var query = new List<string>();
+            new MovementsFilter(AllSelection.ToFilter(_selectedDirections), string.IsNullOrWhiteSpace(_airlineCode) ? null : _airlineCode,
+                string.IsNullOrWhiteSpace(_search) ? null : _search, AllSelection.ToFilter(_selectedTerminals),
+                AllSelection.ToFilter(_selectedCountryTypes), AllSelection.ToFilter(_selectedStatuses)).AppendTo(query);
+            if (_fromDate is { } from) query.Add($"fromDate={from:yyyy-MM-dd}");
+            if (_toDate is { } to) query.Add($"toDate={to:yyyy-MM-dd}");
+            return "/flights/export.csv" + (query.Count == 0 ? "" : "?" + string.Join('&', query));
+        }
+    }
+
+    private async Task OpenImportAsync()
+    {
+        var dialog = await DialogService.ShowAsync<FlightCsvImportDialog>("Import flights from CSV", new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true });
+        var result = await dialog.Result;
+        if (result is { Canceled: false, Data: true })
+            await LoadAsync(resetPage: true);
+    }
 
     protected override async Task OnInitializedAsync()
     {

@@ -77,6 +77,10 @@ public interface IFlightsClient
     Task<bool> UpdateFlightStatusAsync(string direction, long id, string statusCode, CancellationToken ct = default);
     Task<bool> UpdateFlightTerminalAsync(string direction, long id, string? terminalCode, CancellationToken ct = default);
     Task<bool> UpdateFlightRegistrationAsync(string direction, long id, string? aircraftCode, CancellationToken ct = default);
+
+    Task<FlightCsvImportReport> ImportFlightsCsvAsync(byte[] data, string fileName, bool dryRun, bool allowErrors, CancellationToken ct = default);
+    Task<FlightDaySheet> GetDaySheetAsync(DateOnly date, CancellationToken ct = default);
+    Task<byte[]> DownloadCsvAsync(string path, string? query, CancellationToken ct = default);
 }
 
 public sealed class FlightsClient(HttpClient httpClient, IHttpContextAccessor httpContextAccessor)
@@ -284,4 +288,29 @@ public sealed class FlightsClient(HttpClient httpClient, IHttpContextAccessor ht
 
     public Task<bool> UpdateFlightRegistrationAsync(string direction, long id, string? aircraftCode, CancellationToken ct = default)
         => PutForResultAsync($"/api/flights/{direction}/{id}/registration", new UpdateFlightRegistrationRequest(aircraftCode), false, ct);
+
+    public async Task<FlightCsvImportReport> ImportFlightsCsvAsync(byte[] data, string fileName, bool dryRun, bool allowErrors, CancellationToken ct = default)
+    {
+        using var request = CreateRequest(HttpMethod.Post, $"{_route}/import?dryRun={(dryRun ? "true" : "false")}&allowErrors={(allowErrors ? "true" : "false")}");
+        using var content = new MultipartFormDataContent();
+        using var fileContent = new ByteArrayContent(data);
+        fileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("text/csv");
+        content.Add(fileContent, "file", fileName);
+        request.Content = content;
+        using var response = await Http.SendAsync(request, ct);
+        await EnsureSuccessAsync(response, ct);
+        var envelope = await response.Content.ReadFromJsonAsync<ApiResponse<FlightCsvImportReport>>(JsonOptions, ct);
+        return envelope!.Data!;
+    }
+
+    public Task<FlightDaySheet> GetDaySheetAsync(DateOnly date, CancellationToken ct = default)
+        => GetAsync<FlightDaySheet>($"{_route}/day-sheet?date={date:yyyy-MM-dd}", ct);
+
+    public async Task<byte[]> DownloadCsvAsync(string path, string? query, CancellationToken ct = default)
+    {
+        using var request = CreateRequest(HttpMethod.Get, string.IsNullOrEmpty(query) ? $"{_route}/{path}" : $"{_route}/{path}?{query}");
+        using var response = await Http.SendAsync(request, ct);
+        await EnsureSuccessAsync(response, ct);
+        return await response.Content.ReadAsByteArrayAsync(ct);
+    }
 }

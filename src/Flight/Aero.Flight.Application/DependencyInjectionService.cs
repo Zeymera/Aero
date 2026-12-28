@@ -6,6 +6,7 @@ using Aero.Flight.Application.Metadatas;
 using Aero.Flight.Application.OpsFlights;
 using Aero.Flight.Application.OpsFlights.CodeShares;
 using Aero.Flight.Application.OpsFlights.Commands;
+using Aero.Flight.Application.OpsFlights.Csv;
 using Aero.Flight.Application.OpsFlights.Delays;
 using Aero.Flight.Application.OpsFlights.Handlers;
 using Aero.Flight.Application.OpsFlights.InboundProcessors;
@@ -102,6 +103,8 @@ public static class DependencyInjectionService
         services.AddScoped<IFlightCountryTypeResolver, FlightCountryTypeResolver>();
         services.AddScoped<IFlightAutoLinker, FlightAutoLinker>();
         services.AddScoped<IFlightCreationService, FlightCreationService>();
+        services.AddScoped<IFlightCsvImportService, FlightCsvImportService>();
+        services.AddScoped<IQueryHandler<GetFlightExportQuery, FlightExport>, GetFlightExportQueryHandler>();
         services.AddScoped<IFlightUpdateService, FlightUpdateService>();
         services.AddScoped<IQueryHandler<GetFlightsQuery, PagedResult<MergedFlightRow>>, GetFlightsQueryHandler>();
         services.AddScoped<ICommandHandler<CreateArrivalFlightCommand, CreateFlightResult>, CreateArrivalFlightCommandHandler>();

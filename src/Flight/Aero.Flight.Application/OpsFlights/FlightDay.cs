@@ -15,6 +15,8 @@ public sealed class FlightDay(TimeZoneInfo zone)
 {
     public const string TimeZoneConfigName = "Display.TimeZone";
 
+    public TimeZoneInfo Zone => zone;
+
     public static async Task<FlightDay> LoadAsync(IFlightDbContext db, CancellationToken ct)
     {
         var id = await db.Query<AeroConfiguration>()

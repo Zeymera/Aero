@@ -9,6 +9,10 @@
     {
         <MudNavLink Href="flights/ops" Icon="@Icons.Material.Outlined.Dashboard">Ops Desk</MudNavLink>
     }
+    @if (Can(FlightPermissions.FlightView))
+    {
+        <MudNavLink Href="flights/day-sheet" Icon="@Icons.Material.Outlined.Print">Day sheet</MudNavLink>
+    }
     @if (Can(FlightPermissions.RuleView))
     {
         <MudNavLink Href="rules" Icon="@Icons.Material.Outlined.Rule">Rules</MudNavLink>

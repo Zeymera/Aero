@@ -1,0 +1,116 @@
+@using Aero.Flight.Contracts.Responses.Flights
+@using Aero.Flight.Web.Services.Flights
+@using Aero.Shared.Contracts.Responses
+@inject IFlightsClient Flights
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.body2" Class="mb-2">
+            Required columns: direction (A/D), airline, flight_number, scheduled (local time, yyyy-MM-dd HH:mm), other_airport.
+            Optional: registration, aircraft_type, flight_type, estimated, via_airport, terminal, remarks.
+            Up to 1000 rows and 1 MB. <MudLink Href="/flights/import-template.csv" Target="_blank">Download template</MudLink>
+        </MudText>
+
+        <div class="d-flex align-center mb-3" style="gap:12px; flex-wrap:wrap">
+            <MudFileUpload T="IBrowserFile" Accept=".csv,text/csv" FilesChanged="OnFileChosenAsync">
+                <CustomContent Context="upload">
+                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.AttachFile" Disabled="@_busy" OnClick="@upload.OpenFilePickerAsync">Choose file</MudButton>
+                </CustomContent>
+            </MudFileUpload>
+            <MudText Typo="Typo.body2" id="csv-file-name">@(_file?.Name ?? "No file chosen")</MudText>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_data is null || _busy)" OnClick="@(() => RunAsync(dryRun: true))">Check file</MudButton>
+        </div>
+
+        @if (_report is not null)
+        {
+            <MudAlert Severity="@(_report.ErrorRows > 0 ? Severity.Warning : Severity.Success)" Class="mb-2">@_report.Summary</MudAlert>
+            @foreach (var warning in _report.FileWarnings)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Warning">@warning</MudText>
+            }
+            <MudSimpleTable Dense="true" Style="max-height:320px; overflow:auto" id="csv-report-table">
+                <thead><tr><th>Line</th><th>Flight</th><th>Status</th><th>Message</th><th>Flight id</th></tr></thead>
+                <tbody>
+                    @foreach (var row in _report.Rows)
+                    {
+                        <tr style="@(row.Status == "error" ? "color:var(--mud-palette-error)" : null)" class="csv-row-@row.Status">
+                            <td>@row.Row</td><td>@row.Flight</td><td>@row.Status</td><td>@row.Message</td><td>@row.FlightId</td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+            @if (_report.DryRun && _report.ErrorRows > 0 && _report.OkRows > 0)
+            {
+                <MudCheckBox T="bool" @bind-Value="_validOnly" Label="Import valid rows only" />
+            }
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Close">@(_report is { DryRun: false } ? "Close" : "Cancel")</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!CanImport)" OnClick="@(() => RunAsync(dryRun: false))">Import</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private const long MaxFileBytes = 1024 * 1024;
+
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private IBrowserFile? _file;
+    private byte[]? _data;
+    private FlightCsvImportReport? _report;
+    private bool _validOnly;
+    private bool _busy;
+
+    private bool CanImport => !_busy && _data is not null && _report is { DryRun: true, OkRows: > 0 } r && (r.ErrorRows == 0 || _validOnly);
+
+    private async Task OnFileChosenAsync(IBrowserFile? file)
+    {
+        _report = null;
+        _data = null;
+        _validOnly = false;
+        _file = file;
+        if (file is null)
+            return;
+        if (file.Size > MaxFileBytes)
+        {
+            Snackbar.Add("The file is larger than 1 MB.", Severity.Error);
+            return;
+        }
+
+        using var stream = file.OpenReadStream(MaxFileBytes);
+        using var memory = new MemoryStream();
+        await stream.CopyToAsync(memory);
+        _data = memory.ToArray();
+    }
+
+    private async Task RunAsync(bool dryRun)
+    {
+        if (_data is null || _file is null)
+            return;
+
+        _busy = true;
+        try
+        {
+            _report = await Flights.ImportFlightsCsvAsync(_data, _file.Name, dryRun, allowErrors: !dryRun && _validOnly);
+            if (!dryRun)
+                _data = null;
+        }
+        catch (ApiException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Could not reach the API while importing.", Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void Close() => MudDialog.Close(DialogResult.Ok(_report is { DryRun: false, Imported: true }));
+}

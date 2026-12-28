@@ -355,3 +355,13 @@ a, .btn-link {
 .gantt-context-menu__item--disabled:hover {
     background-color: transparent;
 }
+
+.day-sheet-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.day-sheet-table th, .day-sheet-table td { border: 1px solid #999; padding: 3px 6px; text-align: left; white-space: nowrap; }
+.day-sheet-table th { background: #eee; }
+
+@media print {
+    .mud-appbar, .mud-drawer, .no-print { display: none !important; }
+    .mud-main-content { padding: 0 !important; margin: 0 !important; }
+    .day-sheet-table th { background: #ddd !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

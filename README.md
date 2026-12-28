@@ -61,6 +61,8 @@ web hosts call for all their users), a 10 MB body limit and a 2 minute activity 
 
 `fids-service` does not call the Flight API over HTTP. At start-up and on the "Request flight data" button of Display clients it sends a dataset request over RabbitMQ (`aeroflight.dataset-requests`) and reads the gzip reply from `aerofids.dataset-replies`; see `docs/flight-dataset-messaging.md`. `scanner-data-exchange` does the same with `aeroscanner.dataset-replies`. Neither has a client secret: the Flight API has no client-token endpoint any more.
 
+Flights can be exported to CSV, printed as a day sheet and created from a CSV file; see `docs/flight-csv-import-export.md`.
+
 ### Gateway shared secret
 
 `flight-api`, `scanner-api` and `textmessageparser-api` accept only calls that came through the gateway. The gateway adds

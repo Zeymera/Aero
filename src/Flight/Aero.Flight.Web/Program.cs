@@ -1,4 +1,5 @@
 using Aero.Flight.Web.Endpoints.Auth;
+using Aero.Flight.Web.Endpoints.Flights;
 using Aero.Flight.Web.Services;
 using Aero.Flight.Web.Services.Flights;
 using Aero.Flight.Web.Services.Identity;
@@ -157,6 +158,7 @@ app.Use(async (ctx, next) =>
 app.UseAuthorization();
 app.UseAntiforgery();
 app.MapAuthEndpoints();
+app.MapFlightCsvDownloadEndpoints();
 app.MapRazorPages();
 
 app.MapDefaultEndpoints();

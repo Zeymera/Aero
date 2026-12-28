@@ -108,6 +108,7 @@ tenant.MapCompanyContactEndpoints();
 tenant.MapRuleEndpoints();
 tenant.MapSettingEndpoints();
 tenant.MapFlightEndpoints();
+tenant.MapFlightCsvEndpoints();
 tenant.MapFlightResourceEndpoints();
 tenant.MapFlightParkPositionEndpoints();
 tenant.MapFlightCodeShareEndpoints();
