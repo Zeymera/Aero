@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.Extensions.Logging;
 using Aero.Scanner.Application.Tracking;
 using Aero.Scanner.Domain.Aggregates.Bags;
@@ -22,17 +23,46 @@ public abstract class DepartureBagHandler(BrsOperations ops, string messageType)
         var flight = await Ops.Db.DepartureFlightSet
             .Departing(e.AirlineCode, e.FlightNumber, e.FlightDay, e.FlightDate)
             .FirstOrDefaultAsync(ct);
-        return flight is null ? ApplyOutcome.Deferred : await ApplyAsync(e, flight, ct);
+        return await ApplyAsync(e, flight, ct);
     }
 
-    protected abstract Task<ApplyOutcome> ApplyAsync(ParsedMessageResponse e, DepartureFlight flight, CancellationToken ct);
+    protected abstract Task<ApplyOutcome> ApplyAsync(ParsedMessageResponse e, DepartureFlight? flight, CancellationToken ct);
 
-    // The bag of this tag on this flight: through its passenger, which belongs to the flight.
-    protected Task<DepartureBag?> FindBagAsync(string tag, int flightId, CancellationToken ct) =>
-        Ops.Db.DepartureBagSet.FirstOrDefaultAsync(b => b.TagNumber == tag && b.FlightPassenger.FlightId == flightId, ct);
+    // The bag of this tag on this flight: through its passenger, which belongs to the flight. Without a flight, a bag whose
+    // passenger waits for the flight of the message.
+    protected Task<DepartureBag?> FindBagAsync(string tag, DepartureFlight? flight, ParsedMessageResponse e, CancellationToken ct)
+    {
+        if (flight is { } f)
+        {
+            var flightId = f.Id;
+            return Ops.Db.DepartureBagSet.FirstOrDefaultAsync(b => b.TagNumber == tag && b.FlightPassenger.FlightId == flightId, ct);
+        }
+
+        var key = PendingFlightOf(e);
+        return Ops.Db.DepartureBagSet.FirstOrDefaultAsync(b => b.TagNumber == tag && b.FlightPassenger.FlightId == null
+            && b.FlightPassenger.PendingFlight!.AirlineCode == key.AirlineCode && b.FlightPassenger.PendingFlight!.FlightNumber == key.FlightNumber
+            && b.FlightPassenger.PendingFlight!.IataDate == key.IataDate, ct);
+    }
+
+    // The passengers of the flight, or those waiting for the flight of the message when the BRS does not have it.
+    protected static Expression<Func<DepartureFlightPassenger, bool>> PassengersOf(DepartureFlight? flight, ParsedMessageResponse e)
+    {
+        if (flight is { } f)
+        {
+            var flightId = f.Id;
+            return p => p.FlightId == flightId;
+        }
+
+        var key = PendingFlightOf(e);
+        return p => p.FlightId == null && p.PendingFlight!.AirlineCode == key.AirlineCode
+            && p.PendingFlight!.FlightNumber == key.FlightNumber && p.PendingFlight!.IataDate == key.IataDate;
+    }
+
+    protected static PendingFlightKey PendingFlightOf(ParsedMessageResponse e) =>
+        new(e.AirlineCode, FlightNumbers.Canonical(e.AirlineCode, e.FlightNumber), e.FlightDate, e.FlightDay);
 
     // What the message said about the bag. The message time is when the parser received it, not when it is applied here.
-    protected Task RecordAsync(ParsedMessageResponse e, DepartureBag bag, DepartureFlight flight, TrackingSource source,
+    protected Task RecordAsync(ParsedMessageResponse e, DepartureBag bag, DepartureFlight? flight, TrackingSource source,
         TrackingEventType eventType, CancellationToken ct) =>
         Ops.Tracking.RecordAsync(TrackingFact.Of(bag, flight, source, eventType) with
         {
@@ -46,7 +76,7 @@ public abstract class DepartureBagHandler(BrsOperations ops, string messageType)
 /// <summary>BSM (new bag, departure or transfer side) and BSM CHG (change): creates or updates the bag and its passenger on the departure flight.</summary>
 public abstract class DepartureBsmHandler(BrsOperations ops, string messageType, TrackingEventType eventType) : DepartureBagHandler(ops, messageType)
 {
-    protected override async Task<ApplyOutcome> ApplyAsync(ParsedMessageResponse e, DepartureFlight flight, CancellationToken ct)
+    protected override async Task<ApplyOutcome> ApplyAsync(ParsedMessageResponse e, DepartureFlight? flight, CancellationToken ct)
     {
         if (e.Passenger is not { Name: { Length: > 0 } name } p)
         {
@@ -56,20 +86,22 @@ public abstract class DepartureBsmHandler(BrsOperations ops, string messageType,
         }
 
         var db = Ops.Db;
-        var destination = BrsOperations.Trim(e.Onwards.Count > 0 ? e.Onwards[^1].Destination : e.Destination ?? flight.DestinationAirport, 3) ?? string.Empty;
+        var destination = BrsOperations.Trim(e.Onwards.Count > 0 ? e.Onwards[^1].Destination : e.Destination ?? flight?.DestinationAirport, 3) ?? string.Empty;
         var isOnward = e.Onwards.Count > 0;
         var tags = TagsOf(e).ToList();
         var message = MessagePassenger.Of(p, name, isCorrection: MessageType == "BSMCHG");
-        var passenger = await PassengerMatching.ResolveAsync(db, db.DepartureFlightPassengerSet, flight.Id, message,
+        var passenger = await PassengerMatching.ResolveAsync(db, db.DepartureFlightPassengerSet, PassengersOf(flight, e), message,
             db.DepartureBagSet.Where(b => tags.Contains(b.TagNumber)).Select(b => b.FlightPassengerId),
-            () => DepartureFlightPassenger.Create(flight.Id, message.Name, message.Security, message.Sequence, destination, isOnward, message.Seat),
+            () => flight is null
+                ? DepartureFlightPassenger.CreateUnlinked(PendingFlightOf(e), message.Name, message.Security, message.Sequence, destination, isOnward, message.Seat)
+                : DepartureFlightPassenger.Create(flight.Id, message.Name, message.Security, message.Sequence, destination, isOnward, message.Seat),
             found => found.ApplyMessage(message.Security, message.Sequence, message.Seat, destination, isOnward), ct);
 
         var bagClass = await Ops.ClassOfAsync(e.AirlineCode, p.Class, ct);
         List<DepartureBag> bags = [];
         foreach (var tag in tags)
         {
-            var bag = await FindBagAsync(tag, flight.Id, ct);
+            var bag = await FindBagAsync(tag, flight, e, ct);
             if (bag is null)
             {
                 bag = DepartureBag.Create(passenger.Id, e.AckRequest, e.AuthorityToLoad ?? true, e.AuthorityToTransport ?? true,
@@ -85,7 +117,8 @@ public abstract class DepartureBsmHandler(BrsOperations ops, string messageType,
         await db.SaveChangesAsync(ct); // the events need the ids of the new bags
         foreach (var bag in bags)
         {
-            await Ops.Tracking.LinkAsync(TrackingDirection.Departure, bag.TagNumber, flight.Id, bag.Id, ct);
+            if (flight is not null)
+                await Ops.Tracking.LinkAsync(TrackingDirection.Departure, bag.TagNumber, flight.Id, bag.Id, ct);
             await RecordAsync(e, bag, flight, TrackingSource.Bsm, eventType, ct);
         }
         await db.SaveChangesAsync(ct);
@@ -102,12 +135,12 @@ public sealed class BsmChgHandler(BrsOperations ops) : DepartureBsmHandler(ops, 
 /// <summary>BSM DEL: the bag is deleted on the departure flight. A bag the BRS does not know yet defers the event.</summary>
 public sealed class BsmDelHandler(BrsOperations ops) : DepartureBagHandler(ops, "BSMDEL")
 {
-    protected override async Task<ApplyOutcome> ApplyAsync(ParsedMessageResponse e, DepartureFlight flight, CancellationToken ct)
+    protected override async Task<ApplyOutcome> ApplyAsync(ParsedMessageResponse e, DepartureFlight? flight, CancellationToken ct)
     {
         var any = false;
         foreach (var tag in TagsOf(e))
         {
-            var bag = await FindBagAsync(tag, flight.Id, ct);
+            var bag = await FindBagAsync(tag, flight, e, ct);
             if (bag is null)
                 continue;
             any = true;
@@ -125,12 +158,12 @@ public sealed class BsmDelHandler(BrsOperations ops) : DepartureBagHandler(ops, 
 /// <summary>BUM: the bag is unloaded from the departure flight (only when it can still be unloaded).</summary>
 public sealed class BumHandler(BrsOperations ops) : DepartureBagHandler(ops, "BUM")
 {
-    protected override async Task<ApplyOutcome> ApplyAsync(ParsedMessageResponse e, DepartureFlight flight, CancellationToken ct)
+    protected override async Task<ApplyOutcome> ApplyAsync(ParsedMessageResponse e, DepartureFlight? flight, CancellationToken ct)
     {
         var any = false;
         foreach (var tag in TagsOf(e))
         {
-            var bag = await FindBagAsync(tag, flight.Id, ct);
+            var bag = await FindBagAsync(tag, flight, e, ct);
             if (bag is null)
                 continue;
             any = true;

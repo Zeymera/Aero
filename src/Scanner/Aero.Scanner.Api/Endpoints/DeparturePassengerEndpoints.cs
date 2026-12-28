@@ -45,7 +45,7 @@ public static class DeparturePassengerEndpoints
             query = query.Where(p => p.FlightId == flightId);
 
         var rows = await query
-            .OrderByDescending(p => p.Flight.ScheduledDateTime)
+            .OrderByDescending(p => p.Flight!.ScheduledDateTime)
             .ThenBy(p => p.PassengerName)
             .Take(_maxRows)
             .Select(p => new
@@ -54,10 +54,10 @@ public static class DeparturePassengerEndpoints
                 p.PassengerName,
                 p.SequenceNumber,
                 p.Seat,
-                p.FlightId,
-                p.Flight.AirlineCode,
-                p.Flight.FlightNumber,
-                p.Flight.FlightIataDate,
+                FlightId = p.FlightId ?? 0,
+                AirlineCode = p.Flight!.AirlineCode ?? p.PendingFlight!.AirlineCode,
+                FlightNumber = p.Flight!.FlightNumber ?? p.PendingFlight!.FlightNumber,
+                FlightIataDate = p.Flight!.FlightIataDate ?? p.PendingFlight!.IataDate,
                 p.Destination,
                 p.PassengerStatus,
                 BagCount = db.DepartureBagSet.Count(b => b.FlightPassengerId == p.Id && !b.IsDeleted)

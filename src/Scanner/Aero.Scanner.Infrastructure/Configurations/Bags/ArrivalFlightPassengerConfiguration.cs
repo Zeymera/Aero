@@ -13,7 +13,15 @@ internal sealed class ArrivalFlightPassengerConfiguration : IEntityTypeConfigura
         builder.HasKey(p => p.Id);
         builder.Property(p => p.Id).UseIdentityColumn();
 
-        builder.Property(p => p.FlightId).IsRequired();
+        builder.Property(p => p.FlightId);
+        builder.OwnsOne(p => p.PendingFlight, o =>
+        {
+            o.Property(k => k.AirlineCode).HasColumnName("PendingAirlineCode").HasMaxLength(6).HasColumnType("citext");
+            o.Property(k => k.FlightNumber).HasColumnName("PendingFlightNumber").HasMaxLength(7).HasColumnType("citext");
+            o.Property(k => k.IataDate).HasColumnName("PendingFlightIataDate").HasMaxLength(5).HasColumnType("citext");
+            o.Property(k => k.Day).HasColumnName("PendingFlightDay");
+            o.HasIndex(k => new { k.AirlineCode, k.FlightNumber, k.IataDate });
+        });
         builder.Property(p => p.IsTransfer).IsRequired();
         builder.Property(p => p.SecurityNumber).HasMaxLength(5);
         builder.Property(p => p.SequenceNumber).HasMaxLength(5);
@@ -23,6 +31,7 @@ internal sealed class ArrivalFlightPassengerConfiguration : IEntityTypeConfigura
         builder.HasOne(p => p.Flight)
             .WithMany()
             .HasForeignKey(p => p.FlightId)
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.Cascade);
 
         builder.Ignore(p => p.Bags);

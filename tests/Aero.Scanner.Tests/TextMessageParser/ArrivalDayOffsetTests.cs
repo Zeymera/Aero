@@ -97,7 +97,7 @@ public class ArrivalDayOffsetTests(ScannerPostgresFixture postgres) : IClassFixt
         var cs = await DatabaseAsync(0, 2);
         await ConfigureAsync(cs, 1);
 
-        Assert.Equal(ApplyOutcome.Deferred, await ApplyAsync(cs, Bsm()));
+        Assert.Equal(ApplyOutcome.Applied, await ApplyAsync(cs, Bsm()));
         Assert.Empty(await BagsAsync(cs));
 
         await SeedArrivalAsync(cs, 1);
@@ -128,15 +128,16 @@ public class ArrivalDayOffsetTests(ScannerPostgresFixture postgres) : IClassFixt
         Assert.Equal(["JFK:live"], await BagsAsync(cs));
     }
 
-    [Theory(DisplayName = "A message without a full date can only be placed with an offset of 0")]
-    [InlineData(0, ApplyOutcome.Applied)]
-    [InlineData(1, ApplyOutcome.Deferred)]
-    public async Task Without_a_full_date(int days, ApplyOutcome expected)
+    [Theory(DisplayName = "A message without a full date can only be placed with an offset of 0; otherwise the bag is kept without a flight")]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    public async Task Without_a_full_date(int days, bool placed)
     {
         var cs = await DatabaseAsync(0, 1);
         await ConfigureAsync(cs, days);
 
-        Assert.Equal(expected, await ApplyAsync(cs, Message("BSM", 1, null)));
+        Assert.Equal(ApplyOutcome.Applied, await ApplyAsync(cs, Message("BSM", 1, null)));
+        Assert.Equal(placed ? 1 : 0, (await BagsAsync(cs)).Count);
     }
 
     [Fact(DisplayName = "BSM CHG and BSM DEL of a configured flight act on the bag of the configured date")]

@@ -36,10 +36,10 @@ public sealed record TrackingFact(TrackingSource Source, TrackingEventType Event
     public string? Compartment { get; init; }
     public string? LoadSequence { get; init; }
 
-    public static TrackingFact Of(DepartureBag bag, DepartureFlight flight, TrackingSource source, TrackingEventType eventType) =>
+    public static TrackingFact Of(DepartureBag bag, DepartureFlight? flight, TrackingSource source, TrackingEventType eventType) =>
         new(source, eventType, bag.TagNumber, TrackingDirection.Departure) { Flight = flight, BagId = bag.Id };
 
-    public static TrackingFact Of(ArrivalBag bag, ArrivalFlight flight, TrackingSource source, TrackingEventType eventType) =>
+    public static TrackingFact Of(ArrivalBag bag, ArrivalFlight? flight, TrackingSource source, TrackingEventType eventType) =>
         new(source, eventType, bag.TagNumber, TrackingDirection.Arrival) { Flight = flight, BagId = bag.Id };
 }
 

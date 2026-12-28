@@ -4,7 +4,7 @@ namespace Aero.Scanner.Domain.Interfaces;
 
 public interface IFlightPassenger : IKey<int>
 {
-    int FlightId { get; }
+    int? FlightId { get; }
     string? SecurityNumber { get; }
     string? SequenceNumber { get; }
     string? Seat { get; }

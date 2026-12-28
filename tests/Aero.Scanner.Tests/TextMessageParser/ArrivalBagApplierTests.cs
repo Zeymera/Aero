@@ -91,17 +91,18 @@ public class ArrivalBagApplierTests(ScannerPostgresFixture postgres) : IClassFix
         Assert.Equal(ArrivalBaggageStatus.Arrived, (await check.ArrivalBagSet.SingleAsync(TestContext.Current.CancellationToken)).ArrivalBaggageStatus);
     }
 
-    [Fact(DisplayName = "An arrival event for a flight the BRS does not have is deferred and creates nothing; a DEL for an unknown bag is deferred; a BSM without passenger is skipped; a BPM for an unknown bag is recorded and creates no bag")]
+    [Fact(DisplayName = "An arrival event for a flight the BRS does not have is kept without a flight; a DEL for an unknown bag is deferred; a BSM without passenger is skipped; a BPM for an unknown bag is recorded and creates no bag")]
     public async Task Deferred_and_skipped()
     {
         var cs = await postgres.CreateMigratedDatabaseAsync();
-        Assert.Equal(ApplyOutcome.Deferred, await ApplyAsync(cs, Bag("BSM", 1, 10)));
+        Assert.Equal(ApplyOutcome.Applied, await ApplyAsync(cs, Bag("BSM", 1, 10)));
         await SeedArrivalFlightAsync(cs);
         Assert.Equal(ApplyOutcome.DeferredForBag, await ApplyAsync(cs, Bag("BSMDEL", 2, 11)));
         Assert.Equal(ApplyOutcome.Applied, await ApplyAsync(cs, Bag("BPM", 3, 12)));
         Assert.Equal(ApplyOutcome.Skipped, await ApplyAsync(cs, Bag("BSM", 4, 13) with { Passenger = null }));
         await using var db = ScannerPostgresFixture.CreateContext(cs);
-        Assert.Equal(0, await db.ArrivalBagSet.CountAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(1, await db.ArrivalBagSet.CountAsync(TestContext.Current.CancellationToken));
+        Assert.Null(await db.ArrivalBagSet.Select(b => b.FlightPassenger.FlightId).SingleAsync(TestContext.Current.CancellationToken));
         Assert.Equal(1, await db.ArrivalFlightSet.CountAsync(TestContext.Current.CancellationToken));
     }
 
@@ -115,7 +116,7 @@ public class ArrivalBagApplierTests(ScannerPostgresFixture postgres) : IClassFix
         Assert.Equal(ApplyOutcome.Applied, await ApplyAsync(cs, Bag("BSM", 1, 10, origin: "CDG")));
         await using var db = ScannerPostgresFixture.CreateContext(cs);
         var flight = await db.ArrivalBagSet.Select(b => b.FlightPassenger.Flight).SingleAsync(TestContext.Current.CancellationToken);
-        Assert.Equal("CDG", flight.OriginAirport);
+        Assert.Equal("CDG", flight!.OriginAirport);
     }
 
     [Fact(DisplayName = "The handler set has one handler per message type of each feed; the unsupported ones say why and are skipped, an unknown type is skipped")]

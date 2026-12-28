@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.Extensions.Logging;
 using Aero.Scanner.Application.Tracking;
 using Aero.Scanner.Domain.Aggregates.Bags;
@@ -44,7 +45,7 @@ public abstract class ArrivalBagHandler(BrsOperations ops, string messageType) :
     protected abstract Task<ApplyOutcome> ApplyAsync(ArrivalBaggageEventResponse e, ArrivalMatch match, CancellationToken ct);
 
     // What the message said about the bag. The message time is when the parser received it, not when it is applied here.
-    protected Task RecordAsync(ArrivalBaggageEventResponse e, ArrivalBag bag, ArrivalFlight flight, TrackingEventType eventType,
+    protected Task RecordAsync(ArrivalBaggageEventResponse e, ArrivalBag bag, ArrivalFlight? flight, TrackingEventType eventType,
         CancellationToken ct) =>
         Ops.Tracking.RecordAsync(TrackingFact.Of(bag, flight, TrackingSource.Bsm, eventType) with
         {
@@ -54,6 +55,35 @@ public abstract class ArrivalBagHandler(BrsOperations ops, string messageType) :
 
     protected Task<ArrivalBag?> FindBagAsync(string tag, int flightId, CancellationToken ct) =>
         Ops.Db.ArrivalBagSet.FirstOrDefaultAsync(b => b.TagNumber == tag && b.FlightPassenger.FlightId == flightId, ct);
+
+    // The bag of this tag on the flight; without a flight, a bag whose passenger waits for the flight of the message.
+    protected Task<ArrivalBag?> FindBagAsync(string tag, ArrivalFlight? flight, ArrivalBaggageEventResponse e, CancellationToken ct)
+    {
+        if (flight is { } f)
+            return FindBagAsync(tag, f.Id, ct);
+
+        var key = PendingFlightOf(e);
+        return Ops.Db.ArrivalBagSet.FirstOrDefaultAsync(b => b.TagNumber == tag && b.FlightPassenger.FlightId == null
+            && b.FlightPassenger.PendingFlight!.AirlineCode == key.AirlineCode && b.FlightPassenger.PendingFlight!.FlightNumber == key.FlightNumber
+            && b.FlightPassenger.PendingFlight!.IataDate == key.IataDate, ct);
+    }
+
+    // The passengers of the flight, or those waiting for the flight of the message when the BRS does not have it.
+    protected static Expression<Func<ArrivalFlightPassenger, bool>> PassengersOf(ArrivalFlight? flight, ArrivalBaggageEventResponse e)
+    {
+        if (flight is { } f)
+        {
+            var flightId = f.Id;
+            return p => p.FlightId == flightId;
+        }
+
+        var key = PendingFlightOf(e);
+        return p => p.FlightId == null && p.PendingFlight!.AirlineCode == key.AirlineCode
+            && p.PendingFlight!.FlightNumber == key.FlightNumber && p.PendingFlight!.IataDate == key.IataDate;
+    }
+
+    protected static PendingFlightKey PendingFlightOf(ArrivalBaggageEventResponse e) =>
+        new(e.AirlineCode, FlightNumbers.Canonical(e.AirlineCode, e.FlightNumber), e.FlightDate, e.FlightDay);
 
     // The bag of this tag on the arrivals of the message, the best first; one that is not deleted goes before one that is.
     protected async Task<(ArrivalBag? Bag, ArrivalFlight? Flight)> FindBagAroundAsync(string tag, ArrivalMatch match, CancellationToken ct)
@@ -75,9 +105,16 @@ public abstract class ArrivalBsmHandler(BrsOperations ops, string messageType, T
 {
     protected override async Task<ApplyOutcome> ApplyAsync(ArrivalBaggageEventResponse e, ArrivalMatch match, CancellationToken ct)
     {
-        if (match.Flights.Count == 0)
-            return ApplyOutcome.Deferred;
-        var flight = match.Flights[0];
+        // Without the flight in the BRS the bag is kept anyway, with the flight it is about; it is linked when the flight arrives.
+        var flight = match.Flights.Count > 0 ? match.Flights[0] : null;
+        // The configured arrival is not in the BRS but the bag is on another day's arrival: it stays there until the configured one comes.
+        if (flight is null && match.Configured && match.Nearby.Count > 0)
+        {
+            var nearbyIds = match.Nearby.Select(f => (int?)f.Id).ToList();
+            var tagOfMessage = BrsOperations.Trim(e.TagNumber, BrsOperations.TagLength)!;
+            if (await Ops.Db.ArrivalBagSet.AnyAsync(b => b.TagNumber == tagOfMessage && !b.IsDeleted && nearbyIds.Contains(b.FlightPassenger.FlightId), ct))
+                return ApplyOutcome.Deferred;
+        }
         if (e.Passenger is not { Name: { Length: > 0 } name } p)
         {
             Ops.Logger.LogWarning("Arrival {Type} for bag {Tag} on {Airline}{Flight} has no passenger name; the BRS cannot store a bag without a passenger.",
@@ -89,11 +126,12 @@ public abstract class ArrivalBsmHandler(BrsOperations ops, string messageType, T
         var tag = BrsOperations.Trim(e.TagNumber, BrsOperations.TagLength)!;
         // A bag can be on another day's arrival, put there before the offset was configured.
         List<ArrivalBag> elsewhere = [];
-        if (match.Configured)
+        if (match.Configured && flight is not null)
         {
-            var others = match.Nearby.Where(f => f.Id != flight.Id).Select(f => f.Id).ToList();
+            var current = flight.Id;
+            var others = match.Nearby.Where(f => f.Id != current).Select(f => f.Id).ToList();
             elsewhere = await db.ArrivalBagSet.Include(b => b.FlightPassenger)
-                .Where(b => b.TagNumber == tag && !b.IsDeleted && others.Contains(b.FlightPassenger.FlightId))
+                .Where(b => b.TagNumber == tag && !b.IsDeleted && others.Contains(b.FlightPassenger.FlightId!.Value))
                 .ToListAsync(ct);
             // A bag that was already unloaded was on that flight, whatever the offset says: the message is applied there.
             if (elsewhere.FirstOrDefault(b => b.ArrivalBaggageStatus != ArrivalBaggageStatus.Waiting) is { } unloaded)
@@ -104,14 +142,17 @@ public abstract class ArrivalBsmHandler(BrsOperations ops, string messageType, T
         }
 
         var message = MessagePassenger.Of(p, name, isCorrection: MessageType == "BSMCHG");
-        var passenger = await PassengerMatching.ResolveAsync(db, db.ArrivalFlightPassengerSet, flight.Id, message,
+        var passenger = await PassengerMatching.ResolveAsync(db, db.ArrivalFlightPassengerSet, PassengersOf(flight, e), message,
             db.ArrivalBagSet.Where(b => b.TagNumber == tag).Select(b => b.FlightPassengerId),
-            () => ArrivalFlightPassenger.Create(flight.Id, message.Name, message.Security, message.Sequence,
+            () => flight is null
+                ? ArrivalFlightPassenger.CreateUnlinked(PendingFlightOf(e), message.Name, message.Security, message.Sequence,
+                    BrsOperations.Trim(e.ArrivalAirport, 3) ?? string.Empty, false, message.Seat)
+                : ArrivalFlightPassenger.Create(flight.Id, message.Name, message.Security, message.Sequence,
                 BrsOperations.Trim(e.ArrivalAirport, 3) ?? string.Empty, false, message.Seat),
             found => found.ApplyMessage(message.Security, message.Sequence, message.Seat), ct);
 
         var bagClass = await Ops.ClassOfAsync(e.AirlineCode, p.Class ?? e.InboundClass, ct);
-        var bag = await FindBagAsync(tag, flight.Id, ct);
+        var bag = await FindBagAsync(tag, flight, e, ct);
         if (bag is null)
         {
             bag = ArrivalBag.Create(passenger.Id, e.SourceIndicator ?? 'X', e.ArrivalAirport, tag, bagClass);
@@ -130,7 +171,8 @@ public abstract class ArrivalBsmHandler(BrsOperations ops, string messageType, T
         }
 
         await db.SaveChangesAsync(ct); // the event needs the id of a new bag
-        await Ops.Tracking.LinkAsync(TrackingDirection.Arrival, tag, flight.Id, bag.Id, ct);
+        if (flight is not null)
+            await Ops.Tracking.LinkAsync(TrackingDirection.Arrival, tag, flight.Id, bag.Id, ct);
         await RecordAsync(e, bag, flight, eventType, ct);
         await db.SaveChangesAsync(ct);
         return ApplyOutcome.Applied;

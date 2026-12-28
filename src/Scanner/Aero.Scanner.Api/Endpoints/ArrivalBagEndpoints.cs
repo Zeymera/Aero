@@ -57,12 +57,12 @@ public static class ArrivalBagEndpoints
             query = query.Where(b => b.FlightPassenger.FlightId == flightId);
 
         var rows = await query
-            .OrderByDescending(b => b.FlightPassenger.Flight.ScheduledDateTime)
+            .OrderByDescending(b => b.FlightPassenger.Flight!.ScheduledDateTime)
             .Take(_maxSearchRows)
             .Select(b => new ArrivalBagSearchResultDto(
-                b.Id, b.TagNumber, b.FlightPassenger.PassengerName, b.FlightPassenger.FlightId,
-                b.FlightPassenger.Flight.AirlineCode, b.FlightPassenger.Flight.FlightNumber,
-                b.FlightPassenger.Flight.FlightIataDate, b.FlightPassenger.Flight.OriginAirport,
+                b.Id, b.TagNumber, b.FlightPassenger.PassengerName, (b.FlightPassenger.FlightId ?? 0),
+                b.FlightPassenger.Flight!.AirlineCode ?? b.FlightPassenger.PendingFlight!.AirlineCode, b.FlightPassenger.Flight!.FlightNumber ?? b.FlightPassenger.PendingFlight!.FlightNumber,
+                b.FlightPassenger.Flight!.FlightIataDate ?? b.FlightPassenger.PendingFlight!.IataDate, (b.FlightPassenger.Flight!.OriginAirport ?? ""),
                 b.ArrivalBaggageStatus.ToContract(), b.CheckedWeight, b.Class.ToContract()))
             .ToListAsync(ct);
 
@@ -110,8 +110,8 @@ public static class ArrivalBagEndpoints
             .FirstOrDefaultAsync(b => b.Id == id, ct);
 
     private static ArrivalBagSearchResultDto ToSearchResult(ArrivalBag bag) => new(
-        bag.Id, bag.TagNumber, bag.FlightPassenger.PassengerName, bag.FlightPassenger.FlightId,
-        bag.FlightPassenger.Flight.AirlineCode, bag.FlightPassenger.Flight.FlightNumber,
-        bag.FlightPassenger.Flight.FlightIataDate, bag.FlightPassenger.Flight.OriginAirport,
+        bag.Id, bag.TagNumber, bag.FlightPassenger.PassengerName, bag.FlightPassenger.FlightId ?? 0,
+        (bag.FlightPassenger.Flight?.AirlineCode ?? bag.FlightPassenger.PendingFlight?.AirlineCode ?? ""), (bag.FlightPassenger.Flight?.FlightNumber ?? bag.FlightPassenger.PendingFlight?.FlightNumber ?? ""),
+        (bag.FlightPassenger.Flight?.FlightIataDate ?? bag.FlightPassenger.PendingFlight?.IataDate ?? ""), (bag.FlightPassenger.Flight?.OriginAirport ?? ""),
         bag.ArrivalBaggageStatus.ToContract(), bag.CheckedWeight, bag.Class.ToContract());
 }

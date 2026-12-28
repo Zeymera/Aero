@@ -115,7 +115,7 @@ internal sealed class DashboardRefreshService(IScannerDbContext db, TimeProvider
         var ids = flights.Select(f => f.Id).ToList();
 
         var counts = await db.DepartureBagSet
-            .Where(b => !b.IsDeleted && ids.Contains(b.FlightPassenger.FlightId))
+            .Where(b => !b.IsDeleted && ids.Contains(b.FlightPassenger.FlightId!.Value))
             .GroupBy(b => new { b.FlightPassenger.FlightId, b.DepartureBaggageStatus })
             .Select(g => new
             {

@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Aero.Scanner.Application.Interfaces;
 using Aero.Scanner.Domain.Interfaces;
 using Aero.TextMessageParser.Contracts.Responses;
@@ -20,15 +21,15 @@ public sealed record MessagePassenger(string Name, string? Security, string? Seq
 public static class PassengerMatching
 {
     /// <summary>
-    /// The passenger of the message on the flight: the one it corrects (<see cref="CorrectedAsync"/>) or matches (<see cref="FindAsync"/>), updated with
+    /// The passenger of the message in <paramref name="scope"/> (one flight, or the passengers waiting for a flight the BRS does not have yet): the one it corrects (<see cref="CorrectedAsync"/>) or matches (<see cref="FindAsync"/>), updated with
     /// <paramref name="apply"/>, else the new one of <paramref name="create"/>, saved so that its id is set.
     /// <paramref name="tagOwners"/> are the passenger ids of the bags with a tag of the message.
     /// </summary>
-    public static async Task<TPassenger> ResolveAsync<TPassenger>(IScannerDbContext db, DbSet<TPassenger> passengers, int flightId,
+    public static async Task<TPassenger> ResolveAsync<TPassenger>(IScannerDbContext db, DbSet<TPassenger> passengers, Expression<Func<TPassenger, bool>> scope,
         MessagePassenger message, IQueryable<int> tagOwners, Func<TPassenger> create, Action<TPassenger> apply, CancellationToken ct)
         where TPassenger : class, IFlightPassenger
     {
-        var onFlight = passengers.Where(p => p.FlightId == flightId);
+        var onFlight = passengers.Where(scope);
         var found = await CorrectedAsync(onFlight, message, tagOwners, ct) ?? await FindAsync(onFlight, message, tagOwners, ct);
         if (found is not null)
         {

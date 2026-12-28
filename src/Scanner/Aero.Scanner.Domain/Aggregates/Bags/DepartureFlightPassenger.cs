@@ -8,7 +8,7 @@ namespace Aero.Scanner.Domain.Aggregates.Bags;
 public sealed class DepartureFlightPassenger : Entity, IFlightPassenger
 {
     private readonly List<IBag> _bags = [];
-    public DepartureFlight Flight { get; private set; } = default!;
+    public DepartureFlight? Flight { get; private set; }
     public PassengerStatus PassengerStatus { get; private set; } = PassengerStatus.None;
     private DepartureFlightPassenger() { }
     public static DepartureFlightPassenger Create(int flightId, string passengerName,
@@ -43,7 +43,28 @@ public sealed class DepartureFlightPassenger : Entity, IFlightPassenger
         IsOnward = isOnward;
     }
 
-    public int FlightId { get; private set; }
+    /// <summary>Null while the flight of the baggage message is not in the BRS: <see cref="PendingFlight"/> says which flight it is.</summary>
+    public int? FlightId { get; private set; }
+    public PendingFlightKey? PendingFlight { get; private set; }
+
+    /// <summary>A passenger of a flight the BRS does not have yet. It is linked by <see cref="LinkToFlight"/> when that flight arrives.</summary>
+    public static DepartureFlightPassenger CreateUnlinked(PendingFlightKey flight, string passengerName, string? securityNumber,
+        string? sequenceNumber, string destination, bool isTransfer, string? seat) => new()
+        {
+            PendingFlight = flight,
+            PassengerName = passengerName,
+            SecurityNumber = securityNumber,
+            SequenceNumber = sequenceNumber,
+            Destination = destination,
+            IsOnward = isTransfer,
+            Seat = seat
+        };
+
+    public void LinkToFlight(int flightId)
+    {
+        FlightId = flightId;
+        PendingFlight = null;
+    }
     public string? SecurityNumber { get; private set; }
     public string? SequenceNumber { get; private set; }
     public string? Seat { get; private set; }

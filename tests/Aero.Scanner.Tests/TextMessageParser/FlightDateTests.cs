@@ -92,7 +92,8 @@ public class FlightDateTests(ScannerPostgresFixture postgres) : IClassFixture<Sc
             Assert.Equal("13NOV", flight.FlightIataDate);
         }
 
-        Assert.Equal(ApplyOutcome.Deferred, await ApplyAsync(cs, Departure(_day, "12NOV")));
+        Assert.Empty(await DeparturesWithBagAsync(cs)); // kept without a flight: the flight of that date is not there
+        Assert.Equal(ApplyOutcome.Applied, await ApplyAsync(cs, Departure(_day, "12NOV")));
         Assert.Equal(ApplyOutcome.Applied, await ApplyAsync(cs, Departure(new DateOnly(2026, 11, 13), "13NOV")));
     }
 
@@ -163,17 +164,18 @@ public class FlightDateTests(ScannerPostgresFixture postgres) : IClassFixture<Sc
         Assert.Equal(["A1"], await ArrivalsWithBagAsync(cs));
     }
 
-    [Theory(DisplayName = "An arrival is matched from one day before the departure date to two days after it")]
-    [InlineData(-2, ApplyOutcome.Deferred)]
-    [InlineData(-1, ApplyOutcome.Applied)]
-    [InlineData(2, ApplyOutcome.Applied)]
-    [InlineData(3, ApplyOutcome.Deferred)]
-    public async Task Arrival_window(int daysAfter, ApplyOutcome expected)
+    [Theory(DisplayName = "An arrival is matched from one day before the departure date to two days after it; outside that the bag is kept without a flight")]
+    [InlineData(-2, false)]
+    [InlineData(-1, true)]
+    [InlineData(2, true)]
+    [InlineData(3, false)]
+    public async Task Arrival_window(int daysAfter, bool linked)
     {
         var cs = await postgres.CreateMigratedDatabaseAsync();
         await SeedArrivalsAsync(cs, ("A1", _day.AddDays(daysAfter), "JFK"));
 
-        Assert.Equal(expected, await ApplyAsync(cs, Arrival(_day)));
+        Assert.Equal(ApplyOutcome.Applied, await ApplyAsync(cs, Arrival(_day)));
+        Assert.Equal(linked ? ["A1"] : [], await ArrivalsWithBagAsync(cs));
     }
 
     [Theory(DisplayName = "Of several arrivals the nearest date wins, then the origin, then the later date")]

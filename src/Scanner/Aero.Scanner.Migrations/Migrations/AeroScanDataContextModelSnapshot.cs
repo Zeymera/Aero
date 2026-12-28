@@ -16,7 +16,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225114325_SingularTableNames";
+    public override string LastMigrationId => "20261228105445_BagsWithoutFlight";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -152,7 +152,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(3)
                     .HasColumnType("character varying(3)");
 
-                b.Property<int>("FlightId")
+                b.Property<int?>("FlightId")
                     .HasColumnType("integer");
 
                 b.Property<bool>("IsTransfer")
@@ -334,7 +334,7 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(3)
                     .HasColumnType("character varying(3)");
 
-                b.Property<int>("FlightId")
+                b.Property<int?>("FlightId")
                     .HasColumnType("integer");
 
                 b.Property<bool>("IsOnward")
@@ -2601,10 +2601,48 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                 b.HasOne("Aero.Scanner.Domain.Aggregates.Flights.ArrivalFlight", "Flight")
                     .WithMany()
                     .HasForeignKey("FlightId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired();
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                b.OwnsOne("Aero.Scanner.Domain.Aggregates.Bags.PendingFlightKey", "PendingFlight", b1 =>
+                    {
+                        b1.Property<int>("ArrivalFlightPassengerId")
+                            .HasColumnType("integer");
+
+                        b1.Property<string>("AirlineCode")
+                            .IsRequired()
+                            .HasMaxLength(6)
+                            .HasColumnType("citext")
+                            .HasColumnName("PendingAirlineCode");
+
+                        b1.Property<DateOnly?>("Day")
+                            .HasColumnType("date")
+                            .HasColumnName("PendingFlightDay");
+
+                        b1.Property<string>("FlightNumber")
+                            .IsRequired()
+                            .HasMaxLength(7)
+                            .HasColumnType("citext")
+                            .HasColumnName("PendingFlightNumber");
+
+                        b1.Property<string>("IataDate")
+                            .IsRequired()
+                            .HasMaxLength(5)
+                            .HasColumnType("citext")
+                            .HasColumnName("PendingFlightIataDate");
+
+                        b1.HasKey("ArrivalFlightPassengerId");
+
+                        b1.HasIndex("AirlineCode", "FlightNumber", "IataDate");
+
+                        b1.ToTable("ArrivalFlightPassenger", "ops");
+
+                        b1.WithOwner()
+                            .HasForeignKey("ArrivalFlightPassengerId");
+                    });
 
                 b.Navigation("Flight");
+
+                b.Navigation("PendingFlight");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Bags.DepartureBag", b =>
@@ -2633,10 +2671,48 @@ partial class AeroScanDataContextModelSnapshot : ModelSnapshot
                 b.HasOne("Aero.Scanner.Domain.Aggregates.Flights.DepartureFlight", "Flight")
                     .WithMany()
                     .HasForeignKey("FlightId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired();
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                b.OwnsOne("Aero.Scanner.Domain.Aggregates.Bags.PendingFlightKey", "PendingFlight", b1 =>
+                    {
+                        b1.Property<int>("DepartureFlightPassengerId")
+                            .HasColumnType("integer");
+
+                        b1.Property<string>("AirlineCode")
+                            .IsRequired()
+                            .HasMaxLength(6)
+                            .HasColumnType("citext")
+                            .HasColumnName("PendingAirlineCode");
+
+                        b1.Property<DateOnly?>("Day")
+                            .HasColumnType("date")
+                            .HasColumnName("PendingFlightDay");
+
+                        b1.Property<string>("FlightNumber")
+                            .IsRequired()
+                            .HasMaxLength(7)
+                            .HasColumnType("citext")
+                            .HasColumnName("PendingFlightNumber");
+
+                        b1.Property<string>("IataDate")
+                            .IsRequired()
+                            .HasMaxLength(5)
+                            .HasColumnType("citext")
+                            .HasColumnName("PendingFlightIataDate");
+
+                        b1.HasKey("DepartureFlightPassengerId");
+
+                        b1.HasIndex("AirlineCode", "FlightNumber", "IataDate");
+
+                        b1.ToTable("DepartureFlightPassenger", "ops");
+
+                        b1.WithOwner()
+                            .HasForeignKey("DepartureFlightPassengerId");
+                    });
 
                 b.Navigation("Flight");
+
+                b.Navigation("PendingFlight");
             });
 
         modelBuilder.Entity("Aero.Scanner.Domain.Aggregates.Flights.ArrivalFlight", b =>
