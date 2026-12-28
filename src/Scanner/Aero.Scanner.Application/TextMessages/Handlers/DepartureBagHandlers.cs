@@ -59,7 +59,7 @@ public abstract class DepartureBagHandler(BrsOperations ops, string messageType)
     }
 
     protected static PendingFlightKey PendingFlightOf(ParsedMessageResponse e) =>
-        new(e.AirlineCode, FlightNumbers.Canonical(e.AirlineCode, e.FlightNumber), e.FlightDate, e.FlightDay);
+        new(e.AirlineCode, FlightNumbers.Canonical(e.AirlineCode, e.FlightNumber), e.FlightDate, null);
 
     // What the message said about the bag. The message time is when the parser received it, not when it is applied here.
     protected Task RecordAsync(ParsedMessageResponse e, DepartureBag bag, DepartureFlight? flight, TrackingSource source,

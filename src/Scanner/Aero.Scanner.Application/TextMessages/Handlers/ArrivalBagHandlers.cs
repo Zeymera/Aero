@@ -83,7 +83,7 @@ public abstract class ArrivalBagHandler(BrsOperations ops, string messageType) :
     }
 
     protected static PendingFlightKey PendingFlightOf(ArrivalBaggageEventResponse e) =>
-        new(e.AirlineCode, FlightNumbers.Canonical(e.AirlineCode, e.FlightNumber), e.FlightDate, e.FlightDay);
+        new(e.AirlineCode, FlightNumbers.Canonical(e.AirlineCode, e.FlightNumber), e.FlightDate, null);
 
     // The bag of this tag on the arrivals of the message, the best first; one that is not deleted goes before one that is.
     protected async Task<(ArrivalBag? Bag, ArrivalFlight? Flight)> FindBagAroundAsync(string tag, ArrivalMatch match, CancellationToken ct)

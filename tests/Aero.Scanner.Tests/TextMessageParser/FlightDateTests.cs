@@ -72,6 +72,12 @@ public class FlightDateTests(ScannerPostgresFixture postgres) : IClassFixture<Sc
         return await db.ArrivalBagSet.Join(db.ArrivalFlightSet, b => b.FlightPassenger.FlightId, f => f.Id, (b, f) => f.RemoteSystemId).ToListAsync(Ct);
     }
 
+    private static async Task<List<string>> DeparturesWithBagAsync(string cs)
+    {
+        await using var db = ScannerPostgresFixture.CreateContext(cs);
+        return await db.DepartureBagSet.Join(db.DepartureFlightSet, b => b.FlightPassenger.FlightId, f => f.Id, (b, f) => f.RemoteSystemId).ToListAsync(Ct);
+    }
+
     [Fact(DisplayName = "A departure at 00:30 station time gets the station date, not the UTC date, and a message of that date finds it")]
     public async Task Departure_just_after_midnight()
     {
