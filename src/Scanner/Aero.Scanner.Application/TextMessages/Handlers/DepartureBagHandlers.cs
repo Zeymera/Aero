@@ -20,7 +20,7 @@ public abstract class DepartureBagHandler(BrsOperations ops, string messageType)
             return ApplyOutcome.Skipped;
 
         var flight = await Ops.Db.DepartureFlightSet
-            .Departing(e.AirlineCode, e.FlightNumber, e.FlightDay, e.FlightDate)
+            .Departing(e.AirlineCode, e.FlightNumber, e.FlightDate)
             .FirstOrDefaultAsync(ct);
         return flight is null ? ApplyOutcome.Deferred : await ApplyAsync(e, flight, ct);
     }

@@ -20,13 +20,12 @@ internal sealed class ParsedArrivalBaggageWriter(ITextMessageParserDbContext db)
     {
         var type = message.Header.RoutingKey;
         var inbound = d.Inbounds![^1];
-        var day = FlightDateResolver.Resolve(inbound.FlightIataDate, message.ReceivedAtUtc);
         var data = BuildData(d) with { Tag = type == Consts.BPM ? EventTagData.Of(d) : null };
 
         foreach (var tag in BagMessageRouting.TagsOf(d))
         {
             db.ArrivalBaggageEvents.Add(NewEvent(message, type, tag, ParsePart(d.PartNumber), d.AckRequest, d.SourceIndicator,
-                d.SourceAirportCode, inbound, day, data));
+                d.SourceAirportCode, inbound, data));
         }
     }
 
@@ -34,20 +33,19 @@ internal sealed class ParsedArrivalBaggageWriter(ITextMessageParserDbContext db)
     public void Apply(TextMessage message, BagRemovalDto r)
     {
         var inbound = r.Inbounds![^1];
-        var day = FlightDateResolver.Resolve(inbound.FlightIataDate, message.ReceivedAtUtc);
         var data = BuildData(r.Inbounds);
 
         foreach (var tag in r.BagTags.Distinct())
         {
             db.ArrivalBaggageEvents.Add(NewEvent(message, message.Header.RoutingKey, tag, ParsePart(r.PartNumber), r.AckRequest,
-                r.SourceIndicator, r.SourceAirportCode, inbound, day, data));
+                r.SourceIndicator, r.SourceAirportCode, inbound, data));
         }
     }
 
     private static ArrivalBaggageEvent NewEvent(TextMessage message, string type, string tag, int part,
-        char? ackRequest, char? sourceIndicator, string arrivalAirport, InboundFlightDto inbound, DateOnly? day, ArrivalBaggageEventData data) =>
+        char? ackRequest, char? sourceIndicator, string arrivalAirport, InboundFlightDto inbound, ArrivalBaggageEventData data) =>
         ArrivalBaggageEvent.Create(message.Id, type, tag, message.ReceivedAtUtc, part, ackRequest, sourceIndicator, arrivalAirport,
-            inbound.AirlineCode, inbound.FlightNumber, inbound.FlightIataDate, day, inbound.Origin, data);
+            inbound.AirlineCode, inbound.FlightNumber, inbound.FlightIataDate, inbound.Origin, data);
 
     private static ArrivalBaggageEventData BuildData(DepartureBagDto d)
     {

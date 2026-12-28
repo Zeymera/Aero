@@ -147,14 +147,14 @@ public class TokenUserNameTests(ScannerPostgresFixture postgres) : IClassFixture
         {
             await ScannerPostgresFixture.Applier(db).ApplyBagEventAsync(new ParsedMessageResponse(1, 1, "BSM", null, 'L', "AYT", "TK",
                 "TK0400", "12NOV", "JFK", true, true, null, [_tag], [],
-                new ParsedPassengerResponse('C', "DOE/JOHN", "001", "123", 'Y', null, "12A"), null, _received, FlightDay: _day), Ct);
+                new ParsedPassengerResponse('C', "DOE/JOHN", "001", "123", 'Y', null, "12A"), null, _received), Ct);
         }
 
         await using (var db = ScannerPostgresFixture.CreateContext(cs))
         {
             await ScannerPostgresFixture.Applier(db).ApplyArrivalBagEventAsync(new ArrivalBaggageEventResponse(2, 2, "BSM", _received, null,
                 'X', "FRA", "LH", "100", "12NOV", "FRA", 'Y', _arrivalTag, null, [],
-                new ParsedPassengerResponse('C', "ROE/JANE", "002", "124", 'Y', null, "12B"), null, _received, _day), Ct);
+                new ParsedPassengerResponse('C', "ROE/JANE", "002", "124", 'Y', null, "12B"), null, _received), Ct);
         }
 
         await using var read = ScannerPostgresFixture.CreateContext(cs);

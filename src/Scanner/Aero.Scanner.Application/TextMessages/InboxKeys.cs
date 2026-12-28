@@ -1,4 +1,3 @@
-using System.Globalization;
 using Aero.Scanner.Application.TextMessages.Handlers;
 using Aero.Scanner.Domain.Aggregates.Flights;
 
@@ -13,10 +12,9 @@ public static class InboxKeys
     private const int _maxLength = 200;
 
     /// <summary>Messages of one stream about one flight and departure date are handled in the order they were received.</summary>
-    public static string Ordering(string stream, string airlineCode, string flightNumber, DateOnly? flightDay, string flightDate)
+    public static string Ordering(string stream, string airlineCode, string flightNumber, string flightDate)
     {
-        var date = flightDay?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? flightDate;
-        var key = $"{stream}:{Flight(airlineCode, flightNumber)}:{date}";
+        var key = $"{stream}:{Flight(airlineCode, flightNumber)}:{flightDate}";
         return key.Length <= _maxLength ? key : key[.._maxLength];
     }
 

@@ -44,7 +44,7 @@ public sealed class ParsedBaggageWriter(ITextMessageParserDbContext db)
                 db.DepartureBaggageEvents.Add(DepartureBaggageEvent.Create(message.Id, message.Header.RoutingKey, null,
                     message.ReceivedAtUtc, ParsePart(bcm.PartNumber), bcm.AckRequest, bcm.SourceIndicator,
                     bcm.SourceAirportCode, bcm.AirlineCode, bcm.FlightNumber, bcm.FlightIataDate,
-                    FlightDateResolver.Resolve(bcm.FlightIataDate, message.ReceivedAtUtc), null, new BaggageEventData()));
+                    null, new BaggageEventData()));
                 break;
         }
     }
@@ -55,34 +55,31 @@ public sealed class ParsedBaggageWriter(ITextMessageParserDbContext db)
         var type = message.Header.RoutingKey;
         var data = BuildData(d) with { Tag = type == Consts.BPM ? EventTagData.Of(d) : null };
         var tags = BagMessageRouting.TagsOf(d);
-        var day = FlightDateResolver.Resolve(d.FlightIataDate, message.ReceivedAtUtc);
 
         // A container move (.U only) names no bag: one event without a tag keeps it.
         foreach (var tag in tags.Count == 0 ? [null] : tags.ConvertAll(x => (string?)x))
         {
             db.DepartureBaggageEvents.Add(NewEvent(message, type, tag, ParsePart(d.PartNumber), d.AckRequest, d.SourceIndicator,
-                d.SourceAirportCode, d.AirlineCode, d.FlightNumber, d.FlightIataDate, day, d.Destination, data));
+                d.SourceAirportCode, d.AirlineCode, d.FlightNumber, d.FlightIataDate, d.Destination, data));
         }
     }
 
     // BSM DEL and BUM.
     private void ApplyRemoval(TextMessage message, BagRemovalDto r)
     {
-        var day = FlightDateResolver.Resolve(r.FlightIataDate, message.ReceivedAtUtc);
-
         foreach (var tag in r.BagTags.Distinct())
         {
             db.DepartureBaggageEvents.Add(NewEvent(message, message.Header.RoutingKey, tag, ParsePart(r.PartNumber), r.AckRequest,
-                r.SourceIndicator, r.SourceAirportCode, r.AirlineCode, r.FlightNumber, r.FlightIataDate, day, r.Destination,
+                r.SourceIndicator, r.SourceAirportCode, r.AirlineCode, r.FlightNumber, r.FlightIataDate, r.Destination,
                 new BaggageEventData()));
         }
     }
 
     private static DepartureBaggageEvent NewEvent(TextMessage message, string type, string? tag, int part,
         char? ackRequest, char? sourceIndicator, string sourceAirport, string airline, string flight, string date,
-        DateOnly? day, string? destination, BaggageEventData data) =>
+        string? destination, BaggageEventData data) =>
         DepartureBaggageEvent.Create(message.Id, type, tag, message.ReceivedAtUtc, part, ackRequest, sourceIndicator,
-            sourceAirport, airline, flight, date, day, destination, data);
+            sourceAirport, airline, flight, date, destination, data);
 
     private static BaggageEventData BuildData(DepartureBagDto d)
     {

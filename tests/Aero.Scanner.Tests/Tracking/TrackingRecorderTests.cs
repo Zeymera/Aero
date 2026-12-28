@@ -34,12 +34,12 @@ public class TrackingRecorderTests(ScannerPostgresFixture postgres) : IClassFixt
     private static ParsedMessageResponse Departure(string type, long id, string number = "TK0400") =>
         new(id, id, type, null, 'L', "AYT", "TK", number, "12NOV", "JFK", true, true, null, [_tag], [],
             type is "BSM" or "BSMCHG" ? new ParsedPassengerResponse('C', "DOE/JOHN", "001", "123", 'Y', null, "12A") : null,
-            null, _received, FlightDay: _day);
+            null, _received);
 
-    private static ArrivalBaggageEventResponse Arrival(string type, long id, DateOnly? day = null) =>
-        new(id, id, type, _received, null, 'X', "FRA", "LH", "100", "12NOV", "FRA", 'Y', _arrivalTag, null, [],
+    private static ArrivalBaggageEventResponse Arrival(string type, long id, int departureDaysAfter = 0) =>
+        new(id, id, type, _received, null, 'X', "FRA", "LH", "100", _day.AddDays(departureDaysAfter).ToString("ddMMM", System.Globalization.CultureInfo.InvariantCulture).ToUpperInvariant(), "FRA", 'Y', _arrivalTag, null, [],
             type is "BSM" or "BSMCHG" ? new ParsedPassengerResponse('C', "ROE/JANE", "002", "124", 'Y', null, "12B") : null,
-            null, _received, day ?? _day);
+            null, _received);
 
     private static async Task<ApplyOutcome> ApplyAsync(string cs, ParsedMessageResponse e)
     {
@@ -244,7 +244,7 @@ public class TrackingRecorderTests(ScannerPostgresFixture postgres) : IClassFixt
         var (cs, flights) = await DatabaseAsync();
         var third = await QueryAsync(cs, db => SeedArrivalAsync(db, 2));
         await ApplyAsync(cs, Arrival("BSM", 1));
-        await ApplyAsync(cs, Arrival("BSM", 2, _day.AddDays(2)));
+        await ApplyAsync(cs, Arrival("BSM", 2, 2));
         var second = await QueryAsync(cs, db => SeedArrivalAsync(db, 1));
         await QueryAsync(cs, async db =>
         {

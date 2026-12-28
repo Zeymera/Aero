@@ -38,9 +38,9 @@ public class PassengerMatchingTests(ScannerPostgresFixture postgres) : IClassFix
         var applier = ScannerPostgresFixture.Applier(db);
         var outcome = side == Side.Departure
             ? await applier.ApplyBagEventAsync(new ParsedMessageResponse(id, id, type, null, 'L', "FRA", "LH", "400", "12NOV", "JFK",
-                true, true, null, [tag, .. moreTags ?? []], [], passenger, null, _t0, FlightDay: _day), Ct)
+                true, true, null, [tag, .. moreTags ?? []], [], passenger, null, _t0), Ct)
             : await applier.ApplyArrivalBagEventAsync(new ArrivalBaggageEventResponse(id, id, type, _t0, null, 'X', "FRA", "LH", "400",
-                "12NOV", "FRA", 'Y', tag, null, [], passenger, null, _t0, _day), Ct);
+                "12NOV", "FRA", 'Y', tag, null, [], passenger, null, _t0), Ct);
         Assert.Equal(Application.TextMessages.ApplyOutcome.Applied, outcome);
     }
 

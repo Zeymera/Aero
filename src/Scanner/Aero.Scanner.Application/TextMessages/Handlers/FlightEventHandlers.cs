@@ -21,7 +21,7 @@ public abstract class FlightStateHandler(BrsOperations ops, string messageType, 
             return ApplyOutcome.Skipped;
 
         var flights = await ops.Db.DepartureFlightSet
-            .Departing(e.AirlineCode, e.FlightNumber, e.FlightDay, e.FlightDate)
+            .Departing(e.AirlineCode, e.FlightNumber, e.FlightDate)
             .ToListAsync(ct);
         if (flights.Count == 0)
             return ApplyOutcome.Deferred;

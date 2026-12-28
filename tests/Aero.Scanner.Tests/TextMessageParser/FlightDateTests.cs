@@ -28,12 +28,12 @@ public class FlightDateTests(ScannerPostgresFixture postgres) : IClassFixture<Sc
     private static DateTime Utc(int month, int day, int hour, int minute = 0, int year = 2026) => new(year, month, day, hour, minute, 0, DateTimeKind.Utc);
 
     private static ParsedMessageResponse Departure(DateOnly? day, string flightDate, string number = "400", long id = 1) =>
-        new(id, id, "BSM", null, 'L', "IST", "TK", number, flightDate, "JFK", true, true, null, [_tag], [],
-            new ParsedPassengerResponse('C', "DOE/JOHN", "001", "123", 'Y', null, "12A"), null, _received, FlightDay: day);
+        new(id, id, "BSM", null, 'L', "IST", "TK", number, day is { } d ? d.ToString("ddMMM", System.Globalization.CultureInfo.InvariantCulture).ToUpperInvariant() : flightDate, "JFK", true, true, null, [_tag], [],
+            new ParsedPassengerResponse('C', "DOE/JOHN", "001", "123", 'Y', null, "12A"), null, _received);
 
     private static ArrivalBaggageEventResponse Arrival(DateOnly? day, string flightDate = "12NOV", string type = "BSM", string origin = "JFK", long id = 1) =>
-        new(id, id, type, _received, null, 'X', "IST", "TK", "100", flightDate, origin, 'Y', _tag, null, [],
-            type == "BSM" ? new ParsedPassengerResponse('C', "DOE/JOHN", "001", "123", 'Y', null, "12A") : null, null, _received, day);
+        new(id, id, type, _received, null, 'X', "IST", "TK", "100", day is { } d ? d.ToString("ddMMM", System.Globalization.CultureInfo.InvariantCulture).ToUpperInvariant() : flightDate, origin, 'Y', _tag, null, [],
+            type == "BSM" ? new ParsedPassengerResponse('C', "DOE/JOHN", "001", "123", 'Y', null, "12A") : null, null, _received);
 
     private static async Task<ApplyOutcome> ApplyAsync(string cs, ParsedMessageResponse e)
     {
@@ -72,12 +72,6 @@ public class FlightDateTests(ScannerPostgresFixture postgres) : IClassFixture<Sc
         return await db.ArrivalBagSet.Join(db.ArrivalFlightSet, b => b.FlightPassenger.FlightId, f => f.Id, (b, f) => f.RemoteSystemId).ToListAsync(Ct);
     }
 
-    private static async Task<List<string>> DeparturesWithBagAsync(string cs)
-    {
-        await using var db = ScannerPostgresFixture.CreateContext(cs);
-        return await db.DepartureBagSet.Join(db.DepartureFlightSet, b => b.FlightPassenger.FlightId, f => f.Id, (b, f) => f.RemoteSystemId).ToListAsync(Ct);
-    }
-
     [Fact(DisplayName = "A departure at 00:30 station time gets the station date, not the UTC date, and a message of that date finds it")]
     public async Task Departure_just_after_midnight()
     {
@@ -107,26 +101,6 @@ public class FlightDateTests(ScannerPostgresFixture postgres) : IClassFixture<Sc
         var flight = await db.DepartureFlightSet.SingleAsync(Ct);
         Assert.Equal(new DateOnly(2026, 11, 13), flight.FlightLocalDate);
         Assert.Equal("13NOV", flight.FlightIataDate);
-    }
-
-    [Fact(DisplayName = "Two departures with one number on consecutive days, and one a year earlier, each get only their own messages")]
-    public async Task Departures_on_consecutive_days_and_years()
-    {
-        var cs = await postgres.CreateMigratedDatabaseAsync();
-        await SyncAsync(cs, Zone("Europe/Istanbul"),
-            Synced(FlightStatusMap.Departure, "LASTYEAR", Utc(11, 12, 8, year: 2025), "400"),
-            Synced(FlightStatusMap.Departure, "DAY12", Utc(11, 12, 8), "400"),
-            Synced(FlightStatusMap.Departure, "DAY13", Utc(11, 13, 8), "400"));
-
-        Assert.Equal(ApplyOutcome.Applied, await ApplyAsync(cs, Departure(_day.AddDays(1), "13NOV")));
-        Assert.Equal(["DAY13"], await DeparturesWithBagAsync(cs));
-
-        var flightOpen = new FlightEventResponse(1, 1, "FOM", _received, null, 'L', "TK", "400", "12NOV", "IST", "JFK", "JFK", "JFK", ["JFK"], _received, _day);
-        await using (var db = ScannerPostgresFixture.CreateContext(cs))
-            await ScannerPostgresFixture.Applier(db).ApplyFlightEventAsync(flightOpen, Ct);
-
-        await using var check = ScannerPostgresFixture.CreateContext(cs);
-        Assert.Equal(["DAY12"], await check.DepartureFlightSet.Where(f => f.BaggageState == "OPEN").Select(f => f.RemoteSystemId).ToListAsync(Ct));
     }
 
     [Fact(DisplayName = "An event without a full date is matched on the ddMMM text")]

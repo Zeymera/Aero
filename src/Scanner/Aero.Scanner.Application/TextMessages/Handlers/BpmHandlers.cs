@@ -82,7 +82,7 @@ public sealed class BpmHandler(BrsOperations ops) : IParserEventHandler<ParsedMe
         if (e.AirlineCode.Length > 0 && e.FlightNumber.Length > 0 && e.FlightDate.Length > 0)
         {
             flight = await ops.Db.DepartureFlightSet
-                .Departing(e.AirlineCode, e.FlightNumber, e.FlightDay, e.FlightDate)
+                .Departing(e.AirlineCode, e.FlightNumber, e.FlightDate)
                 .FirstOrDefaultAsync(ct);
             if (flight is null)
                 return ApplyOutcome.Deferred;

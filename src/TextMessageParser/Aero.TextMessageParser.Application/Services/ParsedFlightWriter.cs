@@ -24,11 +24,10 @@ public sealed class ParsedFlightWriter(ITextMessageParserDbContext db)
         var airline = bcm.AirlineCode;
         var number = bcm.FlightNumber;
         var date = bcm.FlightIataDate;
-        var day = FlightDateResolver.Resolve(date, at);
         var airport = bcm.SourceAirportCode;
 
         var previous = await db.DepartureFlightEvents.AsNoTracking()
-            .Where(e => e.AirlineCode == airline && e.FlightNumber == number && e.FlightDay == day && e.FlightDate == date
+            .Where(e => e.AirlineCode == airline && e.FlightNumber == number && e.FlightDate == date
                 && e.Airport == airport && (e.MessageType == Consts.FOM || e.MessageType == Consts.FCM))
             .OrderByDescending(e => e.Id)
             .FirstOrDefaultAsync(cancellationToken);
@@ -41,6 +40,6 @@ public sealed class ParsedFlightWriter(ITextMessageParserDbContext db)
             destinations = [destinations[0], destinations[^1]];
 
         db.DepartureFlightEvents.Add(DepartureFlightEvent.Create(message.Id, type, at, part, bcm.AckRequest, bcm.SourceIndicator,
-            airline, number, date, day, airport, bcm.Destination, destinations));
+            airline, number, date, airport, bcm.Destination, destinations));
     }
 }

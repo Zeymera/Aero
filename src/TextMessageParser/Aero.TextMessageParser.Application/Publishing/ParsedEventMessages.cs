@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using Aero.Shared.Contracts.Messaging;
 using Aero.TextMessageParser.Contracts.Responses;
@@ -14,15 +13,15 @@ public static class ParsedEventMessages
 {
     public static MessageEnvelope For(string tenantId, DepartureBaggageEvent e) =>
         Envelope(tenantId, MessageStreams.Departure, e.Id, MessageTypes.DepartureBaggage, e.EventTimeUtc,
-            OrderingKey(MessageStreams.Departure, e.AirlineCode, e.FlightNumber, e.FlightDay, e.FlightDate), Response(e));
+            OrderingKey(MessageStreams.Departure, e.AirlineCode, e.FlightNumber, e.FlightDate), Response(e));
 
     public static MessageEnvelope For(string tenantId, ArrivalBaggageEvent e) =>
         Envelope(tenantId, MessageStreams.Arrival, e.Id, MessageTypes.ArrivalBaggage, e.EventTimeUtc,
-            OrderingKey(MessageStreams.Arrival, e.AirlineCode, e.FlightNumber, e.FlightDay, e.FlightDate), Response(e));
+            OrderingKey(MessageStreams.Arrival, e.AirlineCode, e.FlightNumber, e.FlightDate), Response(e));
 
     public static MessageEnvelope For(string tenantId, DepartureFlightEvent e) =>
         Envelope(tenantId, MessageStreams.Flight, e.Id, MessageTypes.FlightState, e.EventTimeUtc,
-            OrderingKey(MessageStreams.Flight, e.AirlineCode, e.FlightNumber, e.FlightDay, e.FlightDate), Response(e));
+            OrderingKey(MessageStreams.Flight, e.AirlineCode, e.FlightNumber, e.FlightDate), Response(e));
 
     public static ParsedMessageResponse Response(DepartureBaggageEvent e)
     {
@@ -37,7 +36,6 @@ public static class ParsedEventMessages
             Weight(data.Weight),
             e.CreatedAtUtc,
             data.Inbounds is { Count: > 0 } ? Inbounds(data.Inbounds) : null,
-            e.FlightDay,
             e.EventTimeUtc,
             e.Applied,
             Processing(data.Processing, data.Tag));
@@ -52,7 +50,7 @@ public static class ParsedEventMessages
             Inbounds(data.Inbounds),
             Passenger(data.Passenger),
             Weight(data.Weight),
-            e.CreatedAtUtc, e.FlightDay, e.Applied,
+            e.CreatedAtUtc, e.Applied,
             Processing(data.Processing, data.Tag));
     }
 
@@ -61,11 +59,11 @@ public static class ParsedEventMessages
             e.FlightNumber, e.FlightDate, e.Airport, e.Destination,
             e.Destinations.FirstOrDefault(), e.Destinations.LastOrDefault(),
             e.Destinations.Count > 0 ? [.. e.Destinations] : e.Destination is null ? [] : [e.Destination],
-            e.CreatedAtUtc, e.FlightDay);
+            e.CreatedAtUtc);
 
     // Informational: the receiver decides what it keeps in order.
-    private static string OrderingKey(string stream, string airline, string number, DateOnly? day, string date) =>
-        $"{stream}:{airline}{number}:{day?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? date}";
+    private static string OrderingKey(string stream, string airline, string number, string date) =>
+        $"{stream}:{airline}{number}:{date}";
 
     private static MessageEnvelope Envelope<T>(string tenantId, string stream, long eventId, string type, DateTime occurredUtc,
         string orderingKey, T data) =>

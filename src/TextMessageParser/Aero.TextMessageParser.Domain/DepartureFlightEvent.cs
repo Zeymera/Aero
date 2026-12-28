@@ -21,8 +21,6 @@ public sealed class DepartureFlightEvent
     public string AirlineCode { get; private set; } = string.Empty;
     public string FlightNumber { get; private set; } = string.Empty;
     public string FlightDate { get; private set; } = string.Empty;
-    /// <summary><see cref="FlightDate"/> with its year, see <see cref="FlightDateResolver"/>; null when it could not be read.</summary>
-    public DateOnly? FlightDay { get; private set; }
     public string Airport { get; private set; } = string.Empty;
     /// <summary>The destination of the .F element of this message (IATA airport code), null when the message had none.</summary>
     public string? Destination { get; private set; }
@@ -37,7 +35,7 @@ public sealed class DepartureFlightEvent
 
     public static DepartureFlightEvent Create(long textMessageId, string messageType, DateTime eventTimeUtc,
         int partNumber, char? ackRequest, char? sourceIndicator, string airlineCode, string flightNumber,
-        string flightDate, DateOnly? flightDay, string airport, string? destination, List<string> destinations) =>
+        string flightDate, string airport, string? destination, List<string> destinations) =>
         new()
         {
             TextMessageId = textMessageId,
@@ -50,7 +48,6 @@ public sealed class DepartureFlightEvent
             AirlineCode = airlineCode,
             FlightNumber = flightNumber,
             FlightDate = flightDate,
-            FlightDay = flightDay,
             Airport = airport,
             Destination = destination,
             Destinations = destinations,

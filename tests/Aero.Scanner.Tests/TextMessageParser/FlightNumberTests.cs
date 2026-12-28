@@ -56,10 +56,10 @@ public class FlightNumberTests(ScannerPostgresFixture postgres) : IClassFixture<
 
     private static ParsedMessageResponse Bag(string type, long id, string number) =>
         new(id, id, type, null, 'L', "FRA", "TK", number, "12NOV", "JFK", true, true, null, [_tag], [],
-            type == "BSM" ? new ParsedPassengerResponse('C', "DOE/JOHN", "001", "123", 'Y', null, "12A") : null, null, _t0, FlightDay: _day);
+            type == "BSM" ? new ParsedPassengerResponse('C', "DOE/JOHN", "001", "123", 'Y', null, "12A") : null, null, _t0);
 
     private static FlightEventResponse FlightMessage(string type, long id, DateTime at, string number) =>
-        new(id, id, type, at, null, 'L', "TK", number, "12NOV", "FRA", "JFK", "JFK", "JFK", ["JFK"], at, _day);
+        new(id, id, type, at, null, 'L', "TK", number, "12NOV", "FRA", "JFK", "JFK", "JFK", ["JFK"], at);
 
     private static async Task<ApplyOutcome> ApplyAsync(string cs, ParsedMessageResponse e)
     {
@@ -114,12 +114,12 @@ public class FlightNumberTests(ScannerPostgresFixture postgres) : IClassFixture<
         }
 
         var message = new ArrivalBaggageEventResponse(1, 1, "BSM", _t0, null, 'X', "IST", "TK", sent, "12NOV", "JFK", 'Y', _tag, null, [],
-            new ParsedPassengerResponse('C', "DOE/JOHN", "001", "123", 'Y', null, "12A"), null, _t0, _day);
+            new ParsedPassengerResponse('C', "DOE/JOHN", "001", "123", 'Y', null, "12A"), null, _t0);
         await using var db = ScannerPostgresFixture.CreateContext(cs);
         var applier = ScannerPostgresFixture.Applier(db);
         // The only arrival lands on the departure date, not the day after.
         Assert.Equal(ApplyOutcome.Deferred, await applier.ApplyArrivalBagEventAsync(message, Ct));
-        Assert.Equal(ApplyOutcome.Applied, await applier.ApplyArrivalBagEventAsync(message with { FlightDay = _day.AddDays(-1) }, Ct));
+        Assert.Equal(ApplyOutcome.Applied, await applier.ApplyArrivalBagEventAsync(message with { FlightDate = "11NOV" }, Ct));
     }
 
     // Rows as the earlier versions wrote them: around SetFlightData, which would correct the number.

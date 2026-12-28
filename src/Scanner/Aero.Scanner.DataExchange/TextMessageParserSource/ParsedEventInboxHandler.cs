@@ -31,7 +31,7 @@ internal sealed class ParsedEventInboxHandler(IParsedMessageApplier applier, IIn
         var outcome = await applier.ApplyBagEventAsync(e, ct);
         if (outcome == ApplyOutcome.Applied && BringsBags(e.MessageType))
             await inbox.WakeAsync([.. e.BagTags.Select(InboxKeys.BagWait)], ct);
-        return Result(outcome, MessageStreams.Departure, e.AirlineCode, e.FlightNumber, e.BagTags.FirstOrDefault(), e.FlightDay, e.CreatedAtUtc);
+        return Result(outcome, MessageStreams.Departure, e.AirlineCode, e.FlightNumber, e.BagTags.FirstOrDefault(), e.CreatedAtUtc);
     }
 
     private async Task<InboxResult> ArrivalAsync(ArrivalBaggageEventResponse e, CancellationToken ct)
@@ -39,29 +39,29 @@ internal sealed class ParsedEventInboxHandler(IParsedMessageApplier applier, IIn
         var outcome = await applier.ApplyArrivalBagEventAsync(e, ct);
         if (outcome == ApplyOutcome.Applied && BringsBags(e.MessageType))
             await inbox.WakeAsync(InboxKeys.BagWait(e.TagNumber), ct);
-        return Result(outcome, MessageStreams.Arrival, e.AirlineCode, e.FlightNumber, e.TagNumber, e.FlightDay, e.CreatedAtUtc);
+        return Result(outcome, MessageStreams.Arrival, e.AirlineCode, e.FlightNumber, e.TagNumber, e.CreatedAtUtc);
     }
 
     private async Task<InboxResult> FlightStateAsync(FlightEventResponse e, CancellationToken ct)
     {
         var outcome = await applier.ApplyFlightEventAsync(e, ct);
-        return Result(outcome, MessageStreams.Departure, e.AirlineCode, e.FlightNumber, tag: null, e.FlightDay, e.CreatedAtUtc);
+        return Result(outcome, MessageStreams.Departure, e.AirlineCode, e.FlightNumber, tag: null, e.CreatedAtUtc);
     }
 
     private static bool BringsBags(string messageType) =>
         string.Equals(messageType, "BSM", StringComparison.OrdinalIgnoreCase)
         || string.Equals(messageType, "BSMCHG", StringComparison.OrdinalIgnoreCase);
 
-    // Without a full flight date the day the parser received the message stands in for it.
+    // The flight date has no year, so the day the parser received the message dates the wait.
     private static InboxResult Result(ApplyOutcome outcome, string direction, string airline, string number, string? tag,
-        DateOnly? flightDay, DateTime createdAtUtc)
+        DateTime createdAtUtc)
     {
         if (outcome == ApplyOutcome.Applied)
             return InboxResult.Done;
         if (outcome == ApplyOutcome.Skipped)
             return InboxResult.Skipped;
 
-        var expires = new DateTimeOffset((flightDay ?? DateOnly.FromDateTime(createdAtUtc))
+        var expires = new DateTimeOffset(DateOnly.FromDateTime(createdAtUtc)
             .AddDays(DaysKeptAfterFlight).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
         return outcome == ApplyOutcome.DeferredForBag && tag is not null
             ? InboxResult.Wait(InboxKeys.BagWait(tag), blocksOrderingKey: false, expires)
