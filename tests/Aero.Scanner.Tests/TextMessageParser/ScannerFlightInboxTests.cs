@@ -1,7 +1,6 @@
 using System.Text;
 using Aero.Scanner.Application.Flights;
 using Aero.Scanner.DataExchange.AeroFlightSource;
-using Aero.Scanner.Domain.Aggregates.Tracking;
 using Aero.Shared.Contracts.Messaging;
 using Aero.Shared.Messaging;
 using Aero.Shared.Messaging.Infrastructure.RabbitMq;
@@ -87,7 +86,7 @@ public partial class ScannerInboxTests
     public async Task Flight_update_wakes_waiting_bag_messages()
     {
         await using var host = await HostAsync();
-        await host.DeliverAsync(Events(Bag(1)));
+        await host.DeliverAsync(WaitingForFlight(1));
         await host.ProcessAsync();
         Assert.Equal([InboxStatus.Waiting], await host.StatusesAsync());
 
@@ -95,7 +94,6 @@ public partial class ScannerInboxTests
         await host.ProcessAsync();
 
         Assert.All(await host.StatusesAsync(), s => Assert.Equal(InboxStatus.Processed, s));
-        Assert.Equal([TrackingEventType.BsmReceived], await host.HistoryAsync());
     }
 
     [Theory(DisplayName = "A delete from the flight system removes the flight")]

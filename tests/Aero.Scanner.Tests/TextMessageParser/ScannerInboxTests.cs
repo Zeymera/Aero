@@ -220,6 +220,14 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
         ParserEnvelopes.FromBroker(tenantId, JsonSerializer.SerializeToUtf8Bytes(sent, JsonSerializerOptions.Web))
         ?? throw new InvalidOperationException("The message was refused.");
 
+    /// <summary>A flight event for TK400 on 12 NOV: with that flight missing it waits, and holds back the later messages of the flight.</summary>
+    private static Feed WaitingForFlight(long id)
+    {
+        var feed = new Feed();
+        feed.Flights.Add(Fom(id));
+        return feed;
+    }
+
     private static Feed Events(params ParsedMessageResponse[] bags)
     {
         var feed = new Feed();
@@ -246,7 +254,7 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
         Assert.Equal([TrackingEventType.BsmReceived], await host.HistoryAsync());
     }
 
-    [Fact(DisplayName = "A BSM before its flight waits and holds back its change; the flight sync wakes it and both are applied in order")]
+    [Fact(DisplayName = "A BSM and its change before their flight are kept without a flight, in order; the flight sync links the passenger to the flight")]
     public async Task Bsm_before_its_flight()
     {
         await using var host = await HostAsync();
@@ -256,41 +264,51 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
 
         await host.ProcessAsync();
         var rows = await host.RowsAsync();
-        Assert.Equal([InboxStatus.Waiting, InboxStatus.Waiting, InboxStatus.Pending], rows.Select(r => r.Status));
-        Assert.All(rows.Take(2), r => Assert.Equal("flight:departure:TK400", r.WaitingFor));
-        Assert.True(rows[1].BlocksKey);
+        // The flight event waits for its flight; the bag messages do not wait for anything.
+        Assert.Equal([InboxStatus.Waiting, InboxStatus.Processed, InboxStatus.Processed], rows.Select(r => r.Status));
+        Assert.Equal("flight:departure:TK400", rows[0].WaitingFor);
+        Assert.Equal([TrackingEventType.BsmReceived, TrackingEventType.BsmChanged], await host.HistoryAsync());
+        await host.QueryAsync(async db =>
+        {
+            var passenger = await db.DepartureFlightPassengerSet.SingleAsync(Ct);
+            Assert.Null(passenger.FlightId);
+            Assert.Equal("14C", passenger.Seat);
+            Assert.Equal("TK400", passenger.PendingFlight!.AirlineCode + passenger.PendingFlight.FlightNumber);
+            return true;
+        });
 
         await host.SyncAsync(Departure());
         await host.ProcessAsync();
 
         Assert.All(await host.StatusesAsync(), s => Assert.Equal(InboxStatus.Processed, s));
-        Assert.Equal([TrackingEventType.BsmReceived, TrackingEventType.BsmChanged], await host.HistoryAsync());
         await host.QueryAsync(async db =>
         {
-            Assert.Equal("14C", (await db.DepartureFlightPassengerSet.SingleAsync(Ct)).Seat);
-            Assert.Equal("OPEN", (await db.DepartureFlightSet.SingleAsync(Ct)).BaggageState);
+            var flight = await db.DepartureFlightSet.SingleAsync(Ct);
+            var passenger = await db.DepartureFlightPassengerSet.SingleAsync(Ct);
+            Assert.Equal(flight.Id, passenger.FlightId);
+            Assert.Null(passenger.PendingFlight);
+            Assert.Equal("OPEN", flight.BaggageState);
             return true;
         });
     }
 
-    [Fact(DisplayName = "A BSM DEL behind a waiting BSM does not overtake it, however often it is retried")]
-    public async Task Delete_does_not_overtake()
+    [Fact(DisplayName = "A BSM DEL behind a BSM before their flight is applied in order to the bag kept without a flight")]
+    public async Task Delete_after_bsm_without_flight()
     {
         await using var host = await HostAsync();
         await host.DeliverAsync(Events(Bag(1), Bag(2, "BSMDEL")));
         await host.ProcessAsync();
-        host.Clock.Now = host.Clock.Now.AddMinutes(6);
-        await host.ProcessAsync();
-        Assert.Equal([InboxStatus.Waiting, InboxStatus.Pending], await host.StatusesAsync());
+        Assert.Equal([InboxStatus.Processed, InboxStatus.Processed], await host.StatusesAsync());
 
         await host.SyncAsync(Departure());
         await host.ProcessAsync();
 
         Assert.Equal([TrackingEventType.BsmReceived, TrackingEventType.BsmDeleted], await host.HistoryAsync());
         Assert.True(await host.QueryAsync(db => db.DepartureBagSet.Select(b => b.IsDeleted).SingleAsync(Ct)));
+        Assert.NotNull(await host.QueryAsync(db => db.DepartureFlightPassengerSet.Select(p => p.FlightId).SingleAsync(Ct)));
     }
 
-    [Fact(DisplayName = "An early message for next week's flight does not hold back today's flight of the same number")]
+    [Fact(DisplayName = "A message for next week's flight is kept without a flight and does not hold back today's flight of the same number")]
     public async Task Next_week_does_not_block_today()
     {
         await using var host = await HostAsync();
@@ -298,7 +316,10 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
         await host.DeliverAsync(Events(Bag(1, days: 7, tag: "0220999999"), Bag(2)));
         await host.ProcessAsync();
 
-        Assert.Equal([InboxStatus.Waiting, InboxStatus.Processed], await host.StatusesAsync());
+        Assert.Equal([InboxStatus.Processed, InboxStatus.Processed], await host.StatusesAsync());
+        var flightIds = await host.QueryAsync(db => db.DepartureBagSet.OrderBy(b => b.Id).Select(b => b.FlightPassenger.FlightId).ToListAsync(Ct));
+        Assert.Null(flightIds[0]);
+        Assert.NotNull(flightIds[1]);
     }
 
     [Fact(DisplayName = "A message waiting for its bag does not block the BSM behind it, which wakes it")]
@@ -338,7 +359,7 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
         Assert.True(await host.QueryAsync(db => db.ArrivalBagSet.Select(b => b.IsDeleted).SingleAsync(Ct)));
     }
 
-    [Fact(DisplayName = "While the arrival of the configured day is not in the BRS the message waits in the inbox, then goes to that day")]
+    [Fact(DisplayName = "While the arrival of the configured day is not in the BRS the bag is kept without a flight, and goes to that day when the flight sync brings it")]
     public async Task Configured_arrival_missing_waits()
     {
         await using var host = await HostAsync();
@@ -353,14 +374,11 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
         await host.DeliverAsync(feed);
         await host.ProcessAsync();
 
-        var waiting = Assert.Single(await host.RowsAsync());
-        Assert.Equal(InboxStatus.Waiting, waiting.Status);
-        Assert.Equal("flight:arrival:TK100", waiting.WaitingFor);
+        Assert.Equal([InboxStatus.Processed], await host.StatusesAsync());
+        Assert.Null(await host.QueryAsync(db => db.ArrivalBagSet.Select(b => b.FlightPassenger.FlightId).SingleAsync(Ct)));
 
         await host.SyncAsync(Arriving(1));
-        await host.ProcessAsync();
 
-        Assert.Equal([InboxStatus.Processed], await host.StatusesAsync());
         Assert.Equal("A1", await host.QueryAsync(db => db.ArrivalBagSet
             .Join(db.ArrivalFlightSet, b => b.FlightPassenger.FlightId, f => f.Id, (b, f) => f.RemoteSystemId).SingleAsync(Ct)));
     }
@@ -458,7 +476,7 @@ public partial class ScannerInboxTests(ScannerPostgresFixture postgres) : IClass
     public async Task Expiry()
     {
         await using var host = await HostAsync();
-        await host.DeliverAsync(Events(Bag(1), Bag(2, "BCMFOM")));
+        await host.DeliverAsync(Events(Bag(1, "BPM"), Bag(2, "BCMFOM")));
         host.Clock.Now = new DateTimeOffset(2026, 11, 18, 23, 0, 0, TimeSpan.Zero);
         await host.ProcessAsync();
         Assert.Equal([InboxStatus.Waiting, InboxStatus.Pending], await host.StatusesAsync());

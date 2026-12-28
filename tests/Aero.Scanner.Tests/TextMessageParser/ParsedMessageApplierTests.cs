@@ -101,7 +101,7 @@ public class ParsedMessageApplierTests(ScannerPostgresFixture postgres) : IClass
         var cs = await postgres.CreateMigratedDatabaseAsync();
         Assert.Equal(ApplyOutcome.Deferred, await ApplyAsync(cs, Flight("FOM", 1, _t0)));
         Assert.Equal(ApplyOutcome.Skipped, await ApplyAsync(cs, Flight("DBM", 2, _t0)));
-        Assert.Equal(ApplyOutcome.Deferred, await ApplyAsync(cs, Bag("BSM", 3, 3)));
+        Assert.Equal(ApplyOutcome.Applied, await ApplyAsync(cs, Bag("BSM", 3, 3)));
     }
 
     [Fact(DisplayName = "BSM creates the passenger and the bag once; the same event again and a BSM CHG update them instead of adding rows")]

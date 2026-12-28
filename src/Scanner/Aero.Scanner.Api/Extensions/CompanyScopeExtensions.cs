@@ -31,17 +31,17 @@ public static class CompanyScopeExtensions
 
     public static IQueryable<DepartureFlightPassenger> OwnedBy(
         this IQueryable<DepartureFlightPassenger> query, CompanyScope scope) =>
-        query.WhereOwnedBy(scope, p => p.Flight.HandlingCompanyCode);
+        query.WhereOwnedBy(scope, p => p.Flight!.HandlingCompanyCode);
 
     public static IQueryable<ArrivalFlightPassenger> OwnedBy(
         this IQueryable<ArrivalFlightPassenger> query, CompanyScope scope) =>
-        query.WhereOwnedBy(scope, p => p.Flight.HandlingCompanyCode);
+        query.WhereOwnedBy(scope, p => p.Flight!.HandlingCompanyCode);
 
     public static IQueryable<DepartureBag> OwnedBy(this IQueryable<DepartureBag> query, CompanyScope scope) =>
-        query.WhereOwnedBy(scope, b => b.FlightPassenger.Flight.HandlingCompanyCode);
+        query.WhereOwnedBy(scope, b => b.FlightPassenger.Flight!.HandlingCompanyCode);
 
     public static IQueryable<ArrivalBag> OwnedBy(this IQueryable<ArrivalBag> query, CompanyScope scope) =>
-        query.WhereOwnedBy(scope, b => b.FlightPassenger.Flight.HandlingCompanyCode);
+        query.WhereOwnedBy(scope, b => b.FlightPassenger.Flight!.HandlingCompanyCode);
 
     /// <summary>Containers on departure flights the caller may reach (a container carries only a FlightId).</summary>
     public static IQueryable<Container> OwnedBy(

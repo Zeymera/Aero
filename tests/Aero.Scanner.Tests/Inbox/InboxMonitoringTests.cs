@@ -2,7 +2,6 @@ using Aero.Scanner.Application.Inbox;
 using Aero.Scanner.Application.TextMessages.Handlers;
 using Aero.Scanner.DataExchange.Monitoring;
 using Aero.Scanner.DataExchange.TextMessageParserSource;
-using Aero.Scanner.Domain.Aggregates.Tracking;
 using Aero.Scanner.Domain.Enums;
 using Aero.Shared.Contracts.Messaging;
 using Aero.Shared.Messaging;
@@ -38,7 +37,7 @@ public partial class ScannerInboxTests
     public async Task Requeued_messages_are_applied()
     {
         await using var host = await HostAsync();
-        await host.DeliverAsync(Events(Bag(1)));
+        await host.DeliverAsync(WaitingForFlight(1));
         host.Clock.Now = new DateTimeOffset(2026, 11, 19, 1, 0, 0, TimeSpan.Zero);
         await host.ProcessAsync();
         var expired = Assert.Single(await host.RowsAsync());
@@ -53,7 +52,6 @@ public partial class ScannerInboxTests
         await RequeueAsync(host, expired.Id);
         await host.ProcessAsync();
         Assert.Equal([InboxStatus.Processed], await host.StatusesAsync());
-        Assert.Equal([TrackingEventType.BsmReceived], await host.HistoryAsync());
     }
 
     [Fact(DisplayName = "A requeued old delete removes a bag that a newer BSM announced")]
@@ -136,7 +134,7 @@ public partial class ScannerInboxTests
         await AcceptFlightAsync(host, FlightJson());
         var update = Assert.Single(await host.RowsAsync()).Id;
         await MarkDeadAsync(host, update);
-        await host.DeliverAsync(Events(Bag(1)));
+        await host.DeliverAsync(WaitingForFlight(1));
         await host.ProcessAsync();
         Assert.Equal([InboxStatus.Dead, InboxStatus.Waiting], await host.StatusesAsync());
 
@@ -144,7 +142,6 @@ public partial class ScannerInboxTests
         await host.ProcessAsync();
 
         Assert.Equal([InboxStatus.Processed, InboxStatus.Processed], await host.StatusesAsync());
-        Assert.Equal([TrackingEventType.BsmReceived], await host.HistoryAsync());
     }
 
     [Fact(DisplayName = "The bag types that need no confirmation are those that change no bag: no handler, or one that only records")]
@@ -167,7 +164,7 @@ public partial class ScannerInboxTests
         Assert.Equal(HealthStatus.Healthy, (await CheckAsync(host)).Status);
 
         // TK400 is missing: the first waits and holds back the second, which therefore is not an old pending one.
-        await host.DeliverAsync(Events(Bag(1), Bag(2, "BCMFOM")));
+        await host.DeliverAsync(Events(Bag(1, "BPM"), Bag(2, "BCMFOM")));
         await host.ProcessAsync();
         Assert.Equal([InboxStatus.Waiting, InboxStatus.Pending], await host.StatusesAsync());
         host.Clock.Now = host.Clock.Now.AddHours(23);
@@ -179,7 +176,7 @@ public partial class ScannerInboxTests
         Assert.Equal("AYT: a message has waited 25 h for its flight.", waiting.Description);
 
         // Nobody works on the inbox: a message of another flight stays pending.
-        await host.DeliverAsync(Events(Bag(3, number: "500")));
+        await host.DeliverAsync(Events(Bag(3, "BPM", number: "500")));
         host.Clock.Now = host.Clock.Now.AddMinutes(6);
         Assert.Contains("a pending message is 6 min old", (await CheckAsync(host)).Description);
 
@@ -204,7 +201,7 @@ public partial class ScannerInboxTests
     {
         var cs = await postgres.CreateMigratedDatabaseAsync();
         await using var host = new Host(cs, configure: s => s.Configure<InboxHealthOptions>(o => o.MaxWaiting = 1));
-        await host.DeliverAsync(Events(Bag(1), Bag(2, number: "500")));
+        await host.DeliverAsync(Events(Bag(1, "BPM"), Bag(2, "BPM", number: "500")));
         await host.ProcessAsync();
         Assert.Equal("AYT: 2 messages are waiting.", (await CheckAsync(host)).Description);
 
@@ -236,7 +233,7 @@ public partial class ScannerInboxTests
         listener.Start();
 
         await host.SyncAsync(Departure());
-        await host.DeliverAsync(Events(Bag(1), Bag(2, number: "500")));
+        await host.DeliverAsync(Events(Bag(1), Bag(2, "BPM", number: "500")));
         using var worker = host.Worker();
         await worker.StartAsync(Ct);
         for (var i = 0; i < 300 && (await host.StatusesAsync()).Contains(InboxStatus.Pending); i++)

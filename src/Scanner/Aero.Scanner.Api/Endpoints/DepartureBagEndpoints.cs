@@ -127,8 +127,8 @@ public static class DepartureBagEndpoints
             .OwnedBy(ctx.GetCompanyScope())
             .Where(b => b.FlightId == flightId)
             .Join(db.DepartureBagSet, fp => fp.Id, b => b.FlightPassengerId, (fp, b) =>
-            new DepartureBagDto(b.Id, b.FlightPassengerId, b.TagNumber, b.FlightPassenger.Flight.AirlineCode,
-            b.FlightPassenger.Flight.FlightNumber, b.FlightPassenger.Flight.FlightIataDate, b.FlightPassenger.Destination,
+            new DepartureBagDto(b.Id, b.FlightPassengerId, b.TagNumber, b.FlightPassenger.Flight!.AirlineCode ?? b.FlightPassenger.PendingFlight!.AirlineCode,
+            b.FlightPassenger.Flight!.FlightNumber ?? b.FlightPassenger.PendingFlight!.FlightNumber, b.FlightPassenger.Flight!.FlightIataDate ?? b.FlightPassenger.PendingFlight!.IataDate, b.FlightPassenger.Destination,
             b.FlightPassenger.SecurityNumber, b.FlightPassenger.SequenceNumber, b.FlightPassenger.PassengerName,
             b.DepartureBaggageStatus.ToContract(), b.CheckedWeight, b.Class.ToContract(), b.IsDeleted))
             .ToListAsync(ct);
@@ -160,12 +160,12 @@ public static class DepartureBagEndpoints
             query = query.Where(b => b.FlightPassenger.FlightId == flightId);
 
         var rows = await query
-            .OrderByDescending(b => b.FlightPassenger.Flight.ScheduledDateTime)
+            .OrderByDescending(b => b.FlightPassenger.Flight!.ScheduledDateTime)
             .Take(_maxSearchRows)
             .Select(b => new BagSearchResultDto(
-                b.Id, b.TagNumber, b.FlightPassenger.PassengerName, b.FlightPassenger.FlightId,
-                b.FlightPassenger.Flight.AirlineCode, b.FlightPassenger.Flight.FlightNumber,
-                b.FlightPassenger.Flight.FlightIataDate, b.Destination,
+                b.Id, b.TagNumber, b.FlightPassenger.PassengerName, (b.FlightPassenger.FlightId ?? 0),
+                b.FlightPassenger.Flight!.AirlineCode ?? b.FlightPassenger.PendingFlight!.AirlineCode, b.FlightPassenger.Flight!.FlightNumber ?? b.FlightPassenger.PendingFlight!.FlightNumber,
+                b.FlightPassenger.Flight!.FlightIataDate ?? b.FlightPassenger.PendingFlight!.IataDate, b.Destination,
                 b.DepartureBaggageStatus.ToContract(), b.CheckedWeight, b.Class.ToContract()))
             .ToListAsync(ct);
 
@@ -323,9 +323,9 @@ public static class DepartureBagEndpoints
     }
 
     private static BagSearchResultDto ToSearchResult(DepartureBag b) => new(
-        b.Id, b.TagNumber, b.FlightPassenger.PassengerName, b.FlightPassenger.FlightId,
-        b.FlightPassenger.Flight.AirlineCode, b.FlightPassenger.Flight.FlightNumber,
-        b.FlightPassenger.Flight.FlightIataDate, b.Destination,
+        b.Id, b.TagNumber, b.FlightPassenger.PassengerName, b.FlightPassenger.FlightId ?? 0,
+        (b.FlightPassenger.Flight?.AirlineCode ?? b.FlightPassenger.PendingFlight?.AirlineCode ?? ""), (b.FlightPassenger.Flight?.FlightNumber ?? b.FlightPassenger.PendingFlight?.FlightNumber ?? ""),
+        (b.FlightPassenger.Flight?.FlightIataDate ?? b.FlightPassenger.PendingFlight?.IataDate ?? ""), b.Destination,
         b.DepartureBaggageStatus.ToContract(), b.CheckedWeight, b.Class.ToContract());
 
     //private static async Task<Results<Created<BagDto>, BadRequest<string>>> CheckInBag(
@@ -452,9 +452,9 @@ public static class DepartureBagEndpoints
     //}    
     private static DepartureBagDto ToDto(this DepartureBag departureBag) =>
     new(departureBag.Id, departureBag.FlightPassengerId,
-        departureBag.TagNumber, departureBag.FlightPassenger.Flight.AirlineCode,
-        departureBag.FlightPassenger.Flight.FlightNumber,
-        departureBag.FlightPassenger.Flight.FlightIataDate,
+        departureBag.TagNumber, (departureBag.FlightPassenger.Flight?.AirlineCode ?? departureBag.FlightPassenger.PendingFlight?.AirlineCode ?? ""),
+        (departureBag.FlightPassenger.Flight?.FlightNumber ?? departureBag.FlightPassenger.PendingFlight?.FlightNumber ?? ""),
+        (departureBag.FlightPassenger.Flight?.FlightIataDate ?? departureBag.FlightPassenger.PendingFlight?.IataDate ?? ""),
         departureBag.FlightPassenger.Destination,
         departureBag.FlightPassenger.SecurityNumber, departureBag.FlightPassenger.SequenceNumber,
         departureBag.FlightPassenger.PassengerName,

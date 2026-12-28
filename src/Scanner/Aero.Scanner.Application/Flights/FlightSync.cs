@@ -58,8 +58,46 @@ public sealed class FlightSyncService(IScannerDbContext db, ITenantTimeZone time
         }
 
         await db.SaveChangesAsync(ct);
+        await LinkWaitingPassengersAsync(flights, ct);
         // After the save: a woken message must find the flight.
         await inbox.WakeAsync(wake, ct);
+    }
+
+    // The passengers that were kept without a flight because their flight was not in the BRS yet: those of a flight that is now
+    // there are linked to it. Their bags come with them. An arrival is taken on the configured number of days after the
+    // departure date, as FlightMatching does for a message.
+    private async Task LinkWaitingPassengersAsync(IReadOnlyList<SyncedFlight> flights, CancellationToken ct)
+    {
+        var remoteIds = flights.Select(f => f.RemoteId).Distinct().ToList();
+        var departures = await db.DepartureFlightSet.AsNoTracking().Where(f => remoteIds.Contains(f.RemoteSystemId)).ToListAsync(ct);
+        foreach (var flight in departures)
+        {
+            var (id, airline, number, iata, day) = (flight.Id, flight.AirlineCode, flight.FlightNumber, flight.FlightIataDate, flight.FlightLocalDate);
+            foreach (var waiting in await db.DepartureFlightPassengerSet
+                .Where(p => p.FlightId == null && p.PendingFlight!.AirlineCode == airline && p.PendingFlight!.FlightNumber == number
+                    && (p.PendingFlight!.Day == null ? p.PendingFlight!.IataDate == iata : p.PendingFlight!.Day == day))
+                .ToListAsync(ct))
+                waiting.LinkToFlight(id);
+        }
+
+        await db.SaveChangesAsync(ct);
+        var arrivals = await db.ArrivalFlightSet.AsNoTracking().Where(f => remoteIds.Contains(f.RemoteSystemId)).ToListAsync(ct);
+        if (arrivals.Count == 0)
+            return;
+        var offsets = await db.ArrivalDayOffsetSet.AsNoTracking().ToListAsync(ct);
+        foreach (var flight in arrivals)
+        {
+            var days = offsets.FirstOrDefault(o => o.AirlineCode == flight.AirlineCode
+                && FlightNumbers.Canonical(o.AirlineCode, o.FlightNumber) == flight.FlightNumber)?.DaysAfterDeparture ?? 0;
+            var departureDay = flight.FlightLocalDate?.AddDays(-days);
+            var (id, airline, number, iata) = (flight.Id, flight.AirlineCode, flight.FlightNumber, flight.FlightIataDate);
+            foreach (var waiting in await db.ArrivalFlightPassengerSet
+                .Where(p => p.FlightId == null && p.PendingFlight!.AirlineCode == airline && p.PendingFlight!.FlightNumber == number
+                    && (p.PendingFlight!.Day == null ? days == 0 && p.PendingFlight!.IataDate == iata : p.PendingFlight!.Day == departureDay))
+                .ToListAsync(ct))
+                waiting.LinkToFlight(id);
+        }
+        await db.SaveChangesAsync(ct);
     }
 
     public async Task<bool> RemoveAsync(string direction, string remoteId, CancellationToken ct)

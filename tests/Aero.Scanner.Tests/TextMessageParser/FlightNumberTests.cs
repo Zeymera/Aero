@@ -94,7 +94,9 @@ public class FlightNumberTests(ScannerPostgresFixture postgres) : IClassFixture<
     {
         var cs = await postgres.CreateMigratedDatabaseAsync();
         await SyncAsync(cs, Synced("Departure", "1", "TK 100"));
-        Assert.Equal(ApplyOutcome.Deferred, await ApplyAsync(cs, Bag("BSM", 1, "100A")));
+        Assert.Equal(ApplyOutcome.Applied, await ApplyAsync(cs, Bag("BSM", 1, "100A")));
+        await using (var check = ScannerPostgresFixture.CreateContext(cs))
+            Assert.Equal(0, await check.DepartureBagSet.CountAsync(b => b.FlightPassenger.FlightId != null, Ct)); // kept without a flight
 
         await SyncAsync(cs, Synced("Departure", "2", "0100A"));
         Assert.Equal(ApplyOutcome.Applied, await ApplyAsync(cs, Bag("BSM", 1, "100A")));
@@ -118,7 +120,7 @@ public class FlightNumberTests(ScannerPostgresFixture postgres) : IClassFixture<
         await using var db = ScannerPostgresFixture.CreateContext(cs);
         var applier = ScannerPostgresFixture.Applier(db);
         // The only arrival lands on the departure date, not the day after.
-        Assert.Equal(ApplyOutcome.Deferred, await applier.ApplyArrivalBagEventAsync(message, Ct));
+        Assert.Equal(ApplyOutcome.Applied, await applier.ApplyArrivalBagEventAsync(message, Ct));
         Assert.Equal(ApplyOutcome.Applied, await applier.ApplyArrivalBagEventAsync(message with { FlightDate = "11NOV" }, Ct));
     }
 
