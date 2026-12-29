@@ -43,7 +43,7 @@
 
 <MudPaper Elevation="1" Class="pa-2">
     <div class="d-flex align-center mb-2" style="gap:8px; flex-wrap:wrap">
-        <MudTextField T="string" @bind-Value="_search" Immediate="true" Clearable="true" Placeholder="Search clients and groups"
+        <MudTextField T="string" @bind-Value="_search" @bind-Value:after="_expansion.SearchChanged" Immediate="true" Clearable="true" Placeholder="Search clients and groups"
                       Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense"
                       Style="max-width:360px" />
         <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.UnfoldMore" OnClick="ExpandAll">Expand all</MudButton>
@@ -79,7 +79,7 @@
     private DisplayClientGroupNode? _root;
     private string? _search;
     private long _selectedGroupId;
-    private readonly HashSet<long> _expandedGroups = [];
+    private readonly DisplayClientGroupExpansion _expansion = new();
     private readonly HashSet<long> _expandedBanks = [];
 
     private bool Searching => !string.IsNullOrWhiteSpace(_search);
@@ -95,8 +95,8 @@
         !Searching || ancestorMatched || Contains(group.Name, _search!.Trim()) ||
         group.Clients.Any(Matches) || group.Groups.Any(g => Matches(g, false));
 
-    // A search opens the path to every match.
-    private bool IsExpanded(DisplayClientGroupNode group) => Searching || _expandedGroups.Contains(group.Id);
+    // A search opens the path to every match; the user can still close a group during it.
+    private bool IsExpanded(DisplayClientGroupNode group) => _expansion.IsExpanded(group.Id, Searching);
 
     private void SetExpanded(HashSet<long> set, long id, bool expanded)
     {
@@ -108,16 +108,14 @@
 
     private void ExpandAll()
     {
-        if (_root is null)
-            return;
-        foreach (var group in DisplayClientGroupChoices.Descendants(_root).Prepend(_root))
-            _expandedGroups.Add(group.Id);
+        if (_root is not null)
+            _expansion.ExpandAll(_root);
     }
 
     private void CollapseAll()
     {
-        _expandedGroups.Clear();
-        _expandedGroups.Add(_root?.Id ?? 0);
+        if (_root is not null)
+            _expansion.CollapseAll(_root);
     }
 
     private static int ClientsBelow(DisplayClientGroupNode group) =>
@@ -129,10 +127,22 @@
             var showAll = ancestorMatched || (Searching && Contains(group.Name, _search!.Trim()));
             var clients = group.Clients.Where(c => showAll || Matches(c)).ToList();
             <MudTreeViewItem T="object" Value="@((object)group)" CanExpand="@(clients.Count > 0 || group.Groups.Count > 0)"
-                             Expanded="@IsExpanded(group)" ExpandedChanged="@((bool v) => SetExpanded(_expandedGroups, group.Id, v))"
+                             Expanded="@IsExpanded(group)" ExpandedChanged="@((bool v) => _expansion.Set(group.Id, v, Searching))"
                              OnClick="@(() => _selectedGroupId = group.Id)">
                 <Content>
                     <div class="d-flex align-center flex-grow-1" style="gap:8px; min-height:40px">
+                        @* A Content template replaces MudBlazor's own arrow, so the page draws it. *@
+                        @if (clients.Count > 0 || group.Groups.Count > 0)
+                        {
+                            <MudTooltip Text="@(IsExpanded(group) ? "Collapse group" : "Expand group")">
+                                <MudIconButton Icon="@(IsExpanded(group) ? Icons.Material.Filled.ExpandMore : Icons.Material.Filled.ChevronRight)" Size="Size.Small"
+                                               OnClick="@(() => _expansion.Set(group.Id, !IsExpanded(group), Searching))" />
+                            </MudTooltip>
+                        }
+                        else
+                        {
+                            <div style="width:30px"></div>
+                        }
                         <MudIcon Icon="@(group.IsRoot ? Icons.Material.Filled.AccountTree : Icons.Material.Filled.Folder)" Color="Color.Primary" Size="Size.Small" />
                         <MudText Typo="Typo.subtitle2" Style="@(group.Id == _selectedGroupId ? "text-decoration:underline" : null)">@group.Name</MudText>
                         <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">
@@ -179,6 +189,17 @@
                          Expanded="@(_expandedBanks.Contains(client.Id))" ExpandedChanged="@((bool v) => SetExpanded(_expandedBanks, client.Id, v))">
             <Content>
                 <div class="d-flex align-center flex-grow-1" style="gap:12px; min-height:40px; flex-wrap:wrap">
+                    @if (isBank)
+                    {
+                        <MudTooltip Text="@(_expandedBanks.Contains(client.Id) ? "Hide screens" : "Show screens")">
+                            <MudIconButton Icon="@(_expandedBanks.Contains(client.Id) ? Icons.Material.Filled.ExpandMore : Icons.Material.Filled.ChevronRight)" Size="Size.Small"
+                                           OnClick="@(() => SetExpanded(_expandedBanks, client.Id, !_expandedBanks.Contains(client.Id)))" />
+                        </MudTooltip>
+                    }
+                    else
+                    {
+                        <div style="width:30px"></div>
+                    }
                     <MudIcon Icon="@Icons.Material.Filled.Tv" Size="Size.Small" />
                     <MudText Typo="Typo.body2" Style="min-width:150px; font-weight:500">@client.Name</MudText>
                     <MudText Typo="Typo.body2" Style="min-width:130px">@(client.ResourceCode is null ? client.Type : $"{client.Type} ({client.ResourceCode})")</MudText>
@@ -196,7 +217,7 @@
                     }
                     else
                     {
-                        <MudText Typo="Typo.caption" Color="Color.Secondary" Style="flex:1 1 240px">One URL per screen: expand the client</MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary" Style="flex:1 1 240px">One URL per screen: open the client with its arrow</MudText>
                     }
                     <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
                              Color="@(online.Count == 0 ? Color.Default : online.Count >= client.ScreenCount ? Color.Success : Color.Warning)">
@@ -270,7 +291,7 @@
         {
             // A new subgroup is shown at once.
             if (mode == DisplayClientGroupDialog.GroupDialogMode.Create)
-                _expandedGroups.Add(group.Id);
+                _expansion.Open(group.Id);
             await LoadAsync();
         }
     }
@@ -343,8 +364,7 @@
         try
         {
             _root = await GroupService.GetTreeAsync(CancellationToken.None);
-            if (_expandedGroups.Count == 0)
-                _expandedGroups.Add(_root.Id);
+            _expansion.Reconcile(_root);
             // A group that was deleted or moved away is no longer the target for new clients.
             if (_selectedGroupId != 0 && DisplayClientGroupChoices.Find(_root, _selectedGroupId) is null)
                 _selectedGroupId = 0;
