@@ -9,7 +9,8 @@ using Microsoft.Extensions.Logging;
 
 namespace Aero.Flight.Application.SmallAirport;
 
-// Small airport mode, the time driven part: take-off from off block and the statuses from the times. A system actor with no
+// Small airport mode, the time driven part: touchdown from on block, take-off from off block and the statuses from the times. The arrival half runs only with
+// SmallAirport.AutoTouchdown.Enabled, the departure half only with SmallAirport.AutoTakeOff.Enabled. A system actor with no
 // billing rights; every status change goes through FlightStatusPolicy and a refused one is skipped with a warning.
 public sealed class SmallAirportFlightProcessor(
     IFlightDbContext db, IAeroConfigManager config, IResourceAutoCloseService autoClose, TimeProvider clock, ILogger<SmallAirportFlightProcessor> logger)
@@ -30,7 +31,7 @@ public sealed class SmallAirportFlightProcessor(
         var locked = await db.Query<FlightStatus>().AsNoTracking().Where(s => !s.IsUpdatable).Select(s => s.Code).ToListAsync(ct);
 
         var changed = 0;
-        var arrivals = await db.ArrivalFlightSet
+        var arrivals = !settings.AutoTouchdown ? [] : await db.ArrivalFlightSet
             .Where(f => _arrivalOpen.Contains(f.Status) && (f.TouchDown != null || f.OnBlock != null))
             .ToListAsync(ct);
         foreach (var flight in arrivals.Where(f => !locked.Contains(f.Status)))
@@ -41,7 +42,7 @@ public sealed class SmallAirportFlightProcessor(
             changed += await SaveAsync(flight, ct);
         }
 
-        var departures = await db.DepartureFlightSet
+        var departures = !settings.AutoTakeOff ? [] : await db.DepartureFlightSet
             .Where(f => _departureOpen.Contains(f.Status) && (f.OffBlock != null || f.TakeOff != null))
             .ToListAsync(ct);
         foreach (var flight in departures.Where(f => !locked.Contains(f.Status)))
@@ -57,7 +58,7 @@ public sealed class SmallAirportFlightProcessor(
 
     private bool ApplyArrival(ArrivalFlight flight, SmallAirportSettings settings, DateTimeOffset now)
     {
-        var changed = false;
+        var changed = SmallAirportRules.FillTouchdown(flight, settings);
         if (flight.TouchDown is not null && TryMove(flight, FlightStatusCodes.Landed, [FlightStatusCodes.Scheduled, FlightStatusCodes.Estimated, FlightStatusCodes.Airborne]))
             changed = true;
         if (flight.OnBlock is not null && TryMove(flight, FlightStatusCodes.OnBlock, [FlightStatusCodes.Scheduled, FlightStatusCodes.Estimated, FlightStatusCodes.Airborne, FlightStatusCodes.Landed]))

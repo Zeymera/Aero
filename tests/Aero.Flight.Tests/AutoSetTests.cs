@@ -6,6 +6,11 @@ using Aero.Flight.Contracts.Requests.Flights;
 using Aero.Flight.Domain.Metadatas;
 using Aero.Flight.Domain.Ops;
 using Aero.Flight.Infrastructure.Persistence;
+using Aero.Flight.Migrations.Seeders;
+using Aero.Shared.Application.Tenancy;
+using Aero.Shared.Contracts.Tenancy;
+using Aero.Shared.Domain;
+using Microsoft.EntityFrameworkCore;
 using Aero.Shared.Application.Managers;
 using Microsoft.Extensions.Logging.Abstractions;
 using static Aero.Flight.Tests.FlightServices;
@@ -37,9 +42,19 @@ public class SmallAirportTests
         public Task SetAsync(string configurationName, string value, CancellationToken ct) => Task.CompletedTask;
     }
 
-    private static Config On(params (string Name, string Value)[] more)
+    private static Config On(params (string Name, string Value)[] more) => With(true, true, more);
+
+    private static Config TouchdownOnly() => With(true, false);
+
+    private static Config TakeOffOnly() => With(false, true);
+
+    private static Config With(bool autoTouchdown, bool autoTakeOff, params (string Name, string Value)[] more)
     {
-        Dictionary<string, string> values = new() { [SmallAirportSettings.EnabledName] = "true" };
+        Dictionary<string, string> values = new()
+        {
+            [SmallAirportSettings.AutoTouchdownName] = autoTouchdown ? "true" : "false",
+            [SmallAirportSettings.AutoTakeOffName] = autoTakeOff ? "true" : "false",
+        };
         foreach (var (name, value) in more)
             values[name] = value;
         return new Config(values);
@@ -70,7 +85,7 @@ public class SmallAirportTests
     }
 
     [Fact]
-    public async Task Settings_are_off_unless_enabled_and_default_to_ten_minutes()
+    public async Task Settings_are_off_unless_a_switch_is_on_and_default_to_ten_minutes()
     {
         var off = await SmallAirportSettings.LoadAsync(Off(), Ct);
         var on = await SmallAirportSettings.LoadAsync(On(), Ct);
@@ -78,7 +93,11 @@ public class SmallAirportTests
 
         Assert.False(off.Enabled);
         Assert.False((await SmallAirportSettings.LoadAsync(null, Ct)).Enabled);
-        Assert.Equal(new SmallAirportSettings(true, 10, 10, 10, 10), on);
+        var touchdownOnly = await SmallAirportSettings.LoadAsync(TouchdownOnly(), Ct);
+        var takeOffOnly = await SmallAirportSettings.LoadAsync(TakeOffOnly(), Ct);
+        Assert.Equal((true, false, true), (touchdownOnly.AutoTouchdown, touchdownOnly.AutoTakeOff, touchdownOnly.Enabled));
+        Assert.Equal((false, true, true), (takeOffOnly.AutoTouchdown, takeOffOnly.AutoTakeOff, takeOffOnly.Enabled));
+        Assert.Equal(new SmallAirportSettings(true, true, 10, 10, 10, 10), on);
         Assert.Equal((25, 10), (custom.CompleteArrivalAfterOnBlockMinutes, custom.ArrivalTouchdownBeforeOnBlockMinutes));
     }
 
@@ -292,5 +311,135 @@ public class SmallAirportTests
         await Job(db, On()).ProcessAsync(Ct);
 
         Assert.Equal(FlightStatusCodes.OnBlock, flight.Status);
+    }
+
+    [Fact]
+    public async Task The_arrival_half_alone_fills_touchdown_and_moves_arrivals_but_leaves_departures()
+    {
+        await using var db = await ContextAsync(nameof(The_arrival_half_alone_fills_touchdown_and_moves_arrivals_but_leaves_departures));
+        var arrival = await ArrivalAsync(db, "100");
+        arrival.RecordOnBlock(_now.AddMinutes(-30));
+        var departure = await DepartureAsync(db, "101");
+        departure.RecordOffBlock(_now.AddMinutes(-30));
+        await db.SaveChangesAsync(Ct);
+
+        await Job(db, TouchdownOnly()).ProcessAsync(Ct);
+
+        Assert.Equal(_now.AddMinutes(-40), arrival.TouchDown);
+        Assert.Equal(FlightStatusCodes.Completed, arrival.Status);
+        Assert.Null(departure.TakeOff);
+        Assert.Equal(FlightStatusCodes.Scheduled, departure.Status);
+    }
+
+    [Fact]
+    public async Task The_departure_half_alone_sets_take_off_and_moves_departures_but_leaves_arrivals()
+    {
+        await using var db = await ContextAsync(nameof(The_departure_half_alone_sets_take_off_and_moves_departures_but_leaves_arrivals));
+        var arrival = await ArrivalAsync(db, "100");
+        arrival.RecordOnBlock(_now.AddMinutes(-30));
+        var departure = await DepartureAsync(db, "101");
+        departure.RecordOffBlock(_now.AddMinutes(-30));
+        await db.SaveChangesAsync(Ct);
+
+        await Job(db, TakeOffOnly()).ProcessAsync(Ct);
+
+        Assert.Equal(_now.AddMinutes(-20), departure.TakeOff);
+        Assert.Equal(FlightStatusCodes.Completed, departure.Status);
+        Assert.Null(arrival.TouchDown);
+        Assert.Equal(FlightStatusCodes.Scheduled, arrival.Status);
+    }
+
+    [Fact]
+    public async Task Both_halves_on_move_arrivals_and_departures()
+    {
+        await using var db = await ContextAsync(nameof(Both_halves_on_move_arrivals_and_departures));
+        var arrival = await ArrivalAsync(db, "100");
+        arrival.RecordOnBlock(_now.AddMinutes(-30));
+        var departure = await DepartureAsync(db, "101");
+        departure.RecordOffBlock(_now.AddMinutes(-30));
+        await db.SaveChangesAsync(Ct);
+
+        Assert.Equal(2, await Job(db, On()).ProcessAsync(Ct));
+
+        Assert.Equal((FlightStatusCodes.Completed, FlightStatusCodes.Completed), (arrival.Status, departure.Status));
+    }
+
+    [Fact]
+    public async Task Both_halves_off_change_nothing()
+    {
+        await using var db = await ContextAsync(nameof(Both_halves_off_change_nothing));
+        var arrival = await ArrivalAsync(db, "100");
+        arrival.RecordOnBlock(_now.AddMinutes(-30));
+        var departure = await DepartureAsync(db, "101");
+        departure.RecordOffBlock(_now.AddMinutes(-30));
+        await db.SaveChangesAsync(Ct);
+
+        Assert.Equal(0, await Job(db, With(false, false)).ProcessAsync(Ct));
+
+        Assert.Null(arrival.TouchDown);
+        Assert.Null(departure.TakeOff);
+    }
+
+    [Fact]
+    public async Task The_take_off_switch_alone_does_not_fill_touchdown_from_the_api_or_messages()
+    {
+        await using var db = await ContextAsync(nameof(The_take_off_switch_alone_does_not_fill_touchdown_from_the_api_or_messages));
+        var flight = await ArrivalAsync(db);
+
+        await Update(db, TakeOffOnly()).PatchArrivalAsync(flight, new ArrivalFlightUpdated("TK 100", flight.Sta, OnBlock: _now.AddMinutes(-30)), Ct);
+        Assert.Null(flight.TouchDown);
+
+        await Update(db, TouchdownOnly()).PatchArrivalAsync(flight, new ArrivalFlightUpdated("TK 100", flight.Sta, OnBlock: _now.AddMinutes(-30)), Ct);
+        Assert.Equal(_now.AddMinutes(-40), flight.TouchDown);
+    }
+
+    private sealed class NoTenant : ITenantContext
+    {
+        public string TenantId => "test";
+        public bool IsResolved => true;
+        public string? GetSettingValue(string key) => null;
+        public Task<string?> GetSettingValueAsync(string key, CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
+        public void Set(TenantInfo tenant) { }
+    }
+
+    private static async Task<Dictionary<string, string?>> SeededAsync(AeroFlightDbContext db) =>
+        await db.AeroConfigurationSet.Where(c => c.ConfigurationName.StartsWith("SmallAirport.")).ToDictionaryAsync(c => c.ConfigurationName, c => c.Value, Ct);
+
+    [Theory]
+    [InlineData("true", "true")]
+    [InlineData("false", "false")]
+    [InlineData(null, "false")]
+    public async Task The_seeder_carries_the_old_switch_over_and_removes_it(string? legacy, string expected)
+    {
+        await using var db = await ContextAsync($"{nameof(The_seeder_carries_the_old_switch_over_and_removes_it)}{legacy}");
+        if (legacy is not null)
+            db.AeroConfigurationSet.Add(AeroConfiguration.Create(SmallAirportSettings.LegacyEnabledName, legacy, "bool"));
+        db.AeroConfigurationSet.Add(AeroConfiguration.Create("SmallAirport.DepartureAtdAfterOffBlockMinutes", "7", "int"));
+        await db.SaveChangesAsync(Ct);
+
+        await new AeroConfigSeeder(db, new NoTenant(), NullLogger<AeroConfigSeeder>.Instance).SeedSmallAirportAsync(Ct);
+
+        var rows = await SeededAsync(db);
+        Assert.Equal(expected, rows[SmallAirportSettings.AutoTouchdownName]);
+        Assert.Equal(expected, rows[SmallAirportSettings.AutoTakeOffName]);
+        Assert.DoesNotContain(SmallAirportSettings.LegacyEnabledName, rows.Keys);
+        Assert.DoesNotContain("SmallAirport.DepartureAtdAfterOffBlockMinutes", rows.Keys);
+        Assert.Equal(6, rows.Count);
+    }
+
+    [Fact]
+    public async Task The_seeder_never_changes_a_new_switch_that_exists()
+    {
+        await using var db = await ContextAsync(nameof(The_seeder_never_changes_a_new_switch_that_exists));
+        db.AeroConfigurationSet.Add(AeroConfiguration.Create(SmallAirportSettings.LegacyEnabledName, "true", "bool"));
+        db.AeroConfigurationSet.Add(AeroConfiguration.Create(SmallAirportSettings.AutoTakeOffName, "false", "bool"));
+        await db.SaveChangesAsync(Ct);
+        var seeder = new AeroConfigSeeder(db, new NoTenant(), NullLogger<AeroConfigSeeder>.Instance);
+
+        await seeder.SeedSmallAirportAsync(Ct);
+        await seeder.SeedSmallAirportAsync(Ct);
+
+        var rows = await SeededAsync(db);
+        Assert.Equal(("true", "false"), (rows[SmallAirportSettings.AutoTouchdownName], rows[SmallAirportSettings.AutoTakeOffName]));
     }
 }

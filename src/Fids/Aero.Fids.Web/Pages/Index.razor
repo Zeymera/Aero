@@ -1,7 +1,8 @@
 @page "/"
 @attribute [Authorize]
+@inject NavigationManager Navigation
 
-<PageTitle>Aero.Fids</PageTitle>
-
-<MudText Typo="Typo.h5">Aero.Fids</MudText>
-<MudText Typo="Typo.body2" Color="Color.Secondary">Flight Information Display admin</MudText>
+@code {
+    // There is no Home menu entry; the site root sends the user to the first menu entry.
+    protected override void OnInitialized() => Navigation.NavigateTo("admin/display-clients", replace: true);
+}

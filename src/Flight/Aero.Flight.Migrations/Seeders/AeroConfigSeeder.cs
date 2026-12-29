@@ -1,3 +1,4 @@
+using Aero.Flight.Application.SmallAirport;
 using Aero.Flight.Infrastructure.Persistence;
 using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Domain;
@@ -27,19 +28,7 @@ internal sealed partial class AeroConfigSeeder(AeroFlightDbContext db, ITenantCo
         await EnsureAsync("Display.DateFormat", "dd/MM/yyyy", "string", ct);
         await EnsureAsync("Display.TimeFormat", "HH:mm", "string", ct);
 
-        // Small airport mode, per tenant, off by default. See docs/small-airport-mode.md.
-        await EnsureAsync("SmallAirport.Enabled", "false", "bool", ct,
-            "Small airport mode: fills touchdown from on block, sets take-off from off block and moves statuses from the times.");
-        await EnsureAsync("SmallAirport.ArrivalTouchdownBeforeOnBlockMinutes", "10", "int", ct,
-            "Arrival with on block and no touchdown: touchdown is on block minus this many minutes.");
-        await EnsureAsync("SmallAirport.DepartureTakeOffAfterOffBlockMinutes", "10", "int", ct,
-            "Departure with off block and no take-off: take-off is set to off block plus this many minutes, once that time has passed.");
-        await EnsureAsync("SmallAirport.CompleteArrivalAfterOnBlockMinutes", "10", "int", ct,
-            "An arrival becomes COM this many minutes after on block.");
-        await EnsureAsync("SmallAirport.CompleteDepartureAfterTakeOffMinutes", "10", "int", ct,
-            "A departure becomes COM this many minutes after take-off.");
-        // The ATD settings were renamed; the rows under the old names are dropped.
-        await RemoveAsync(["SmallAirport.DepartureAtdAfterOffBlockMinutes", "SmallAirport.CompleteDepartureAfterAtdMinutes"], ct);
+        await SeedSmallAirportAsync(ct);
 
         // Plan/Actual columns in the flight detail Resources grids (Gates/Belts/Counters/Park
         // Position) are dense and don't need the year — a shorter, dedicated format from Display.DateFormat.
@@ -112,6 +101,30 @@ internal sealed partial class AeroConfigSeeder(AeroFlightDbContext db, ITenantCo
 
         await db.SaveChangesAsync(ct);
         LogTimeZone(logger, timeZone);
+    }
+
+    // Small airport mode, per tenant, two independent switches, both off by default. See docs/small-airport-mode.md.
+    // A tenant that had the old single SmallAirport.Enabled on gets both switches on; a new key that already exists is never changed.
+    internal async Task SeedSmallAirportAsync(CancellationToken ct)
+    {
+        var legacy = await db.AeroConfigurationSet.FirstOrDefaultAsync(c => c.ConfigurationName == SmallAirportSettings.LegacyEnabledName, ct);
+        var carried = SmallAirportSettings.CarriedOverValue(legacy?.Value);
+
+        await EnsureAsync(SmallAirportSettings.AutoTouchdownName, carried, "bool", ct,
+            "Auto touchdown (arrivals): when on, an arrival with on block and no touchdown gets touchdown = on block minus the setting below, when it is saved, when a message arrives and by the job; the job also moves the status to LND, ONB and COM (on block plus the complete setting).");
+        await EnsureAsync(SmallAirportSettings.AutoTakeOffName, carried, "bool", ct,
+            "Auto take-off (departures): when on, the job sets take-off = off block plus the setting below once that time has passed, moves the status to AIR and then to COM (take-off plus the complete setting).");
+        await EnsureAsync(SmallAirportSettings.ArrivalTouchdownBeforeOnBlockName, "10", "int", ct,
+            "Auto touchdown: touchdown is on block minus this many minutes.");
+        await EnsureAsync(SmallAirportSettings.DepartureTakeOffAfterOffBlockName, "10", "int", ct,
+            "Auto take-off: take-off is off block plus this many minutes, once that time has passed.");
+        await EnsureAsync(SmallAirportSettings.CompleteArrivalAfterOnBlockName, "10", "int", ct,
+            "Auto touchdown: an arrival becomes COM this many minutes after on block.");
+        await EnsureAsync(SmallAirportSettings.CompleteDepartureAfterTakeOffName, "10", "int", ct,
+            "Auto take-off: a departure becomes COM this many minutes after take-off.");
+
+        // The single switch and the ATD settings are gone; their rows are dropped.
+        await RemoveAsync([SmallAirportSettings.LegacyEnabledName, "SmallAirport.DepartureAtdAfterOffBlockMinutes", "SmallAirport.CompleteDepartureAfterAtdMinutes"], ct);
     }
 
     private async Task RemoveAsync(string[] configurationNames, CancellationToken ct)
