@@ -105,6 +105,7 @@ public partial class FlightEditPanel
         (_model.EtaDate, _model.EtaTime) = ToLocalPair(d.Eta);
         var (actualDate, actualTime) = ToLocalPair(d.ActualArrival);
         _actualArrival = actualDate is { } day ? $"{day.ToString(_dateFormat)} {actualTime:hh\\:mm}" : "";
+        (_model.TouchDownDate, _model.TouchDownTime) = ToLocalPair(d.TouchDown);
         (_model.OnBlockDate, _model.OnBlockTime) = ToLocalPair(d.OnBlock);
 
         _model.PaxTransit = d.LoadInfo.PaxTransit;
@@ -194,6 +195,7 @@ public partial class FlightEditPanel
         var scheduled = TimeZoneManager.ToUtcOffset(localDate.Date + localTime, _timeZoneManager);
 
         _saving = true;
+        _touchDownError = null;
         try
         {
             FlightResponse response;
@@ -216,7 +218,7 @@ public partial class FlightEditPanel
                     _model.CodeshareNumber,
                     Blank(_model.DivertAirportCode),
                     ToUtcOffsetOrNull(_model.EtaDate, _model.EtaTime),
-                    null, // TouchDown — not yet editable from this screen
+                    ToUtcOffsetOrNull(_model.TouchDownDate, _model.TouchDownTime),
                     ToUtcOffsetOrNull(_model.OnBlockDate, _model.OnBlockTime),
                     _model.PaxTransit,
                     _model.PaxAssistanceRequired,
@@ -283,6 +285,7 @@ public partial class FlightEditPanel
         }
         catch (ApiException ex)
         {
+            _touchDownError = ex.Errors.FirstOrDefault(e => e.StartsWith("Touchdown", StringComparison.Ordinal));
             Snackbar.Add($"Failed to save flight: {ex.Message}", Severity.Error);
         }
         catch (Exception)
@@ -450,6 +453,18 @@ public partial class FlightEditPanel
 
     // Entering a time with no date yet is ambiguous, so default it to the flight's own scheduled
     // date (STA/STD) rather than leaving it blank — the estimate is almost always the same day.
+    private void OnTouchDownDateChanged(DateTime? value)
+    {
+        _model.TouchDownDate = value;
+        _touchDownError = null;
+    }
+
+    private void OnTouchDownTimeChanged(TimeSpan? value)
+    {
+        _model.TouchDownTime = value;
+        _touchDownError = null;
+    }
+
     private void OnEtaTimeChanged(TimeSpan? value)
     {
         _model.EtaTime = value;

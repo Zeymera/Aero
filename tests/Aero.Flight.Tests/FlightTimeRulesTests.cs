@@ -107,6 +107,39 @@ public class FlightTimeRulesTests
     }
 
     [Fact]
+    public void A_future_touchdown_is_reported_on_the_touchdown_field()
+    {
+        var request = new UpdateArrivalFlightRequest(_past, "LHR", "J", "TK 100", "SKD", TouchDown: _now.AddHours(1));
+
+        var failure = Assert.Single(new UpdateArrivalFlightRequestValidator(new FixedClock(_now)).Validate(request).Errors);
+
+        Assert.Equal(nameof(UpdateArrivalFlightRequest.TouchDown), failure.PropertyName);
+    }
+
+    [Fact]
+    public void An_on_block_before_touchdown_is_reported_on_the_on_block_field()
+    {
+        var request = new UpdateArrivalFlightRequest(_past, "LHR", "J", "TK 100", "SKD", TouchDown: _past.AddMinutes(10), OnBlock: _past);
+
+        var failure = Assert.Single(new UpdateArrivalFlightRequestValidator(new FixedClock(_now)).Validate(request).Errors);
+
+        Assert.Equal(nameof(UpdateArrivalFlightRequest.OnBlock), failure.PropertyName);
+    }
+
+    [Fact]
+    public async Task A_replace_with_a_touchdown_records_it_and_the_calculated_actual_follows()
+    {
+        await using var db = await ContextAsync(nameof(A_replace_with_a_touchdown_records_it_and_the_calculated_actual_follows));
+        var (_, flight) = await Creation(db).CreateArrivalAsync(new ArrivalFlightCreationInput("TK", "100", _past, "LHR"), Ct);
+        var touchDown = _past.AddMinutes(12);
+
+        await Update(db).ReplaceArrivalAsync(flight!.Id, new UpdateArrivalFlightRequest(_past, "LHR", "J", "TK 100", "SKD", TouchDown: touchDown), Ct);
+
+        Assert.Equal(touchDown, flight.TouchDown);
+        Assert.Equal(touchDown, FlightTimeRules.ArrivalActual(flight.Sta, flight.Eta, flight.TouchDown, flight.OnBlock));
+    }
+
+    [Fact]
     public async Task Moving_a_departure_before_its_linked_arrival_is_refused()
     {
         await using var db = await ContextAsync(nameof(Moving_a_departure_before_its_linked_arrival_is_refused));
