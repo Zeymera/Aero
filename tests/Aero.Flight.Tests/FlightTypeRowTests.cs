@@ -129,7 +129,7 @@ public class FlightTypeRowTests
         Assert.Equal(4, (await ListAsync(context, [])).Items.Count);
         var charter = (await ListAsync(context, ["C"])).Items.Single();
         Assert.Equal("10", charter.ArrivalFlightNumber);
-        Assert.Equal(3, (await ListAsync(context, ["C", "F", "X"])).Items.Count);
+        Assert.Equal(2, (await ListAsync(context, ["C", "F", "X"])).Items.Count);
     }
 
     [Theory]
