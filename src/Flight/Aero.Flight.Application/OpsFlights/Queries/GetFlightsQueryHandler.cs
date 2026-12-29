@@ -26,7 +26,7 @@ public sealed class GetFlightsQueryHandler(IFlightDbContext db, ITenantContext t
         a.TerminalCode, a.AircraftCode, a.AircraftTypeCode, a.CountryType,
         a.OpsBelts.Where(b => b.Code != null).Select(b => b.Code!).ToList(),
         a.ParkPositions.Where(p => p.Code != null).Select(p => p.Code!).ToList(),
-        a.FlightTypeCode);
+        a.FlightTypeCode, a.OnBlock);
 
     private static readonly Expression<Func<DepartureFlight, DepartureRaw>> _toDepartureRaw = d => new DepartureRaw(
         d.Id, d.ArrivalFlightId, d.AirlineCode, d.FlightNumber, d.FlightDate, d.Status,
@@ -38,7 +38,7 @@ public sealed class GetFlightsQueryHandler(IFlightDbContext db, ITenantContext t
         d.ParkPositions.Where(p => p.Code != null).Select(p => p.Code!).ToList(),
         d.OpsBelts.Where(b => b.Code != null).Select(b => b.Code!).ToList(),
         d.OpsCounters.Where(c => c.Code != null).Select(c => new CounterAllocation(c.Code!, c.CheckinClassCode)).ToList(),
-        d.FlightTypeCode);
+        d.FlightTypeCode, d.TakeOff);
 
     public async Task<PagedResult<MergedFlightRow>> HandleAsync(GetFlightsQuery query, CancellationToken ct)
     {
@@ -175,7 +175,8 @@ public sealed class GetFlightsQueryHandler(IFlightDbContext db, ITenantContext t
         ResourceRangeFormatter.Format(Join(d?.Belts)),
         a?.CountryType, d?.CountryType,
         PreviousAirportCode: a?.PreviousAirportCode, NextAirportCode: d?.NextAirportCode,
-        ArrivalFlightTypeCode: a?.FlightTypeCode, DepartureFlightTypeCode: d?.FlightTypeCode);
+        ArrivalFlightTypeCode: a?.FlightTypeCode, DepartureFlightTypeCode: d?.FlightTypeCode,
+        ArrivalOnBlock: a?.OnBlock, DepartureTakeOff: d?.TakeOff);
 
     private static string? Join(List<string>? codes) => codes is null || codes.Count == 0 ? null : string.Join(",", codes);
 
@@ -197,14 +198,14 @@ public sealed class GetFlightsQueryHandler(IFlightDbContext db, ITenantContext t
         long Id, long? DepartureFlightId, string AirlineCode, string FlightNumber, DateOnly FlightDate,
         string Status, DateTimeOffset Sta, DateTimeOffset? Eta, string OriginAirportCode, string PreviousAirportCode,
         List<string> Gates, string? TerminalCode, string? AircraftCode, string? AircraftTypeCode, string? CountryType, List<string> BaggageBelts,
-        List<string> ParkPositions, string FlightTypeCode);
+        List<string> ParkPositions, string FlightTypeCode, DateTimeOffset? OnBlock);
 
     private sealed record DepartureRaw(
         long Id, long? ArrivalFlightId, string AirlineCode, string FlightNumber, DateOnly FlightDate,
         string Status, DateTimeOffset Std, DateTimeOffset? Etd, string DestinationAirportCode, string NextAirportCode,
         List<string> Gates, string? TerminalCode, string? AircraftCode, string? AircraftTypeCode, string? CountryType, List<string> Counters,
         List<string> ParkPositions, List<string> Belts, List<CounterAllocation> CounterAllocations,
-        string FlightTypeCode);
+        string FlightTypeCode, DateTimeOffset? TakeOff);
 
     private sealed record PairedRow(ArrivalRaw? Arrival, DepartureRaw? Departure);
 }

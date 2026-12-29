@@ -43,7 +43,10 @@ public sealed record MergedFlightRow(
     IReadOnlyList<FlightCodeShare>? DepartureCodeShares = null,
     IReadOnlyList<CounterAllocation>? DepartureCounterAllocations = null,
     string? ArrivalFlightTypeCode = null,
-    string? DepartureFlightTypeCode = null);
+    string? DepartureFlightTypeCode = null,
+    // The real times recorded on the flight, not the calculated actual arrival / departure; null until set.
+    DateTimeOffset? ArrivalOnBlock = null,
+    DateTimeOffset? DepartureTakeOff = null);
 
 public sealed record FlightCodeShare(string AirlineCode, string FlightNumber);
 

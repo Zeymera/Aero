@@ -148,6 +148,8 @@ The `x-` headers on the request let Flight answer even if the body cannot be rea
 
 For `flights`, `data` is a list of the same rows `GET /api/flights` returns today, so FIDS and the Scanner keep their row mapping. `departureCounters` stays the merged string (`"1-4"`). `departureCounterAllocations` is the additive per-counter list, one `{code, checkinClassCode}` per counter allocation of the departure that has a code, with the same field names as the counter resource row in the flight events. `checkinClassCode` is null when none is set (match it to the `checkinclasses` list by `code`); the list is null for an arrival-only row and when `resources` leaves out `Counter`. `arrivalFlightTypeCode` and `departureFlightTypeCode` are the flight type code of each side (for example `J`, `C`), null for the absent side of a single-sided row. For `metadata`, `data` is an object with one list per requested name (`"airports": [...]`, `"airlines": [...]`), each item the same JSON as the REST list item, plus `counts` per name.
 
+The last two fields of a flights row are `arrivalOnBlock` and `departureTakeOff`: the real on-block time of the arrival and the real take-off time of the departure, as recorded on the flight (by hand, by a message or by auto set), with their UTC offset. They are `null` when not set and for the absent side. They are not the calculated actual arrival / departure. The same times reach FIDS live as `flight.onBlock` (arrival events) and `flight.takeOff` (departure events) of the `aeroflight.events` payload, and in `changes` when they change.
+
 `status: "completed"` is the completed marker: this one message is the whole answer. `tenantTimeZone` replaces the time zone the login returned.
 
 ### 4.5 Reply, error

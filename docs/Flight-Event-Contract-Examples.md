@@ -18,6 +18,8 @@ Implemented for `flight.arrival.created` / `flight.departure.created` / `flight.
   camelCased — **not** the `ArrivalFlightDetail`/`DepartureFlightDetail` API response DTO names, which rename
   a few fields (e.g. entity `GateStatusCode` → DTO `GateStatus`). This keeps `changes` keys and `flight` keys
   in exact 1:1 correspondence by construction.
+- `onBlock` (arrival) and `takeOff` (departure) are the real times, with their UTC offset, `null` until set. Recording
+  either one is a flight change: an `updated` event goes out with the field in `flight` and in `changes`.
 - `changes` is a map of only the fields that actually changed on this event, each as `{ "old": ..., "new": ... }`.
   On a `.created` event this is always `{}` — every field is new, so there's nothing to diff.
 - Resource collections (`gatesResources`, `beltsResources`, `parkPositionsResources`, and

@@ -162,4 +162,59 @@ public class FlightTypeRowTests
         Assert.Contains("\"arrivalFlightTypeCode\":\"C\"", json);
         Assert.Contains("\"departureFlightTypeCode\":null", json);
     }
+
+    [Fact]
+    public async Task Rows_carry_on_block_and_take_off_with_their_offsets_and_null_when_not_set_or_the_side_is_absent()
+    {
+        await using var context = await SeedAsync(nameof(Rows_carry_on_block_and_take_off_with_their_offsets_and_null_when_not_set_or_the_side_is_absent));
+        var onBlock = new DateTimeOffset(2026, 12, 2, 12, 5, 0, TimeSpan.FromHours(3));
+        var takeOff = new DateTimeOffset(2026, 12, 2, 13, 20, 0, TimeSpan.FromHours(3));
+        var arrival = await context.Set<ArrivalFlight>().SingleAsync(a => a.FlightNumber == "20", TestContext.Current.CancellationToken);
+        var departure = await context.Set<DepartureFlight>().SingleAsync(d => d.FlightNumber == "11", TestContext.Current.CancellationToken);
+        arrival.RecordOnBlock(onBlock);
+        departure.RecordTakeOff(takeOff);
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var rows = (await ListAsync(context, null)).Items;
+
+        var arrivalRow = rows.Single(r => r.ArrivalFlightNumber == "20");
+        Assert.Equal(onBlock, arrivalRow.ArrivalOnBlock);
+        Assert.Equal(onBlock.Offset, arrivalRow.ArrivalOnBlock!.Value.Offset);
+        Assert.Null(arrivalRow.DepartureTakeOff);
+        var departureRow = rows.Single(r => r.DepartureFlightNumber == "11");
+        Assert.Equal(takeOff, departureRow.DepartureTakeOff);
+        Assert.Equal(takeOff.Offset, departureRow.DepartureTakeOff!.Value.Offset);
+        Assert.Null(departureRow.ArrivalOnBlock);
+        var unset = rows.Single(r => r.ArrivalFlightNumber == "10");
+        Assert.Null(unset.ArrivalOnBlock);
+        Assert.Null(rows.Single(r => r.DepartureFlightNumber == "21").DepartureTakeOff);
+    }
+
+    [Fact]
+    public async Task A_linked_pair_carries_both_actual_times()
+    {
+        await using var context = await SeedAsync(nameof(A_linked_pair_carries_both_actual_times));
+        var arrival = await context.Set<ArrivalFlight>().SingleAsync(a => a.FlightNumber == "20", TestContext.Current.CancellationToken);
+        var departure = await context.Set<DepartureFlight>().SingleAsync(d => d.FlightNumber == "11", TestContext.Current.CancellationToken);
+        arrival.LinkDepartureFlight(departure.Id);
+        departure.LinkArrivalFlight(arrival.Id);
+        arrival.RecordOnBlock(_time.AddHours(2));
+        departure.RecordTakeOff(_time.AddHours(4));
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var row = (await ListAsync(context, null)).Items.Single(r => r.ArrivalFlightNumber == "20");
+
+        Assert.Equal(_time.AddHours(2), row.ArrivalOnBlock);
+        Assert.Equal(_time.AddHours(4), row.DepartureTakeOff);
+    }
+
+    [Fact]
+    public void The_actual_times_serialize_in_camel_case_at_the_end_of_the_row()
+    {
+        var onBlock = new DateTimeOffset(2026, 12, 2, 12, 5, 0, TimeSpan.FromHours(3));
+        var json = JsonSerializer.Serialize(new MergedFlightRow(null, null, "TK1", null, null, null, null, _day, null, null, null, null, null, null,
+            null, null, null, null, null, null, null, null, null, null, null, null, null, ArrivalOnBlock: onBlock), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+
+        Assert.EndsWith("\"arrivalOnBlock\":\"2026-12-02T12:05:00+03:00\",\"departureTakeOff\":null}", json);
+    }
 }

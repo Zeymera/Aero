@@ -112,6 +112,56 @@ public class FlightOutboxInterceptorTests
     }
 
     [Fact]
+    public async Task Recording_on_block_publishes_an_updated_event_with_the_time_in_the_flight_and_the_changes()
+    {
+        var database = nameof(Recording_on_block_publishes_an_updated_event_with_the_time_in_the_flight_and_the_changes);
+        var onBlock = new DateTimeOffset(2026, 12, 2, 12, 5, 0, TimeSpan.FromHours(3));
+        long id;
+        await using (var seed = CreateContext(database))
+        {
+            var flight = ArrivalFlight.Create("TK", "TK410", _time, "LHR", "D");
+            seed.Add(flight);
+            await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
+            id = flight.Id;
+            Assert.Null(JsonDocument.Parse(Outbox(seed).Single().Payload).RootElement.GetProperty("flight").GetProperty("onBlock").GetString());
+        }
+
+        await using var context = CreateContext(database, 5000);
+        var loaded = await context.Set<ArrivalFlight>().SingleAsync(f => f.Id == id, TestContext.Current.CancellationToken);
+        loaded.RecordOnBlock(onBlock);
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var root = JsonDocument.Parse(Outbox(context).Single(m => m.RoutingKey == RoutingKeys.Outbound.FlightArrivalUpdated).Payload).RootElement;
+        Assert.Equal(onBlock, root.GetProperty("flight").GetProperty("onBlock").GetDateTimeOffset());
+        Assert.Equal(onBlock, root.GetProperty("changes").GetProperty("onBlock").GetProperty("new").GetDateTimeOffset());
+        Assert.Equal(JsonValueKind.Null, root.GetProperty("changes").GetProperty("onBlock").GetProperty("old").ValueKind);
+    }
+
+    [Fact]
+    public async Task Recording_take_off_publishes_an_updated_event_with_the_time_in_the_flight_and_the_changes()
+    {
+        var database = nameof(Recording_take_off_publishes_an_updated_event_with_the_time_in_the_flight_and_the_changes);
+        var takeOff = new DateTimeOffset(2026, 12, 2, 13, 20, 0, TimeSpan.FromHours(3));
+        long id;
+        await using (var seed = CreateContext(database))
+        {
+            var flight = DepartureFlight.Create("TK", "TK411", _time, "LHR", "D");
+            seed.Add(flight);
+            await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
+            id = flight.Id;
+        }
+
+        await using var context = CreateContext(database, 5000);
+        var loaded = await context.Set<DepartureFlight>().SingleAsync(f => f.Id == id, TestContext.Current.CancellationToken);
+        loaded.RecordTakeOff(takeOff);
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var root = JsonDocument.Parse(Outbox(context).Single(m => m.RoutingKey == RoutingKeys.Outbound.FlightDepartureUpdated).Payload).RootElement;
+        Assert.Equal(takeOff, root.GetProperty("flight").GetProperty("takeOff").GetDateTimeOffset());
+        Assert.Equal(takeOff, root.GetProperty("changes").GetProperty("takeOff").GetProperty("new").GetDateTimeOffset());
+    }
+
+    [Fact]
     public async Task Deleting_an_arrival_publishes_deleted_and_no_updated_event()
     {
         var database = nameof(Deleting_an_arrival_publishes_deleted_and_no_updated_event);
