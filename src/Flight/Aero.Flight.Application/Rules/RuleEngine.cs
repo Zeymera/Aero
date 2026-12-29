@@ -8,13 +8,14 @@ using Aero.Shared.Application.Managers;
 using Aero.Shared.Application.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging;
 
 namespace Aero.Flight.Application.Rules;
 
 
 public sealed class RuleEngine(
     IFlightDbContext db, FlightRuleFieldCatalog catalog, IAeroConfigManager aeroConfig,
-    IResourceDefaultStatusResolver statusResolver, IMemoryCache cache, ITenantContext tenant) : IRuleEngine
+    IResourceDefaultStatusResolver statusResolver, IMemoryCache cache, ITenantContext tenant, ILogger<RuleEngine> logger) : IRuleEngine
 {
     private const string _cacheSecondsConfigName = "Rules.CacheSeconds";
     private const int _fallbackCacheSeconds = 30;
@@ -41,7 +42,7 @@ public sealed class RuleEngine(
 
         await LoadResourcesAsync(flight, ct);
 
-        RuleEvaluator.Apply(rules, flight, catalog, resourceDefaults);
+        RuleEvaluator.Apply(rules, flight, catalog, resourceDefaults, logger);
     }
 
     // Updates load the flight alone; without its stored rows, count actions would add the same resources on every save.

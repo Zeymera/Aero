@@ -22,6 +22,7 @@ Statuses are in `flight_status.csv`: SKD scheduled, EST estimated, AIR airborne,
 | 7 | INV only from COM, CNL or DIV, and only with the `flight.invoice` permission. Nobody leaves INV, except the billing system (below). |
 | 8 | Inbound messages follow the same table. A forbidden change is not applied and a warning is logged (flight id, from, to). The rest of the message is still applied. A message never sets INV and never reverses it. |
 | 9 | A status whose `is_updatable` is false (INV) locks its flight on the server, whatever the writer. |
+| 10 | Rule engine actions that set the Flight Status field follow the same table. A forbidden change is skipped and a warning is logged (rule id, flight id, from, to, reason); the other actions of the rule still run and the save is not failed. Rules hold no billing rights, so a rule never sets INV. |
 
 ## Next statuses
 

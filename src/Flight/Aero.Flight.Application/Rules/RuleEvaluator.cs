@@ -1,5 +1,7 @@
+using Aero.Flight.Domain.Metadatas;
 using Aero.Flight.Domain.Ops;
 using Aero.Flight.Domain.Rules;
+using Microsoft.Extensions.Logging;
 using System.Globalization;
 
 namespace Aero.Flight.Application.Rules;
@@ -8,14 +10,14 @@ namespace Aero.Flight.Application.Rules;
 // Pure, side-effect-free rule matching/mutation over a flight — no I/O, unit-testable in isolation.
 public static class RuleEvaluator
 {
-    public static void Apply(IEnumerable<Rule> rules, OpsFlight flight, FlightRuleFieldCatalog catalog, ResourceDefaults resourceDefaults)
+    public static void Apply(IEnumerable<Rule> rules, OpsFlight flight, FlightRuleFieldCatalog catalog, ResourceDefaults resourceDefaults, ILogger? logger = null)
     {
         foreach (var rule in rules.OrderBy(r => r.Id))
         {
             if (!Matches(rule, flight, catalog)) continue;
 
             foreach (var action in rule.Actions.OrderBy(a => a.Order))
-                ApplyAction(action, flight, catalog, resourceDefaults);
+                ApplyAction(action, rule, flight, catalog, resourceDefaults, logger);
 
             if (rule.StopOnMatch) break;
         }
@@ -75,7 +77,7 @@ public static class RuleEvaluator
         };
     }
 
-    private static void ApplyAction(RuleAction action, OpsFlight flight, FlightRuleFieldCatalog catalog, ResourceDefaults resourceDefaults)
+    private static void ApplyAction(RuleAction action, Rule rule, OpsFlight flight, FlightRuleFieldCatalog catalog, ResourceDefaults resourceDefaults, ILogger? logger)
     {
         if (action.ActionType == RuleActionType.RaiseError)
             throw new RuleValidationException(action.Value ?? "A rule blocked this save.");
@@ -87,7 +89,22 @@ public static class RuleEvaluator
             ? Append(ToStringValue(field.Getter(flight)), action.Value)
             : action.Value;
 
+        if (field.Key == FlightRuleFieldCatalog.StatusKey && !StatusAllowed(flight, newValue, rule, logger))
+            return;
+
         field.Setter(flight, newValue, action.MatchValue, resourceDefaults);
+    }
+
+    // Rules hold no billing rights, so they never set INV. A refused status is skipped; the other actions still run.
+    private static bool StatusAllowed(OpsFlight flight, string? to, Rule rule, ILogger? logger)
+    {
+        var decision = FlightStatusPolicy.Check(flight is ArrivalFlight, flight.Status, to, StatusRights.None);
+        if (decision.IsAllowed)
+            return true;
+
+        logger?.LogWarning("Rule {RuleId} did not set the status of flight {FlightId} from {From} to {To}: {Reason}",
+            rule.Id, flight.Id, flight.Status, to, decision.Reason);
+        return false;
     }
 
     private static string? Append(string? current, string? addition)

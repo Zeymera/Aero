@@ -46,7 +46,7 @@ public class RuleFlightStatusTests
 
     private static RuleEngine Engine(AeroFlightDbContext context) => new(
         context, new FlightRuleFieldCatalog(), new GanttResourceColorTests.NoConfig(), new NoStatuses(),
-        new MemoryCache(new MemoryCacheOptions()), new Tenant());
+        new MemoryCache(new MemoryCacheOptions()), new Tenant(), Microsoft.Extensions.Logging.Abstractions.NullLogger<RuleEngine>.Instance);
 
     private static async Task<long> DepartureWithRuleAsync(string name)
     {
