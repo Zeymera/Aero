@@ -1,17 +1,25 @@
 using Aero.Fids.Application.Datasets;
 using Aero.Fids.Domain.Boards;
 using Aero.Fids.Domain.ReferenceData;
+using Aero.Flight.Contracts.Datasets;
 using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
 using System.Text.Json;
 
 namespace Aero.Fids.Application.ReferenceData;
 
-public sealed record ReferenceLoadResult(bool Loaded, DatasetFailure? Failure);
+/// <summary>What one requested list did: its rows now (the old rows when it failed) and why it failed.</summary>
+public sealed record ReferenceListResult(string Name, bool Loaded, int Count, string? Error);
+
+/// <summary>
+/// <see cref="Loaded"/> is true when at least one list was replaced. <see cref="Failure"/> is set when the whole request failed. <see cref="Lists"/>
+/// has one entry per requested list.
+/// </summary>
+public sealed record ReferenceLoadResult(bool Loaded, DatasetFailure? Failure, IReadOnlyList<ReferenceListResult>? Lists = null);
 
 /// <summary>
 /// Airports, airlines, countries, terminals and resources per tenant, requested from Flight (the metadata dataset) at start-up and by the
-/// "Request flight data" button, and kept current by the Flight metadata change messages. Register it as a singleton.
+/// "Request flight data" and "Request metadata" buttons, and kept current by the Flight metadata change messages. Register it as a singleton.
 /// </summary>
 public interface IReferenceDataStore
 {
@@ -20,6 +28,12 @@ public interface IReferenceDataStore
 
     /// <summary>Requests the tenant again from Flight and replaces what is held in one step. On a failure the old data stays and the result says why.</summary>
     Task<ReferenceLoadResult> ReloadAsync(string tenantId, CancellationToken ct);
+
+    /// <summary>
+    /// Requests only the lists in <paramref name="names"/> (see <see cref="MetadataDatasetNames"/>). A list that fails keeps its old rows and the others
+    /// are replaced. A tenant that holds no data yet gets every list, since a partial snapshot would count as loaded.
+    /// </summary>
+    Task<ReferenceLoadResult> ReloadAsync(string tenantId, IReadOnlyCollection<string> names, CancellationToken ct);
 
     bool IsLoaded(string tenantId);
 
@@ -33,7 +47,7 @@ public interface IReferenceDataStore
 }
 
 public sealed class ReferenceDataStore(
-    IDatasetClient datasets, ITenantTimeZones timeZones, TimeProvider clock, ILogger<ReferenceDataStore> logger)
+    IDatasetClient datasets, ITenantTimeZones timeZones, IDatasetRequestLog requestLog, TimeProvider clock, ILogger<ReferenceDataStore> logger)
     : IReferenceDataStore
 {
     private static readonly TimeSpan _retryCooldown = TimeSpan.FromSeconds(30);
@@ -57,7 +71,7 @@ public sealed class ReferenceDataStore(
             return false;
 
         // The request outlives a caller that stops waiting: the next caller shares it.
-        var lazy = _loads.GetOrAdd(tenantId, static (id, self) => new Lazy<Task<ReferenceLoadResult>>(() => self.LoadAsync(id)), this);
+        var lazy = _loads.GetOrAdd(tenantId, static (id, self) => new Lazy<Task<ReferenceLoadResult>>(() => self.LoadAsync(id, null)), this);
         var loaded = (await lazy.Value.WaitAsync(ct)).Loaded;
         _loads.TryRemove(new KeyValuePair<string, Lazy<Task<ReferenceLoadResult>>>(tenantId, lazy));
         if (loaded)
@@ -67,9 +81,14 @@ public sealed class ReferenceDataStore(
         return loaded;
     }
 
-    public async Task<ReferenceLoadResult> ReloadAsync(string tenantId, CancellationToken ct)
+    public Task<ReferenceLoadResult> ReloadAsync(string tenantId, CancellationToken ct) => ReloadCoreAsync(tenantId, null, ct);
+
+    public Task<ReferenceLoadResult> ReloadAsync(string tenantId, IReadOnlyCollection<string> names, CancellationToken ct) =>
+        ReloadCoreAsync(tenantId, names, ct);
+
+    private async Task<ReferenceLoadResult> ReloadCoreAsync(string tenantId, IReadOnlyCollection<string>? names, CancellationToken ct)
     {
-        var result = await LoadAsync(tenantId).WaitAsync(ct);
+        var result = await LoadAsync(tenantId, names).WaitAsync(ct);
         if (result.Loaded)
             _failedAt.TryRemove(tenantId, out _);
         return result;
@@ -89,38 +108,100 @@ public sealed class ReferenceDataStore(
         return false;
     }
 
-    private async Task<ReferenceLoadResult> LoadAsync(string tenantId)
+    // names null: every list, and a list the reply leaves out counts as empty. Names given for a tenant that holds data: only those lists, and a
+    // list the reply leaves out failed and keeps its old rows.
+    private async Task<ReferenceLoadResult> LoadAsync(string tenantId, IReadOnlyCollection<string>? names)
     {
-        var result = await datasets.RequestMetadataAsync(tenantId, CancellationToken.None);
+        var partial = false;
+        IReadOnlyList<string> requested = MetadataDatasetNames.All;
+        if (names is { Count: > 0 } && IsLoaded(tenantId))
+        {
+            var wanted = MetadataDatasetNames.All.Where(n => names.Contains(n, StringComparer.OrdinalIgnoreCase)).ToList();
+            if (wanted.Count > 0)
+            {
+                requested = wanted;
+                partial = wanted.Count < MetadataDatasetNames.All.Count;
+            }
+        }
+
+        var result = await datasets.RequestMetadataAsync(tenantId, requested, CancellationToken.None);
         if (result.Data is not { } reply)
         {
             var failure = result.Failure!;
             logger.LogError(
                 "Could not load reference data for tenant {TenantId}: {Code}; screens show codes instead of names until it loads. {Reasons}",
                 tenantId, failure.Code, string.Join("; ", failure.Reasons));
-            return new(false, failure);
+            var reason = failure.Reasons.Count > 0 ? $"{failure.Message} {string.Join("; ", failure.Reasons)}" : failure.Message;
+            var held = Get(tenantId);
+            var failed = new List<ReferenceListResult>();
+            foreach (var name in requested)
+            {
+                requestLog.RecordFailure(tenantId, name, reason);
+                failed.Add(new(name, false, CountOf(held, name), reason));
+            }
+
+            return new(false, failure, failed);
         }
 
         timeZones.Set(tenantId, result.TenantTimeZone);
-        var airports = reply.Airports ?? [];
-        var airlines = reply.Airlines ?? [];
-        var countries = reply.Countries ?? [];
-        var terminals = reply.Terminals ?? [];
-        var flightTypes = reply.FlightTypes ?? [];
+        var current = Get(tenantId);
+        var lists = new List<ReferenceListResult>();
+
+        // Takes the reply's list when it was requested and sent; otherwise the held one.
+        IReadOnlyList<T> Pick<T>(string name, IReadOnlyList<T>? fromReply, IReadOnlyList<T> held)
+        {
+            if (!requested.Contains(name))
+                return held;
+
+            if (fromReply is null && partial)
+            {
+                const string reason = "Flight did not send this list.";
+                requestLog.RecordFailure(tenantId, name, reason);
+                lists.Add(new(name, false, held.Count, reason));
+                return held;
+            }
+
+            var rows = fromReply ?? [];
+            requestLog.RecordSuccess(tenantId, name, rows.Count);
+            lists.Add(new(name, true, rows.Count, null));
+            return rows;
+        }
+
+        var airports = Pick(MetadataDatasetNames.Airports, reply.Airports, current.Airports);
+        var airlines = Pick(MetadataDatasetNames.Airlines, reply.Airlines, current.Airlines);
+        var countries = Pick(MetadataDatasetNames.Countries, reply.Countries, current.Countries);
+        var terminals = Pick(MetadataDatasetNames.Terminals, reply.Terminals, current.Terminals);
         var resources = new Dictionary<string, IReadOnlyList<ResourceInfo>>(StringComparer.OrdinalIgnoreCase)
         {
-            [DisplayClientTypes.Gate] = reply.Gates ?? [],
-            [DisplayClientTypes.Counter] = reply.Counters ?? [],
-            [DisplayClientTypes.ArrivalBelt] = reply.ArrivalBelts ?? [],
-            [DisplayClientTypes.DepartureBelt] = reply.DepartureBelts ?? [],
-            [DisplayClientTypes.Spot] = reply.ParkPositions ?? [],
+            [DisplayClientTypes.Gate] = Pick(MetadataDatasetNames.Gates, reply.Gates, current.ResourcesOf(DisplayClientTypes.Gate)),
+            [DisplayClientTypes.Counter] = Pick(MetadataDatasetNames.Counters, reply.Counters, current.ResourcesOf(DisplayClientTypes.Counter)),
+            [DisplayClientTypes.ArrivalBelt] = Pick(MetadataDatasetNames.ArrivalBelts, reply.ArrivalBelts, current.ResourcesOf(DisplayClientTypes.ArrivalBelt)),
+            [DisplayClientTypes.DepartureBelt] = Pick(MetadataDatasetNames.DepartureBelts, reply.DepartureBelts, current.ResourcesOf(DisplayClientTypes.DepartureBelt)),
+            [DisplayClientTypes.Spot] = Pick(MetadataDatasetNames.ParkPositions, reply.ParkPositions, current.ResourcesOf(DisplayClientTypes.Spot)),
         };
+        var flightTypes = Pick(MetadataDatasetNames.FlightTypes, reply.FlightTypes, current.FlightTypes);
 
         // One swap: readers see the old snapshot or the new one.
         _data[tenantId] = new TenantReferenceData(airports, airlines, countries, terminals, resources, flightTypes);
         logger.LogInformation(
-            "Loaded reference data for tenant {TenantId}: {Airports} airports, {Airlines} airlines, {Countries} countries, {Terminals} terminals, {FlightTypes} flight types, {Resources} resources.",
-            tenantId, airports.Count, airlines.Count, countries.Count, terminals.Count, flightTypes.Count, resources.Values.Sum(r => r.Count));
-        return new(true, null);
+            "Loaded reference data for tenant {TenantId}: {Loaded} of {Requested} requested lists, {Airports} airports, {Airlines} airlines, {Countries} countries, {Terminals} terminals, {FlightTypes} flight types, {Resources} resources.",
+            tenantId, lists.Count(l => l.Loaded), lists.Count, airports.Count, airlines.Count, countries.Count, terminals.Count, flightTypes.Count, resources.Values.Sum(r => r.Count));
+
+        return new(lists.Any(l => l.Loaded), null, lists);
     }
+
+    private static int CountOf(TenantReferenceData data, string name) => name switch
+    {
+        MetadataDatasetNames.Airports => data.Airports.Count,
+        MetadataDatasetNames.Airlines => data.Airlines.Count,
+        MetadataDatasetNames.Countries => data.Countries.Count,
+        MetadataDatasetNames.Terminals => data.Terminals.Count,
+        MetadataDatasetNames.Gates => data.ResourcesOf(DisplayClientTypes.Gate).Count,
+        MetadataDatasetNames.Counters => data.ResourcesOf(DisplayClientTypes.Counter).Count,
+        MetadataDatasetNames.ArrivalBelts => data.ResourcesOf(DisplayClientTypes.ArrivalBelt).Count,
+        MetadataDatasetNames.DepartureBelts => data.ResourcesOf(DisplayClientTypes.DepartureBelt).Count,
+        MetadataDatasetNames.ParkPositions => data.ResourcesOf(DisplayClientTypes.Spot).Count,
+        MetadataDatasetNames.FlightTypes => data.FlightTypes.Count,
+        _ => 0,
+    };
 }

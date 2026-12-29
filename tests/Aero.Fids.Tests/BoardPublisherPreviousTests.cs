@@ -37,6 +37,7 @@ public class BoardPublisherPreviousTests
     {
         public Task<bool> EnsureLoadedAsync(string tenantId, CancellationToken ct) => Task.FromResult(false);
         public Task<ReferenceLoadResult> ReloadAsync(string tenantId, CancellationToken ct) => Task.FromResult(new ReferenceLoadResult(false, null));
+        public Task<ReferenceLoadResult> ReloadAsync(string tenantId, IReadOnlyCollection<string> names, CancellationToken ct) => Task.FromResult(new ReferenceLoadResult(false, null));
         public bool IsLoaded(string tenantId) => false;
         public IReadOnlyCollection<string> LoadedTenants => [];
         public TenantReferenceData Get(string tenantId) => TenantReferenceData.Empty;

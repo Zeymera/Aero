@@ -1,0 +1,133 @@
+@using Aero.Shared.Application.Tenancy
+@page "/admin/flights"
+@attribute [Authorize(Roles = "Admin")]
+@using Aero.Fids.Application
+@using Aero.Fids.Application.Datasets
+@using Aero.Fids.Application.Flights
+@using Aero.Fids.Domain.Flights
+@inject IFlightBoardStore Store
+@inject ITenantTimeZones TimeZones
+@inject ITenantContext Tenant
+
+<PageTitle>Flights — Aero.Fids</PageTitle>
+
+<div class="d-flex justify-space-between align-center mb-3" style="gap:16px; flex-wrap:wrap">
+    <div>
+        <MudText Typo="Typo.h5">Flights</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">
+            The flights on the boards now, read from FIDS's board store (read only). The page does not call Flight when it opens.
+        </MudText>
+    </div>
+    <MudTooltip Text="Show what the boards hold now">
+        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="@(() => StateHasChanged())" />
+    </MudTooltip>
+</div>
+
+<DataRequestPanel Datasets="_datasets" OnCompleted="@(() => InvokeAsync(StateHasChanged))" />
+
+<MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-3">
+    Only flights a board shows are listed. A flight a board hides (landed or departed long ago, not dated today or tomorrow, a flight type that is not requested,
+    no airline code or flight number) is dropped when it is loaded and FIDS does not keep it, so it cannot be listed here. The counts of the last
+    <b>Request flight data</b> say how many were hidden and why.
+</MudAlert>
+
+@{ var rows = Rows(); }
+<div class="d-flex align-center mb-2" style="gap:12px; flex-wrap:wrap">
+    <MudTextField T="string" @bind-Value="_search" Immediate="true" Placeholder="Search all columns" Adornment="Adornment.Start"
+                  AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Style="width:260px" />
+    <MudSelect T="string" @bind-Value="_direction" Label="Direction" Variant="Variant.Outlined" Margin="Margin.Dense" Style="width:150px">
+        <MudSelectItem T="string" Value="@string.Empty">All</MudSelectItem>
+        <MudSelectItem T="string" Value="@Aero.Shared.Domain.FlightTypes.Arrival">Arrival</MudSelectItem>
+        <MudSelectItem T="string" Value="@Aero.Shared.Domain.FlightTypes.Departure">Departure</MudSelectItem>
+    </MudSelect>
+    <MudTextField T="string" @bind-Value="_flightNumber" Immediate="true" Label="Flight number" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Style="width:160px" />
+    <MudTextField T="string" @bind-Value="_airline" Immediate="true" Label="Airline" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Style="width:160px" />
+    <MudSelect T="string" @bind-Value="_status" Label="Status" Variant="Variant.Outlined" Margin="Margin.Dense" Style="width:180px">
+        <MudSelectItem T="string" Value="@string.Empty">All</MudSelectItem>
+        @foreach (var status in rows.Select(r => r.Status).Distinct().Order())
+        {
+            <MudSelectItem T="string" Value="@status">@status</MudSelectItem>
+        }
+    </MudSelect>
+</div>
+
+<MudDataGrid T="FlightRow" Items="rows" QuickFilter="Matches" SortMode="SortMode.Multiple" Filterable="false"
+             Dense="true" Hover="true" Striped="true" Elevation="1" RowsPerPage="@Aero.Shared.Contracts.GridDefaults.RowsPerPage">
+    <Columns>
+        <PropertyColumn Property="x => x.Direction" Title="Direction" />
+        <PropertyColumn Property="x => x.Flight" Title="Flight" />
+        <PropertyColumn Property="x => x.CodeShares" Title="Code shares" />
+        <PropertyColumn Property="x => x.Airline" Title="Airline" />
+        <PropertyColumn Property="x => x.Route" Title="Route" />
+        <PropertyColumn Property="x => x.Status" Title="Status" />
+        <PropertyColumn Property="x => x.Scheduled" Title="Scheduled" />
+        <PropertyColumn Property="x => x.Estimated" Title="Estimated" />
+        <PropertyColumn Property="x => x.Terminal" Title="Terminal" />
+        <PropertyColumn Property="x => x.Resources" Title="Gates, belts, counters, spots" />
+    </Columns>
+    <NoRecordsContent>
+        <MudText Class="pa-4">No flights on the boards.</MudText>
+    </NoRecordsContent>
+    <PagerContent>
+        <MudDataGridPager T="FlightRow" PageSizeOptions="new[] { 25, 50, 100, 200 }" />
+    </PagerContent>
+</MudDataGrid>
+
+@code {
+    private static readonly IReadOnlyList<string> _datasets = [TrackedDatasets.Arrivals, TrackedDatasets.Departures];
+
+    private string? _search;
+    private string? _direction = string.Empty;
+    private string? _flightNumber;
+    private string? _airline;
+    private string? _status = string.Empty;
+
+    // What the board store holds and the boards show: the store drops what is not visible when it is read.
+    private List<FlightRow> Rows()
+    {
+        var zone = TimeZones.Get(Tenant.TenantId);
+        return
+        [
+            .. Store.GetAll(Tenant.TenantId)
+                .Where(f => string.IsNullOrEmpty(_direction) || f.FlightType == _direction)
+                .Where(f => string.IsNullOrEmpty(_status) || f.Status == _status)
+                .Where(f => string.IsNullOrWhiteSpace(_flightNumber) || f.Designators.Any(d =>
+                    $"{d.AirlineCode}{d.FlightNumber}".Contains(_flightNumber.Trim().Replace(" ", ""), StringComparison.OrdinalIgnoreCase)
+                    || d.FlightNumber.Contains(_flightNumber.Trim(), StringComparison.OrdinalIgnoreCase)))
+                .Where(f => string.IsNullOrWhiteSpace(_airline) || f.Designators.Any(d =>
+                    d.AirlineCode.Contains(_airline.Trim(), StringComparison.OrdinalIgnoreCase)
+                    || d.AirlineName?.Contains(_airline.Trim(), StringComparison.OrdinalIgnoreCase) == true))
+                .Select(f => FlightRow.From(f, zone)),
+        ];
+    }
+
+    private bool Matches(FlightRow row) =>
+        string.IsNullOrWhiteSpace(_search) || row.Text.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private sealed record FlightRow(
+        string Direction, string Flight, string CodeShares, string Airline, string Route, string Status,
+        string Scheduled, string Estimated, string Terminal, string Resources)
+    {
+        // The status of the flight is the one the status mapping gives, the one the screens show.
+        public string Text => string.Join(' ', Direction, Flight, CodeShares, Airline, Route, Status, Scheduled, Estimated, Terminal, Resources);
+
+        public static FlightRow From(FidsFlight f, string zone)
+        {
+            var main = f.Designators.Count > 0 ? f.Designators[0] : null;
+            var route = f.RouteAirports is { Count: > 0 } airports
+                ? string.Join(" → ", airports.Select(a => a.Name is null ? a.Code : $"{a.Code} {a.Name}"))
+                : f.RouteAirportName is null ? f.RouteAirportCode : $"{f.RouteAirportCode} {f.RouteAirportName}";
+            return new(
+                f.FlightType,
+                main is null ? "" : $"{main.AirlineCode}{main.FlightNumber}",
+                string.Join(", ", f.Designators.Skip(1).Select(d => $"{d.AirlineCode}{d.FlightNumber}")),
+                f.AirlineName ?? main?.AirlineCode ?? "",
+                route,
+                f.Status,
+                TenantLocalTime.FormatDateTime(f.ScheduledTime, zone),
+                f.EstimatedTime is { } estimated ? TenantLocalTime.FormatDateTime(estimated, zone) : "",
+                f.TerminalCode ?? "",
+                string.Join(", ", f.Resources.Select(r => r.Code)));
+        }
+    }
+}

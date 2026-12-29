@@ -1,0 +1,184 @@
+@using Aero.Shared.Application.Tenancy
+@implements IDisposable
+@using Aero.Fids.Application.Datasets
+@using Aero.Fids.Application.Flights
+@using Aero.Fids.Application.ReferenceData
+@using Aero.Fids.Web.Boards
+@inject BoardReloader Reloader
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject ITenantContext Tenant
+
+@* The two request buttons of the admin pages, their result alerts, and the last request time per dataset type. *@
+<div class="d-flex align-center mb-2" style="gap:8px; flex-wrap:wrap">
+    <MudTooltip Text="Asks Aero Flight for the chosen reference data lists (airports, airlines, ...) and sends the new names to the screens. Flight has 30 seconds to answer.">
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ListAlt" OnClick="RequestMetadataAsync" Disabled="_busy">
+            @(_requestingMetadata ? "Requesting…" : "Request metadata")
+        </MudButton>
+    </MudTooltip>
+    <MudTooltip Text="Asks Aero Flight for the flights (yesterday to tomorrow) and sends them to the screens. Flight has 30 seconds to answer.">
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.CloudSync" OnClick="RequestFlightsAsync" Disabled="_busy">
+            @(_requestingFlights ? "Requesting…" : "Request flight data")
+        </MudButton>
+    </MudTooltip>
+    <MudTooltip Text="Also asks for all reference data lists when the flights are requested. The reference data is always requested when the tenant time zone is not known yet.">
+        <MudCheckBox T="bool" @bind-Value="_alsoMetadata" Label="Also reload metadata" Color="Color.Primary" Disabled="_busy" />
+    </MudTooltip>
+</div>
+
+@if (_busy)
+{
+    <MudAlert Severity="Severity.Info" Class="mb-3">
+        Waiting for Aero Flight (up to 30 seconds). The screens keep their data and live updates meanwhile.
+    </MudAlert>
+}
+
+@if (!_busy && _metadata is { } metadata)
+{
+    <MudAlert Severity="@MetadataSeverity(metadata)" Class="mb-3" ShowCloseIcon="true" CloseIconClicked="@(() => _metadata = null)">
+        <MetadataResultView Result="metadata" />
+    </MudAlert>
+}
+
+@if (!_busy && _flights is { Error: { } error } failed)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-3" ShowCloseIcon="true" CloseIconClicked="@(() => _flights = null)">
+        <div>
+            The flight data was not updated, so the screens keep what they had.
+            @(failed.ErrorCode == "timeout" ? "Aero Flight did not answer within 30 seconds. Live updates continue; try again." : error)
+        </div>
+        @if (failed.ErrorCode is { } errorCode)
+        {
+            <div>Code: <b>@errorCode</b></div>
+        }
+        @if (failed.ErrorCode == "validation_failed")
+        {
+            <div class="mt-1">
+                Aero Flight rejected the request. A flight type FIDS requests (@(failed.FlightTypeCodes is { Count: > 0 } sent ? string.Join(", ", sent) : "none")) must exist in Flight.
+                Check the reasons below; for a flight type that Flight does not know, switch it off on the <a href="admin/flight-types">Flight Types</a> page and request again.
+            </div>
+        }
+        @foreach (var reason in failed.Reasons ?? [])
+        {
+            <div>• @reason</div>
+        }
+        @if (failed.MetadataLists is { Count: > 0 } lists)
+        {
+            <MetadataResultView Result="@(new ReferenceLoadResult(lists.Any(l => l.Loaded), null, lists))" />
+        }
+    </MudAlert>
+}
+else if (!_busy && _flights is { Arrivals: { } arrivals, Departures: { } departures } reload)
+{
+    <MudAlert Severity="@(reload.MetadataRequested && !reload.ReferenceRefreshed ? Severity.Warning : Severity.Success)" Class="mb-3" ShowCloseIcon="true" CloseIconClicked="@(() => _flights = null)">
+        <div>
+            Requested flights of type @(reload.FlightTypeCodes is { Count: > 0 } codes ? string.Join(", ", codes) : "J") dated @reload.From.ToString("d MMM") to @reload.To.ToString("d MMM").
+            @if (!reload.MetadataRequested)
+            {
+                <span>The reference data was not requested.</span>
+            }
+            else if (!reload.ReferenceRefreshed)
+            {
+                <span>The reference data (names) could not be refreshed.</span>
+            }
+        </div>
+        <div>Arrivals: @Describe(arrivals)</div>
+        <div>Departures: @Describe(departures)</div>
+        @if (reload.MetadataLists is { Count: > 0 } lists)
+        {
+            <MetadataResultView Result="@(new ReferenceLoadResult(lists.Any(l => l.Loaded), null, lists))" />
+        }
+    </MudAlert>
+}
+
+<DatasetRequestTimes Datasets="Datasets" />
+
+@code {
+    /// <summary>The dataset types whose last request time is shown.</summary>
+    [Parameter] public IReadOnlyList<string> Datasets { get; set; } = TrackedDatasets.All;
+
+    /// <summary>Called after a request finished, so a grid can read the new data.</summary>
+    [Parameter] public EventCallback OnCompleted { get; set; }
+
+    private readonly CancellationTokenSource _cts = new();
+    private bool _requestingMetadata;
+    private bool _requestingFlights;
+    private bool _alsoMetadata;
+    private ReferenceLoadResult? _metadata;
+    private BoardReloadResult? _flights;
+
+    private bool _busy => _requestingMetadata || _requestingFlights;
+
+    public void Dispose() => _cts.Cancel();
+
+    private async Task RequestMetadataAsync()
+    {
+        var dialog = await DialogService.ShowAsync<RequestMetadataDialog>(
+            "Request metadata", new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
+        var result = await dialog.Result;
+        if (result is not { Canceled: false, Data: List<string> names } || names.Count == 0)
+            return;
+
+        _requestingMetadata = true;
+        _metadata = null;
+        try
+        {
+            _metadata = await Reloader.ReloadMetadataAsync(Tenant.TenantId, names, _cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // The page was left; the request itself goes on.
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to request the metadata: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _requestingMetadata = false;
+        }
+
+        await OnCompleted.InvokeAsync();
+    }
+
+    private async Task RequestFlightsAsync()
+    {
+        _requestingFlights = true;
+        _flights = null;
+        try
+        {
+            _flights = await Reloader.ReloadAsync(Tenant.TenantId, _alsoMetadata, _cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // The page was left; the request itself goes on.
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to request the flight data: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _requestingFlights = false;
+        }
+
+        await OnCompleted.InvokeAsync();
+    }
+
+    private static Severity MetadataSeverity(ReferenceLoadResult result) =>
+        result.Failure is not null || result.Lists is null || result.Lists.All(l => !l.Loaded) ? Severity.Error
+        : result.Lists.Any(l => !l.Loaded) ? Severity.Warning : Severity.Success;
+
+    private static string Describe(BoardReloadCounts counts)
+    {
+        List<string> hidden = [];
+        if (counts.Settled > 0)
+            hidden.Add($"{counts.Settled} landed or departed too long ago");
+        if (counts.OutsideWindow > 0)
+            hidden.Add($"{counts.OutsideWindow} not for today or tomorrow");
+        if (counts.Incomplete > 0)
+            hidden.Add($"{counts.Incomplete} without airline code or flight number");
+        return $"{counts.RowsReceived} received, {counts.OnBoard} on the board now" +
+            (hidden.Count > 0 ? $" (not shown: {string.Join(", ", hidden)})." : ".");
+    }
+}

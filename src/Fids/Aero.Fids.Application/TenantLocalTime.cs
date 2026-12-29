@@ -5,6 +5,10 @@ public static class TenantLocalTime
     public static string Format(DateTimeOffset utc, string tenantTimeZoneId) =>
             TimeZoneInfo.ConvertTime(utc, Resolve(tenantTimeZoneId)).ToString("HH:mm");
 
+    /// <summary>A plain date and time at the tenant, for admin pages: 2026-12-28 14:05.</summary>
+    public static string FormatDateTime(DateTimeOffset utc, string tenantTimeZoneId) =>
+        TimeZoneInfo.ConvertTime(utc, Resolve(tenantTimeZoneId)).ToString("yyyy-MM-dd HH:mm");
+
     public static string? FormatOrNull(DateTimeOffset? utc, string tenantTimeZoneId) =>
         utc is { } value ? Format(value, tenantTimeZoneId) : null;
 
