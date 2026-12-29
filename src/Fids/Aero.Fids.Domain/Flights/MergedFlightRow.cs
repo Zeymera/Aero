@@ -33,7 +33,9 @@ public sealed record MergedFlightRow(
     IReadOnlyList<MergedCodeShare>? ArrivalCodeShares = null,
     IReadOnlyList<MergedCodeShare>? DepartureCodeShares = null,
     string? DepartureBaggageBelts = null,
-    IReadOnlyList<MergedCounterAllocation>? DepartureCounterAllocations = null);
+    IReadOnlyList<MergedCounterAllocation>? DepartureCounterAllocations = null,
+    string? ArrivalFlightTypeCode = null,
+    string? DepartureFlightTypeCode = null);
 
 public sealed record MergedCodeShare(string AirlineCode, string FlightNumber);
 

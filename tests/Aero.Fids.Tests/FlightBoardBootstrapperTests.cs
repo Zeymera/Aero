@@ -147,14 +147,14 @@ public class FlightBoardBootstrapperTests
         Assert.Equal(new DateOnly(2026, 12, 2), filters.StartDate);
         Assert.Equal(new DateOnly(2026, 12, 4), filters.EndDate);
         Assert.Equal("A", filters.Direction);
-        Assert.Equal(["C", "J"], filters.FlightTypeCodes);
+        Assert.Null(filters.FlightTypeCodes);
         Assert.Empty(filters.Statuses!);
         Assert.Empty(filters.Resources!);
         Assert.Equal("Africa/Nairobi", f.Zones.Get(_tenantId));
     }
 
     [Fact]
-    public async Task A_rejected_flight_type_shows_the_error_code_the_reasons_and_the_requested_types()
+    public async Task A_rejected_flight_type_shows_the_error_code_the_reasons_and_the_visible_types()
     {
         var f = new Fixture();
         f.Api.FlightFailure = new DatasetFailure("validation_failed", "Invalid.", false, ["'C' is not a flight type code."]);
@@ -186,9 +186,10 @@ public class FlightBoardBootstrapperTests
         Assert.Single(f.Store.GetAll(_tenantId));
     }
 
-    private static MergedFlightRow Arrival(long id, string? gates = "A1", string? number = "100") => new(
+    private static MergedFlightRow Arrival(long id, string? gates = "A1", string? number = "100", string? type = null) => new(
         id, null, $"ZA{number}", "ZA", number, null, null, new DateOnly(2026, 12, 2), "SKD", null,
-        _now, null, null, null, null, "ZME", null, gates, null, null, null, null, null, null, null, null, null);
+        _now, null, null, null, null, "ZME", null, gates, null, null, null, null, null, null, null, null, null,
+        ArrivalFlightTypeCode: type);
 
     private static MergedFlightRow Departure(long id, string? counters, IReadOnlyList<MergedCounterAllocation>? allocations) => new(
         null, id, $"ZA{id}", null, null, "ZA", id.ToString(), new DateOnly(2026, 12, 2), null, "SKD",
@@ -241,36 +242,52 @@ public class FlightBoardBootstrapperTests
 
     private static Task<BoardReloadResult> Reload(Fixture f) => f.Bootstrapper.ReloadAsync(_tenantId, TestContext.Current.CancellationToken);
 
-    // Flights 100 (a visible type) and 101 (type S) come from different requests: FIDS asks for the visible and the hidden types apart.
-    private static IReadOnlyList<MergedFlightRow> ByType(string direction, IReadOnlyList<string> codes) =>
-        direction != FlightTypes.Arrival ? [] : codes.Contains("S") ? [Arrival(101)] : [Arrival(100)];
+    // Flight 100 is of a visible type (J), flight 101 of type S. One all-types request answers both; the type of each row decides.
+    private static readonly IReadOnlyList<MergedFlightRow> _mixedArrivals = [Arrival(100, type: "J"), Arrival(101, type: "S")];
 
-    [Fact]
-    public async Task The_load_holds_the_flights_of_hidden_types_but_does_not_show_them()
+    private static Fixture Mixed()
     {
         var f = new Fixture();
-        f.Types.Hidden = ["S"];
-        f.Api.RowsForCodes = ByType;
+        f.Api.Rows = direction => direction == FlightTypes.Arrival ? _mixedArrivals : [];
+        return f;
+    }
+
+    [Fact]
+    public async Task The_load_makes_one_request_without_flight_types_and_holds_hidden_flights_without_showing_them()
+    {
+        var f = Mixed();
 
         await f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Arrival, TestContext.Current.CancellationToken);
 
         Assert.Equal([100L], f.Store.GetAll(_tenantId).Select(x => x.FlightId));
-        Assert.True(f.Store.TryGetExisting(_tenantId, FlightTypes.Arrival, 101, out _));
-        Assert.Equal([["C", "J"], ["S"]], f.Api.FlightFilters.Select(x => x.FlightTypeCodes!.ToArray()));
+        Assert.True(f.Store.TryGetExisting(_tenantId, FlightTypes.Arrival, 101, out var held));
+        Assert.Equal("S", held!.FlightTypeCode);
+        Assert.Null(Assert.Single(f.Api.FlightFilters).FlightTypeCodes);
+    }
+
+    [Fact]
+    public async Task A_reload_makes_one_request_per_direction_and_counts_only_the_visible_rows()
+    {
+        var f = Mixed();
+        await f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Arrival, TestContext.Current.CancellationToken);
+        var before = f.Api.FlightRequests;
+
+        var result = await Reload(f);
+
+        Assert.Equal(2, f.Api.FlightRequests - before);
+        Assert.Equal(1, result.Arrivals!.RowsReceived);
+        Assert.Equal(1, result.Arrivals.OnBoard);
     }
 
     [Fact]
     public async Task A_reload_removes_a_held_flight_whose_type_became_hidden_and_brings_it_back_when_visible_again()
     {
-        var f = new Fixture();
-        f.Types.Hidden = ["S"];
-        f.Api.RowsForCodes = ByType;
+        var f = Mixed();
         await f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Arrival, TestContext.Current.CancellationToken);
         Assert.Equal([100L], f.Store.GetAll(_tenantId).Select(x => x.FlightId));
 
         // The mapping table changes: S is visible, C and J are not.
         f.Types.Visible = ["S"];
-        f.Types.Hidden = ["C", "J"];
         var result = await Reload(f);
 
         Assert.Equal([101L], f.Store.GetAll(_tenantId).Select(x => x.FlightId));
@@ -278,18 +295,15 @@ public class FlightBoardBootstrapperTests
         Assert.True(f.Store.TryGetExisting(_tenantId, FlightTypes.Arrival, 100, out _));
 
         f.Types.Visible = ["C", "J"];
-        f.Types.Hidden = ["S"];
         await Reload(f);
 
         Assert.Equal([100L], f.Store.GetAll(_tenantId).Select(x => x.FlightId));
     }
 
     [Fact]
-    public async Task A_reload_that_cannot_read_the_hidden_types_changes_nothing()
+    public async Task A_failed_reload_keeps_the_boards_as_they_were()
     {
-        var f = new Fixture();
-        f.Types.Hidden = ["S"];
-        f.Api.RowsForCodes = ByType;
+        var f = Mixed();
         await f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Arrival, TestContext.Current.CancellationToken);
         f.Api.FlightFailure = new DatasetFailure(DatasetFailureCodes.Timeout, "No answer.", true, []);
 
@@ -297,6 +311,7 @@ public class FlightBoardBootstrapperTests
 
         Assert.NotNull(result.Error);
         Assert.Equal([100L], f.Store.GetAll(_tenantId).Select(x => x.FlightId));
+        Assert.True(f.Store.TryGetExisting(_tenantId, FlightTypes.Arrival, 101, out _));
     }
 
     [Fact]
@@ -546,8 +561,6 @@ public class FlightBoardBootstrapperTests
         public DatasetFailure? MetadataFailure { get; set; }
         // What the flights dataset answers for each direction; one flight (100, at gate A1) unless a test sets its own.
         public Func<string, IReadOnlyList<MergedFlightRow>>? Rows { get; set; }
-        // Like Rows, but by the flight type codes of the request.
-        public Func<string, IReadOnlyList<string>, IReadOnlyList<MergedFlightRow>>? RowsForCodes { get; set; }
         public Action? WhileLoading { get; set; }
         public string TimeZone { get; set; } = "UTC";
         public TaskCompletionSource? Gate { get; set; }
@@ -576,8 +589,7 @@ public class FlightBoardBootstrapperTests
             if (FlightFailure is null)
                 WhileLoading?.Invoke();
             var direction = filters.Direction == "A" ? FlightTypes.Arrival : FlightTypes.Departure;
-            var byCodes = RowsForCodes?.Invoke(direction, filters.FlightTypeCodes ?? []);
-            return Result<T>(FlightFailure, byCodes?.ToList() ?? Rows?.Invoke(direction).ToList() ?? [Arrival(100)]);
+            return Result<T>(FlightFailure, Rows?.Invoke(direction).ToList() ?? [Arrival(100)]);
         }
 
         private DatasetResult<T> Result<T>(DatasetFailure? failure, object data) => failure is null

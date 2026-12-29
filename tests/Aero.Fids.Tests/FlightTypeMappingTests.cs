@@ -22,11 +22,9 @@ namespace Aero.Fids.Tests;
 internal sealed class FakeFlightTypeMappings(params string[] codes) : IFlightTypeMappingRegistry
 {
     public string[] Visible { get; set; } = codes;
-    public string[] Hidden { get; set; } = [];
 
     public Task<IReadOnlyList<string>> GetRequestedCodesAsync(string tenantId, CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>(Visible);
 
-    public Task<IReadOnlyList<string>> GetAllCodesAsync(string tenantId, CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>([.. Visible, .. Hidden]);
 
     public void Invalidate(string tenantId) { }
 }
@@ -157,11 +155,11 @@ public class FlightTypeMappingTests
     }
 
     [Fact]
-    public void The_flights_request_carries_every_requested_type()
+    public void The_flights_request_has_no_flight_type_list_so_Flight_answers_every_type()
     {
-        var filters = FlightDatasetRequests.Flights(FlightTypes.Departure, new DateOnly(2026, 12, 28), ["C", "J"]);
+        var filters = FlightDatasetRequests.Flights(FlightTypes.Departure, new DateOnly(2026, 12, 28));
 
-        Assert.Equal(["C", "J"], filters.FlightTypeCodes);
+        Assert.Null(filters.FlightTypeCodes);
         Assert.Equal("D", filters.Direction);
     }
 
@@ -183,12 +181,8 @@ public class FlightTypeMappingTests
     }
 
     [Fact]
-    public void AllCodes_are_every_type_Flight_lists_and_without_a_list_the_saved_and_requested_ones()
+    public void A_flight_is_visible_when_its_type_is_visible_or_it_has_no_type()
     {
-        FlightTypeInfo[] known = [new("J", "Scheduled Passenger", Category: "P"), new("C", "Charter Passenger", Category: "P"), new("F", "Cargo", Category: "F")];
-
-        Assert.Equal(["C", "F", "J"], FlightTypeSelection.AllCodes([Row("J", true), Row("X", true)], known));
-        Assert.Equal(["J", "X"], FlightTypeSelection.AllCodes([Row("J", true), Row("X", false)], []));
         Assert.True(FlightTypeSelection.IsVisible(null, ["J"]));
         Assert.True(FlightTypeSelection.IsVisible("j", ["J"]));
         Assert.False(FlightTypeSelection.IsVisible("S", ["J"]));

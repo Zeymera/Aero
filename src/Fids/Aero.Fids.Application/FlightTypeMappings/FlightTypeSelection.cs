@@ -5,9 +5,8 @@ using Aero.Fids.Domain.ReferenceData;
 namespace Aero.Fids.Application.FlightTypeMappings;
 
 /// <summary>
-/// Which flight types FIDS requests. A saved row decides for its code. A flight type Flight lists that has no row is requested
-/// when its category is P (passenger). When Flight's list is known, a saved code Flight does not know is left out, because Flight
-/// rejects a request with an unknown flight type code.
+/// Which flight types are visible on boards and screens. A saved row decides for its code. A flight type Flight lists that has no row is
+/// visible when its category is P (passenger). When Flight's list is known, a saved code Flight does not know is left out.
 /// </summary>
 public static class FlightTypeSelection
 {
@@ -19,20 +18,8 @@ public static class FlightTypeSelection
             .Select(t => t.Code)
             .ToList();
 
-        // Never an empty list: Flight reads it as "its default", which would hide that nothing is requested.
+        // Never an empty list: when nothing is switched on, the default type stays visible.
         return codes.Count > 0 ? codes : [FlightTypeDefaults.Fallback];
-    }
-
-    /// <summary>
-    /// The codes to ask Flight for: every flight type Flight lists, so FIDS holds all flights and decides visibility itself. Without a list
-    /// from Flight, the saved codes and the requested ones. Flight rejects unknown codes, so a saved code outside a known list is left out.
-    /// </summary>
-    public static IReadOnlyList<string> AllCodes(IReadOnlyCollection<FlightTypeMapping> rows, IReadOnlyCollection<FlightTypeInfo> known)
-    {
-        var codes = known.Count > 0
-            ? known.Select(k => k.Code.ToUpperInvariant())
-            : rows.Select(r => r.Code.ToUpperInvariant()).Concat(RequestedCodes(rows, known));
-        return [.. codes.Distinct().Order(StringComparer.Ordinal)];
     }
 
     /// <summary>A flight without a flight type code is visible.</summary>

@@ -54,8 +54,7 @@
         @if (failed.ErrorCode == "validation_failed")
         {
             <div class="mt-1">
-                Aero Flight rejected the request. A flight type FIDS requests (@(failed.FlightTypeCodes is { Count: > 0 } sent ? string.Join(", ", sent) : "none")) must exist in Flight.
-                Check the reasons below; for a flight type that Flight does not know, switch it off on the <a href="admin/flight-types">Flight Types</a> page and request again.
+                Aero Flight rejected the request. Check the reasons below.
             </div>
         }
         @foreach (var reason in failed.Reasons ?? [])
@@ -72,7 +71,7 @@ else if (!_busy && _flights is { Arrivals: { } arrivals, Departures: { } departu
 {
     <MudAlert Severity="@(reload.MetadataRequested && !reload.ReferenceRefreshed ? Severity.Warning : Severity.Success)" Class="mb-3" ShowCloseIcon="true" CloseIconClicked="@(() => _flights = null)">
         <div>
-            Requested flights of type @(reload.FlightTypeCodes is { Count: > 0 } codes ? string.Join(", ", codes) : "J") dated @reload.From.ToString("d MMM") to @reload.To.ToString("d MMM").
+            Requested all flights (shown flight types: @(reload.FlightTypeCodes is { Count: > 0 } codes ? string.Join(", ", codes) : "J")) dated @reload.From.ToString("d MMM") to @reload.To.ToString("d MMM").
             @if (!reload.MetadataRequested)
             {
                 <span>The reference data was not requested.</span>

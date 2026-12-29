@@ -5,9 +5,5 @@ public interface IFlightTypeMappingRegistry
 {
     /// <summary>The upper case codes of the flight types that are visible on boards and screens. Never empty.</summary>
     Task<IReadOnlyList<string>> GetRequestedCodesAsync(string tenantId, CancellationToken ct);
-
-    /// <summary>The upper case codes to put in the flights dataset request: all flight types, so hidden ones are held too. Never empty.</summary>
-    Task<IReadOnlyList<string>> GetAllCodesAsync(string tenantId, CancellationToken ct);
-
     void Invalidate(string tenantId);
 }

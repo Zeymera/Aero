@@ -26,7 +26,7 @@ public sealed record BoardReloadCounts(int RowsReceived, int OnBoard, int Settle
 /// <summary>
 /// The outcome of a reload. With an <see cref="Error"/> the boards were left as they were and there are no counts. <see cref="ErrorCode"/> is
 /// the code of the error reply of Flight (or "timeout", "send_failed", "invalid_reply") and <see cref="Reasons"/> its details.
-/// <see cref="FlightTypeCodes"/> are the flight types (J, C, ...) that were requested.
+/// <see cref="FlightTypeCodes"/> are the visible flight types (J, C, ...); every flight is requested and the others are held but not shown.
 /// <see cref="Previous"/> is what the boards held before, so that screens whose flights are gone can be cleared.
 /// </summary>
 public sealed record BoardReloadResult(

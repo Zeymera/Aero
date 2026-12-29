@@ -1,4 +1,8 @@
 @using Aero.Fids.Application.ReferenceData
+@using Aero.Fids.Application.FlightTypeMappings
+@using Aero.Fids.Contracts.Responses
+@using Aero.Fids.Domain
+@using Aero.Fids.Domain.Flights
 @using Aero.Fids.Domain.Boards
 @using Aero.Shared.Application.Tenancy
 @page "/admin/reference-data"
@@ -8,6 +12,8 @@
 @using Aero.Flight.Contracts.Datasets
 @inject IReferenceDataStore ReferenceDataStore
 @inject ITenantContext Tenant
+@inject IFlightTypeMappingService FlightTypeService
+@inject ISnackbar Snackbar
 
 <PageTitle>Reference Data — Aero.Fids</PageTitle>
 
@@ -19,11 +25,11 @@
         </MudText>
     </div>
     <MudTooltip Text="Show what FIDS holds now">
-        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="@(() => StateHasChanged())" />
+        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="RefreshAsync" />
     </MudTooltip>
 </div>
 
-<DataRequestPanel Datasets="MetadataDatasetNames.All" OnCompleted="@(() => InvokeAsync(StateHasChanged))" />
+<DataRequestPanel Datasets="MetadataDatasetNames.All" OnCompleted="@(() => InvokeAsync(RefreshAsync))" />
 
 @if (!ReferenceDataStore.IsLoaded(Tenant.TenantId))
 {
@@ -88,17 +94,54 @@
     <MudTabPanel Text="@($"Arrival belts ({data.ResourcesOf(DisplayClientTypes.ArrivalBelt).Count})")">@ResourceGrid(data.ResourcesOf(DisplayClientTypes.ArrivalBelt))</MudTabPanel>
     <MudTabPanel Text="@($"Departure belts ({data.ResourcesOf(DisplayClientTypes.DepartureBelt).Count})")">@ResourceGrid(data.ResourcesOf(DisplayClientTypes.DepartureBelt))</MudTabPanel>
     <MudTabPanel Text="@($"Park positions ({data.ResourcesOf(DisplayClientTypes.Spot).Count})")">@ResourceGrid(data.ResourcesOf(DisplayClientTypes.Spot))</MudTabPanel>
-    <MudTabPanel Text="@($"Flight types ({data.FlightTypes.Count})")">
-        <MudDataGrid T="FlightTypeInfo" Items="data.FlightTypes" QuickFilter="@(x => Match(x.Code, x.DisplayCode, x.Description, x.Category))"
+    <MudTabPanel Text="@($"Flight types ({_types.Count})")">
+        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-3">
+            A flight type is the IATA service type of a flight, for example <b>J</b> (Scheduled Passenger) or <b>C</b> (Charter Passenger), with a category such as <b>P</b> (passenger).
+            FIDS receives the flights of all types and shows only the types switched on here as <b>Visible</b>. A flight whose type is not visible stays out of the screens, and comes back when its type is made visible.
+            A type that is not listed is visible when its category is <b>P</b>. Changes apply on the next request of flight data; press <b>Request flight data</b> on the Display Clients page to apply them now.
+        </MudAlert>
+        <MudDataGrid T="FlightTypeMappingResponse" Items="_types" QuickFilter="@(x => Match(x.Code, x.Name, x.Category))"
                      SortMode="SortMode.Multiple" Filterable="false" Dense="true" Hover="true" Striped="true" Elevation="1" RowsPerPage="@RowsPerPage">
             <Columns>
                 <PropertyColumn Property="x => x.Code" Title="Code" />
-                <PropertyColumn Property="x => x.DisplayCode" Title="Display code" />
-                <PropertyColumn Property="x => x.Description" Title="Description" />
+                <PropertyColumn Property="x => x.Name" Title="Description" />
                 <PropertyColumn Property="x => x.Category" Title="Category" />
+                <TemplateColumn Title="Visibility" Sortable="false">
+                    <CellTemplate>
+                        <MudSwitch T="bool" Value="@context.Item.Requested" ValueChanged="@(v => ChangeAsync(context.Item, v))" Color="Color.Primary" />
+                    </CellTemplate>
+                </TemplateColumn>
+                <TemplateColumn Title="Setting" Sortable="false">
+                    <CellTemplate>@(context.Item.Saved ? "Saved" : "Default")</CellTemplate>
+                </TemplateColumn>
+                <TemplateColumn Title="" Sortable="false" CellStyle="text-align:right">
+                    <CellTemplate>
+                        @if (context.Item.Saved)
+                        {
+                            <MudTooltip Text="Back to the default">
+                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => ResetAsync(context.Item))" />
+                            </MudTooltip>
+                        }
+                    </CellTemplate>
+                </TemplateColumn>
             </Columns>
-            <PagerContent><MudDataGridPager T="FlightTypeInfo" PageSizeOptions="PageSizes" /></PagerContent>
+            <NoRecordsContent>
+                <MudText Class="pa-4">No flight types yet.</MudText>
+            </NoRecordsContent>
+            <PagerContent><MudDataGridPager T="FlightTypeMappingResponse" PageSizeOptions="PageSizes" /></PagerContent>
         </MudDataGrid>
+        <MudPaper Outlined="true" Class="pa-3 mt-3">
+            <MudText Typo="Typo.subtitle2" Class="mb-2">Add a flight type</MudText>
+            <div class="d-flex align-center" style="gap:12px; flex-wrap:wrap">
+                <MudTextField T="string" @bind-Value="_newCode" Label="Code" MaxLength="10" Immediate="true"
+                              Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:120px" />
+                <MudTextField T="string" @bind-Value="_newName" Label="Name" MaxLength="100" Immediate="true"
+                              Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:260px" />
+                <MudTextField T="string" @bind-Value="_newCategory" Label="Category" MaxLength="10" Immediate="true"
+                              Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:120px" />
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="AddAsync">Add</MudButton>
+            </div>
+        </MudPaper>
     </MudTabPanel>
     <MudTabPanel Text="@($"Check-in classes ({data.CheckinClasses.Count})")">
         <MudDataGrid T="CheckinClassInfo" Items="data.CheckinClasses" QuickFilter="@(x => Match(x.Code, x.Description))"
@@ -119,6 +162,55 @@
     private static int RowsPerPage => Aero.Shared.Contracts.GridDefaults.RowsPerPage;
 
     private string? _search;
+    private IReadOnlyList<FlightTypeMappingResponse> _types = [];
+    private string _newCode = "";
+    private string? _newName;
+    private string? _newCategory = FlightTypeCategories.Passenger;
+
+    protected override Task OnInitializedAsync() => LoadTypesAsync();
+
+    private async Task RefreshAsync()
+    {
+        await LoadTypesAsync();
+    }
+
+    private async Task LoadTypesAsync() => _types = await FlightTypeService.ListAsync(CancellationToken.None);
+
+    private async Task ChangeAsync(FlightTypeMappingResponse type, bool requested)
+    {
+        if (await TrySaveAsync(type.Code, type.Name, type.Category, requested))
+            await LoadTypesAsync();
+    }
+
+    private async Task AddAsync()
+    {
+        if (await TrySaveAsync(_newCode, _newName, _newCategory, true))
+        {
+            _newCode = "";
+            _newName = null;
+            await LoadTypesAsync();
+        }
+    }
+
+    private async Task ResetAsync(FlightTypeMappingResponse type)
+    {
+        await FlightTypeService.DeleteAsync(type.Code, CancellationToken.None);
+        await LoadTypesAsync();
+    }
+
+    private async Task<bool> TrySaveAsync(string code, string? name, string? category, bool requested)
+    {
+        try
+        {
+            await FlightTypeService.SetAsync(code, name, category, requested, CancellationToken.None);
+            return true;
+        }
+        catch (FidsValidationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+            return false;
+        }
+    }
 
     private bool Match(params string?[] fields) =>
         string.IsNullOrWhiteSpace(_search) || fields.Any(f => f?.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase) == true);
