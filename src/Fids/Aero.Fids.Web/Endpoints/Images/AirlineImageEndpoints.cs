@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Aero.Fids.Application.AirlineLogos;
 using Aero.Fids.Domain.Contracts;
@@ -17,8 +18,65 @@ public static class AirlineImageEndpoints
     public static IEndpointRouteBuilder MapAirlineImageEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapGet("/images/airlines/{code}/{size}", ServeAsync);
+        app.MapGet("/images/airlines/{code}", CatalogOfAsync);
+        app.MapGet("/images/airlines", CatalogAsync);
         return app;
     }
+
+    /// <summary>One entry of the catalog. <c>Url</c> is the image address (relative, with <c>?purpose=</c> when there is one); null for a text entry, which has no image.</summary>
+    public sealed record AirlineLogoCatalogItem(
+        string AirlineCode, string Size, string Purpose, string Kind, int Width, int Height,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Url,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DefaultText,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? Texts);
+
+    public sealed record AirlineLogoCatalog(IReadOnlyList<AirlineLogoCatalogItem> Logos);
+
+    private const int _maxCatalogCodes = 100;
+
+    /// <summary>The entries of one airline: size, purpose, kind, size in pixels, the image URL and the texts per language. An airline without entries answers with an empty list.</summary>
+    internal static async Task<IResult> CatalogOfAsync(
+        string code, HttpContext ctx, IAirlineLogoReader reader, ITenantStore tenantStore, CancellationToken ct)
+    {
+        if (!_segmentPattern.IsMatch(code))
+            return Results.NotFound();
+
+        return await BuildCatalogAsync([code], ctx, reader, tenantStore, ct);
+    }
+
+    /// <summary>The entries of the airlines in <c>?codes=KL,TK</c> (at most 100), or of every airline when there is no <c>codes</c>.</summary>
+    internal static async Task<IResult> CatalogAsync(HttpContext ctx, IAirlineLogoReader reader, ITenantStore tenantStore, CancellationToken ct)
+    {
+        var raw = ctx.Request.Query["codes"].ToString();
+        if (string.IsNullOrWhiteSpace(raw))
+            return await BuildCatalogAsync(null, ctx, reader, tenantStore, ct);
+
+        var codes = raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (codes.Length > _maxCatalogCodes || codes.Any(c => !_segmentPattern.IsMatch(c)))
+            return Results.BadRequest();
+
+        return await BuildCatalogAsync(codes, ctx, reader, tenantStore, ct);
+    }
+
+    private static async Task<IResult> BuildCatalogAsync(
+        IReadOnlyCollection<string>? codes, HttpContext ctx, IAirlineLogoReader reader, ITenantStore tenantStore, CancellationToken ct)
+    {
+        var tenantId = await ResolveTenantAsync(ctx, tenantStore, ct);
+        if (tenantId is null || await reader.ListAsync(tenantId, codes, ct) is not { } entries)
+            return Results.NotFound();
+
+        ctx.Response.Headers.CacheControl = "public, max-age=60";
+        var items = entries.Select(e => new AirlineLogoCatalogItem(
+            e.AirlineCode, e.SizeName, e.Purpose, e.IsText ? "text" : "image", e.Width, e.Height,
+            e.IsText ? null : ImageUrl(e), e.IsText ? e.DefaultText : null, e.IsText ? e.Texts : null)).ToList();
+        return Results.Json(new AirlineLogoCatalog(items));
+    }
+
+    // The checksum makes a replaced image a new address.
+    private static string ImageUrl(AirlineLogoCatalogEntry e) =>
+        $"/images/airlines/{Uri.EscapeDataString(e.AirlineCode)}/{Uri.EscapeDataString(e.SizeName)}?"
+        + (e.Purpose.Length > 0 ? $"purpose={Uri.EscapeDataString(e.Purpose)}&" : "")
+        + $"v={e.Checksum[..Math.Min(12, e.Checksum.Length)]}";
 
     /// <summary>
     /// The logo of an airline for a size name and an optional <c>?purpose=</c>: the exact (code, size, purpose) in the FIDS database of the tenant, then (code, size) without purpose, then the old disk folder

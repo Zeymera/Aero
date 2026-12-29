@@ -16,9 +16,10 @@
     <div>
         <MudText Typo="Typo.h5">Airline Logos</MudText>
         <MudText Typo="Typo.body2" Color="Color.Secondary">
-            One image, or a short text, per airline for each place a screen shows it and each purpose. A screen asks for a size name, such as <code>list</code> or <code>counter</code>,
-            at <code>/images/airlines/{code}/{size}</code>, and for a purpose, such as the check-in class of a counter, with <code>?purpose=BUSINESS</code>;
-            an airline without an entry for the purpose gets its normal logo. PNG, JPEG, WebP or SVG, up to @(AirlineLogoRules.MaxFileBytes / 1024 / 1024) MB and
+            One image, or a short text, per airline for each <b>size name</b> and <b>purpose</b>. The size name is where a screen shows the logo (<code>list</code>, <code>counter</code>,
+            <code>gate</code>, <code>arrival-belt</code>, <code>departure-belt</code>), so each place gets the picture size it needs: <code>/images/airlines/{code}/{size name}</code>.
+            The purpose is which passengers or place the entry is for, such as the check-in class of a counter (<code>?purpose=BUSINESS</code>) or a gate code; Normal is the logo for everyone,
+            and an airline without an entry for the purpose gets its normal logo. Screen designs list the entries at <code>/images/airlines/{code}</code>. PNG, JPEG, WebP or SVG, up to @(AirlineLogoRules.MaxFileBytes / 1024 / 1024) MB and
             @(AirlineLogoRules.MaxDimension) × @(AirlineLogoRules.MaxDimension) px. Images are stored as uploaded.
         </MudText>
     </div>

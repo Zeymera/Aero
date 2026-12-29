@@ -10,7 +10,7 @@ public class ScreenSdkTests
     public async Task The_sdk_keeps_the_texts_of_every_language_and_follows_the_server()
     {
         var sdk = Path.Combine(RepositoryRoot.Path, "tests/Aero.Fids.Tests/Sdk");
-        var scripts = new[] { "fids-client.test.js", "route-rotation.test.js" }.Select(f => Path.Combine(sdk, f));
+        var scripts = new[] { "fids-client.test.js", "route-rotation.test.js", "airline-logos.test.js" }.Select(f => Path.Combine(sdk, f));
         var start = new ProcessStartInfo("node", ["--test", "--test-reporter=spec", .. scripts])
         {
             RedirectStandardOutput = true,

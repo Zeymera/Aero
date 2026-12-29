@@ -584,9 +584,39 @@ window.FidsClient = (function () {
         return (language && texts && texts[language]) || item.logoText || '';
     }
 
+    // The address of an airline's logo image: /images/airlines/<code>/<size>, with ?purpose=<purpose> when there is one. size is the name
+    // the airport chose (list, counter, gate, ...); it is 'lg' when left out. options.baseUrl and options.tenant are for a screen that is not
+    // served by the FIDS server itself (a tenant is only needed then); the server answers 404 when there is no logo, so hide the image.
+    function airlineLogo(code, size, purpose, options) {
+        var o = options || {};
+        var query = [];
+        if (purpose) query.push('purpose=' + encodeURIComponent(purpose));
+        if (o.tenant) query.push('tenant=' + encodeURIComponent(o.tenant));
+        return (o.baseUrl || '') + '/images/airlines/' + encodeURIComponent(code || '') + '/' + encodeURIComponent(size || 'lg') +
+            (query.length ? '?' + query.join('&') : '');
+    }
+
+    // The catalog of airline logos, as a promise of the entries [{ airlineCode, size, purpose, kind, width, height, url, defaultText, texts }]:
+    // those of one code ('KL'), of several (['KL', 'TK']) or of every airline (no code). kind is 'image' or 'text'; a text entry has no url.
+    // options.baseUrl and options.tenant as for airlineLogo. A tenant or airline without entries gives [].
+    function airlineLogos(codes, options) {
+        var o = options || {};
+        var list = codes == null ? [] : (Array.isArray(codes) ? codes : [codes]).filter(Boolean);
+        var query = [];
+        var path = '/images/airlines';
+        if (codes != null && list.length === 0) return Promise.resolve([]);
+        if (list.length === 1) path += '/' + encodeURIComponent(list[0]);
+        else if (list.length > 1) query.push('codes=' + list.map(encodeURIComponent).join(','));
+        if (o.tenant) query.push('tenant=' + encodeURIComponent(o.tenant));
+        return fetch((o.baseUrl || '') + path + (query.length ? '?' + query.join('&') : ''), { credentials: 'omit' })
+            .then(function (response) { return response.ok ? response.json() : { logos: [] }; })
+            .then(function (catalog) { return (catalog && catalog.logos) || []; });
+    }
+
     return {
         version: '1', connect: connect, params: params, clock: clock, locale: locale, bankSlice: bankSlice,
         routeAirports: routeAirports, routeAirportAt: routeAirportAt, routeRotation: routeRotation,
-        designators: designators, designatorAt: designatorAt, logoText: logoText
+        designators: designators, designatorAt: designatorAt, logoText: logoText,
+        airlineLogo: airlineLogo, airlineLogos: airlineLogos
     };
 })();

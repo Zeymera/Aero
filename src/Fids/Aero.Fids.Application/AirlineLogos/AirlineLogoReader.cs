@@ -20,7 +20,17 @@ public interface IAirlineLogoReader
     /// the empty purpose. Text entries have no image and are skipped. Null when there is none or the tenant has no FIDS database.
     /// </summary>
     Task<AirlineLogoContent?> FindAsync(string tenantId, string airlineCode, string sizeName, string? purpose, CancellationToken ct);
+
+    /// <summary>
+    /// The entries (without image bytes) of the given airlines, or of every airline when <paramref name="airlineCodes"/> is null, ordered by code, size and purpose.
+    /// Codes that are not usable are ignored. Null when the tenant has no FIDS database.
+    /// </summary>
+    Task<IReadOnlyList<AirlineLogoCatalogEntry>?> ListAsync(string tenantId, IReadOnlyCollection<string>? airlineCodes, CancellationToken ct);
 }
+
+/// <summary>One entry as the catalog lists it. <c>Width</c> and <c>Height</c> are 0 and <c>Checksum</c> empty for a text entry.</summary>
+public sealed record AirlineLogoCatalogEntry(
+    string AirlineCode, string SizeName, string Purpose, bool IsText, int Width, int Height, string Checksum, string? DefaultText, IReadOnlyDictionary<string, string> Texts);
 
 public sealed class AirlineLogoReader(IFidsDbContextFactory dbFactory, ITenantStore tenantStore) : IAirlineLogoReader
 {
@@ -43,6 +53,42 @@ public sealed class AirlineLogoReader(IFidsDbContextFactory dbFactory, ITenantSt
             return exact;
 
         return await FindRowAsync(db, code, size, string.Empty, ct);
+    }
+
+    public async Task<IReadOnlyList<AirlineLogoCatalogEntry>?> ListAsync(string tenantId, IReadOnlyCollection<string>? airlineCodes, CancellationToken ct)
+    {
+        var codes = airlineCodes?.Select(AirlineLogoRules.NormalizeCode).OfType<string>().Distinct().ToList();
+        var tenant = await tenantStore.FindAsync(tenantId, ct);
+        var connectionString = tenant is { IsActive: true } ? tenant.GetSettingValue(TenantInterfaceSettingConst.FidsConnectionStringKey) : null;
+        if (connectionString is null)
+            return null;
+        if (codes is { Count: 0 })
+            return [];
+
+        await using var db = dbFactory.Create(connectionString);
+        var query = db.AirlineLogoSet.AsNoTracking();
+        if (codes is not null)
+            query = query.Where(l => codes.Contains(l.AirlineCode));
+
+        var rows = await query
+            .OrderBy(l => l.AirlineCode).ThenBy(l => l.SizeName).ThenBy(l => l.Purpose)
+            .Select(l => new
+            {
+                l.AirlineCode,
+                l.SizeName,
+                l.Purpose,
+                l.Kind,
+                l.Width,
+                l.Height,
+                l.Checksum,
+                l.DefaultText,
+                Texts = l.Texts.Select(t => new { t.LanguageCode, t.Text }).ToList(),
+            })
+            .ToListAsync(ct);
+
+        return [.. rows.Select(r => new AirlineLogoCatalogEntry(
+            r.AirlineCode, r.SizeName, r.Purpose, r.Kind == Aero.Fids.Domain.AirlineLogos.AirlineLogoKind.Text, r.Width, r.Height, r.Checksum, r.DefaultText,
+            r.Texts.OrderBy(t => t.LanguageCode, StringComparer.Ordinal).ToDictionary(t => t.LanguageCode, t => t.Text)))];
     }
 
     private static Task<AirlineLogoContent?> FindRowAsync(IFidsDbContext db, string code, string size, string purpose, CancellationToken ct) =>

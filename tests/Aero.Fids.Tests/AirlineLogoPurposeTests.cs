@@ -279,6 +279,106 @@ public class AirlineLogoPurposeTests
         return (ctx.Response.StatusCode, ((MemoryStream)ctx.Response.Body).ToArray(), ctx.Response.Headers);
     }
 
+    private static async Task<(int Status, JsonElement Body)> CatalogAsync(Setup s, string? code, string query)
+    {
+        var ctx = new DefaultHttpContext { RequestServices = new ServiceCollection().AddLogging().AddOptions().BuildServiceProvider() };
+        ctx.Response.Body = new MemoryStream();
+        ctx.Request.QueryString = new QueryString(query);
+        var reader = new AirlineLogoReader(s.Factory, s.Store);
+        var result = code is null
+            ? await AirlineImageEndpoints.CatalogAsync(ctx, reader, s.Store, Ct)
+            : await AirlineImageEndpoints.CatalogOfAsync(code, ctx, reader, s.Store, Ct);
+        await result.ExecuteAsync(ctx);
+        var bytes = ((MemoryStream)ctx.Response.Body).ToArray();
+        return (ctx.Response.StatusCode, bytes.Length == 0 ? default : JsonDocument.Parse(bytes).RootElement.Clone());
+    }
+
+    [Fact]
+    public async Task The_catalog_lists_the_entries_of_an_airline_with_size_purpose_kind_texts_and_url()
+    {
+        var s = new Setup();
+        await s.AddLanguagesAsync(_tenantA, "en", "tr");
+        await s.Service().UploadAsync("KLM", "counter", null, Png(20, 6), "a", Ct);
+        await s.Service().UploadAsync("KLM", "counter", "BUSINESS", Png(30, 9), "a", Ct);
+        await s.Service().SaveTextAsync("KLM", "counter", "FIRST", "First", new Dictionary<string, string> { ["tr"] = "Birinci" }, "a", Ct);
+        await s.Service().UploadAsync("TK", "list", null, Png(10, 10), "a", Ct);
+
+        var (status, body) = await CatalogAsync(s, "klm", "?tenant=LTBA");
+
+        Assert.Equal(200, status);
+        var logos = body.GetProperty("logos").EnumerateArray().ToList();
+        Assert.Equal(3, logos.Count);
+        Assert.All(logos, l => Assert.Equal("KLM", l.GetProperty("airlineCode").GetString()));
+        // Ordered by size, then purpose: the normal one first.
+        Assert.Equal(["", "BUSINESS", "FIRST"], logos.Select(l => l.GetProperty("purpose").GetString()));
+        Assert.Equal("image", logos[0].GetProperty("kind").GetString());
+        Assert.Equal(20, logos[0].GetProperty("width").GetInt32());
+        Assert.Equal(6, logos[0].GetProperty("height").GetInt32());
+        Assert.StartsWith("/images/airlines/KLM/counter?v=", logos[0].GetProperty("url").GetString());
+        Assert.StartsWith("/images/airlines/KLM/counter?purpose=BUSINESS&v=", logos[1].GetProperty("url").GetString());
+        Assert.False(logos[0].TryGetProperty("texts", out _));
+        Assert.Equal("text", logos[2].GetProperty("kind").GetString());
+        Assert.False(logos[2].TryGetProperty("url", out _));
+        Assert.Equal("First", logos[2].GetProperty("defaultText").GetString());
+        Assert.Equal("Birinci", logos[2].GetProperty("texts").GetProperty("tr").GetString());
+    }
+
+    [Fact]
+    public async Task The_catalog_url_serves_the_entry_it_names()
+    {
+        var s = new Setup();
+        var business = Png(30, 9);
+        await s.Service().UploadAsync("KLM", "counter", null, Png(20, 6), "a", Ct);
+        await s.Service().UploadAsync("KLM", "counter", "BUSINESS", business, "a", Ct);
+
+        var (_, body) = await CatalogAsync(s, "KLM", "?tenant=LTBA");
+        var url = body.GetProperty("logos")[1].GetProperty("url").GetString()!;
+        var query = url[(url.IndexOf('?') + 1)..];
+
+        Assert.Equal(business, (await ServeAsync(s, "KLM", "counter", "?tenant=LTBA&" + query)).Body);
+    }
+
+    [Fact]
+    public async Task The_catalog_of_an_airline_without_entries_is_an_empty_list()
+    {
+        var s = new Setup();
+        await s.Service().UploadAsync("KLM", "counter", null, Png(20, 6), "a", Ct);
+
+        var (status, body) = await CatalogAsync(s, "TK", "?tenant=LTBA");
+
+        Assert.Equal(200, status);
+        Assert.Equal(0, body.GetProperty("logos").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task The_catalog_takes_codes_in_any_case_lists_several_or_all_and_stays_with_the_tenant()
+    {
+        var s = new Setup();
+        await s.Service().UploadAsync("KLM", "list", null, Png(20, 6), "a", Ct);
+        await s.Service().UploadAsync("TK", "list", null, Png(20, 6), "a", Ct);
+        await s.Service().UploadAsync("DL", "list", null, Png(20, 6), "a", Ct);
+        await using (var other = s.Factory.Create(InMemoryTenantFactory.ConnectionStringOf(_tenantB)))
+            await new AirlineLogoService(other, TimeProvider.System).UploadAsync("PC", "list", null, Png(5, 5), "a", Ct);
+
+        static IEnumerable<string?> Codes(JsonElement body) => body.GetProperty("logos").EnumerateArray().Select(l => l.GetProperty("airlineCode").GetString());
+
+        Assert.Equal(["KLM", "TK"], Codes((await CatalogAsync(s, null, "?tenant=LTBA&codes=tk,klm")).Body));
+        Assert.Equal(["DL", "KLM", "TK"], Codes((await CatalogAsync(s, null, "?tenant=LTBA")).Body));
+        Assert.Equal(["PC"], Codes((await CatalogAsync(s, null, "?tenant=ZZZZ")).Body));
+        Assert.Equal(["KLM"], Codes((await CatalogAsync(s, "Klm", "?tenant=LTBA")).Body));
+    }
+
+    [Fact]
+    public async Task The_catalog_refuses_a_bad_code_or_an_unknown_tenant()
+    {
+        var s = new Setup();
+        await s.Service().UploadAsync("KLM", "list", null, Png(20, 6), "a", Ct);
+
+        Assert.Equal(404, (await CatalogAsync(s, "a b", "?tenant=LTBA")).Status);
+        Assert.Equal(400, (await CatalogAsync(s, null, "?tenant=LTBA&codes=KLM,../x")).Status);
+        Assert.Equal(404, (await CatalogAsync(s, "KLM", "?tenant=NOPE")).Status);
+    }
+
     [Fact]
     public async Task The_endpoint_serves_by_purpose_with_an_etag_per_resolved_row_and_falls_back_to_the_normal_logo()
     {

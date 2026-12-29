@@ -23,7 +23,8 @@
 
         @if (!Replacing)
         {
-            <MudSelect T="string" @bind-Value="_pickedSize" Label="Size name (where the screen shows it)" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3">
+            <MudSelect T="string" @bind-Value="_pickedSize" Label="Size name" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3"
+                       HelperText="Where the screen shows the logo, so each place gets the picture size it needs: list, counter, gate, arrival-belt or departure-belt. Designs ask for it at /images/airlines/{code}/{size name}.">
                 @foreach (var name in AirlineLogoRules.ResourceSizeNames)
                 {
                     <MudSelectItem Value="@name">@name</MudSelectItem>
@@ -34,11 +35,11 @@
             {
                 <MudTextField T="string" @bind-Value="_customSize" Label="Custom size name" MaxLength="@AirlineLogo.MaxSizeNameLength" Variant="Variant.Outlined"
                               Margin="Margin.Dense" Immediate="true" Class="mb-3"
-                              HelperText="Letters, digits, '-' and '_'. Older designs ask for sm, md or lg." />
+                              HelperText="Letters, digits, '-' and '_' (not case sensitive). Older designs ask for sm, md or lg." />
             }
 
             <MudSelect T="string" @bind-Value="_pickedPurpose" Label="Purpose" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3"
-                       HelperText="The normal logo is used for every purpose that has none of its own. Counter screens ask for the purpose of the counter's check-in class (size counter), gate screens for the gate code (size gate).">
+                       HelperText="Which passengers or which place this entry is for. Normal is the logo for everyone, and it is also used for every purpose that has none of its own. A counter's purpose is its check-in class code (size counter, asked as ?purpose=BUSINESS), a gate's purpose is its gate code (size gate).">
                 <MudSelectItem Value="@string.Empty">Normal (no purpose)</MudSelectItem>
                 @foreach (var checkinClass in ClassOptions)
                 {
@@ -53,7 +54,7 @@
             @if (_pickedPurpose == _customKey)
             {
                 <MudTextField T="string" @bind-Value="_customPurpose" Label="Custom purpose" MaxLength="@AirlineLogo.MaxPurposeLength" Variant="Variant.Outlined"
-                              Margin="Margin.Dense" Immediate="true" Class="mb-3" HelperText="Letters, digits, '-' and '_'. Stored in upper case." />
+                              Margin="Margin.Dense" Immediate="true" Class="mb-3" HelperText="Letters, digits, '-' and '_' (not case sensitive; stored in upper case). Designs ask for it as ?purpose=..." />
             }
 
             @if (ReplacesExisting)

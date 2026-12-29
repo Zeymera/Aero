@@ -163,6 +163,96 @@ FidsClient.logoText(item, info);   // the text for info.language from item.logoT
 
 Show the text instead of the logo when it is not empty. Older designs ignore these fields and keep working.
 
+## Airline logos
+
+FIDS does not draw logos itself in your design: it keeps them for the airport and your design asks for them. An airline can have
+several entries, each for a **size name** and a **purpose**.
+
+- **Size name**: where the logo is shown, so that each place gets the picture size it needs. The names are chosen by the airport.
+  The usual ones are `list` (flight lists), `counter`, `gate`, `arrival-belt` and `departure-belt`; older designs use `sm`, `md` and `lg`.
+  The airport can add others. Every size is its own picture (a bigger one for a counter, a smaller one for a gate).
+- **Purpose**: which passengers or which place the entry is for, or empty for the normal logo. A counter's purpose is the code of its
+  check-in class (`BUSINESS`, `FIRST`, `PRIORITY`, ...), a gate's purpose is its gate code, and the airport can make up others. An airline
+  can have a normal logo and, for the same size, a separate logo or text for business class check-in.
+- An entry is **an image** (it has `width` and `height` in pixels) or **a text** (a default text and one text per language code, for
+  example `{ "en": "Business Class Check-in", "tr": "Business Sınıfı Check-in" }`), shown instead of a picture.
+
+Airline codes, size names and purposes are not case sensitive (`kl`, `Counter` and `business` find the same entries).
+
+### The image
+
+```
+/images/airlines/<airline code>/<size name>                      the normal logo of that size
+/images/airlines/<airline code>/<size name>?purpose=BUSINESS     the logo for a purpose
+```
+
+The answer is the image itself. It is looked up in this order, and the first one found is sent:
+
+1. the image of this airline, size and purpose;
+2. the image of this airline and size without a purpose (the normal logo), so asking with a purpose is always safe;
+3. the airport's old logo folder (`<airline code>/<size name>.png`, `.jpg`, `.svg` or `.webp`), when the airport still has one;
+4. nothing: the server answers 404, and the design hides the image (`onerror="this.remove()"`).
+
+A text entry has no image: it is skipped in this order, so the step after it answers. A purpose entry alone is never sent for a request
+without a purpose. If the page is not served by the FIDS server, add `?tenant=<tenant id>` (the SDK function below does this for you).
+
+### Which purpose a counter uses
+
+A counter's logo depends on the check-in class of that counter for the flight. The class comes with the flight data from the Flight
+service, in `departureCounterAllocations` (one `{ code, checkinClassCode }` per allocated counter). FIDS passes it on in the data sets:
+
+- on a `Counter` data set item: `checkinClassCode` and `checkinClassDescription` of that counter (the default class when it has none);
+- on the flight list items: `resources[]` with `kind: "Counter"` has `code`, `checkinClassCode` and `checkinClassDescription`.
+
+For a counter screen, FIDS has already done the lookup: the item carries `logoPurpose` (the purpose an image was found for), `logoText` and
+`logoTexts` (the text, when the entry is a text), all missing when the airport has set nothing. A gate item works the same, with size `gate`
+and the gate code as the purpose. A design that shows a logo somewhere else (a flight list row with counters) asks for
+`/images/airlines/<code>/counter?purpose=<checkinClassCode>` itself; the fallback above gives the normal logo when there is no entry
+for that class.
+
+### `FidsClient.airlineLogo(code, size, purpose, options)`, `FidsClient.airlineLogos(codes, options)`
+
+```js
+FidsClient.airlineLogo('KL', 'counter', 'BUSINESS');   // "/images/airlines/KL/counter?purpose=BUSINESS"
+FidsClient.airlineLogo('KL', 'list');                  // "/images/airlines/KL/list"; size is 'lg' when left out
+
+FidsClient.airlineLogos('KL').then(logos => { ... });          // the entries of one airline
+FidsClient.airlineLogos(['KL', 'TK']).then(logos => { ... });  // of several (up to 100)
+FidsClient.airlineLogos().then(logos => { ... });              // of every airline: fine for a small airport
+```
+
+`airlineLogo` only builds the address; the fallback happens on the server. `airlineLogos` loads the catalog from
+`/images/airlines/<code>`, `/images/airlines?codes=KL,TK` or `/images/airlines` and resolves to an array (empty when there is none):
+
+```json
+[
+  { "airlineCode": "KL", "size": "counter", "purpose": "", "kind": "image", "width": 200, "height": 60,
+    "url": "/images/airlines/KL/counter?v=3f2a9c1b7d4e" },
+  { "airlineCode": "KL", "size": "counter", "purpose": "BUSINESS", "kind": "text", "width": 0, "height": 0,
+    "defaultText": "Business Class Check-in", "texts": { "en": "Business Class Check-in", "tr": "Business Sınıfı Check-in" } }
+]
+```
+
+`kind` is `image` or `text`. An image has `url` (take it as it is: the `v` value changes when the picture is replaced); a text has
+`defaultText` and `texts` by language code and no `url`. The text for a language is `texts[info.language] || defaultText`.
+The catalog lists what the airport uploaded; it does not list the old logo folder. Both functions take `options.baseUrl` and
+`options.tenant` for a page that is not served by the FIDS server.
+
+```js
+// Show the business class logo of the airline at a counter, else its normal one, else its text.
+FidsClient.airlineLogos('KL').then(function (logos) {
+    var counter = logos.filter(function (l) { return l.size === 'counter'; });
+    var wanted = counter.filter(function (l) { return l.purpose === item.checkinClassCode; })[0]
+        || counter.filter(function (l) { return l.purpose === ''; })[0];
+    if (!wanted) return;
+    box.innerHTML = wanted.kind === 'text'
+        ? '<span>' + (wanted.texts[info.language] || wanted.defaultText) + '</span>'   // escape it if your design needs
+        : '<img src="' + wanted.url + '" width="' + wanted.width + '" height="' + wanted.height + '" alt="">';
+});
+```
+
+Older designs do not use any of this and keep working.
+
 ## Messages
 
 | Callback | When | Data |
@@ -226,7 +316,7 @@ Flight `status`: `SCHEDULED`, `BOARDING`, `DEPARTED`, `LANDED`, `CANCELLED`, `DI
 Resource status (gate, counter, belt): `OPEN`, `CLOSED`, `UNKNOWN`, or missing when not known.
 Airline logos: `/images/airlines/<airline>/lg`, as the standard design uses with `airlineName`, for example
 `<img src="/images/airlines/KLM/lg" onerror="this.remove()">`. Which logos and sizes exist depends on the airport's
-logo folder and the logos the airport uploaded, so hide the image when there is none.
+logo folder and the logos the airport uploaded, so hide the image when there is none (see Airline logos above).
 The size is a name the airport chose (`list`, `counter`, `gate`, `arrival-belt`, `departure-belt`, or `sm`, `md`, `lg`). An airport can also
 keep a logo (or a text) for a purpose, for example one for business class check-in: `/images/airlines/KLM/counter?purpose=BUSINESS`.
 Without `purpose`, or when the airline has none for it, you get the normal logo of that size, so asking with a purpose is always safe.
