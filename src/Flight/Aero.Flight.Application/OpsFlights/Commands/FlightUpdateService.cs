@@ -8,6 +8,7 @@ using Aero.Flight.Contracts.Requests.Flights;
 using Aero.Flight.Domain.Metadatas;
 using Aero.Flight.Domain.Ops;
 using Aero.Flight.Domain.Rules;
+using Aero.Flight.Application.OpsFlights.Validators;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -24,7 +25,7 @@ public interface IFlightUpdateService
 
 public sealed class FlightUpdateService(
     IFlightDbContext db, IRuleEngine ruleEngine, IFlightCountryTypeResolver countryTypeResolver, IFlightAutoLinker autoLinker,
-    IResourceAutoCloseService resourceAutoClose, ILogger<FlightUpdateService>? logger = null,
+    IResourceAutoCloseService resourceAutoClose, TimeProvider? clock = null, ILogger<FlightUpdateService>? logger = null,
     IStatusRightsProvider? rightsProvider = null)
     : IFlightUpdateService
 {
@@ -35,6 +36,11 @@ public sealed class FlightUpdateService(
             return new UpdateFlightResult(UpdateFlightOutcome.NotFound, null);
 
         var r = request with { FlightNumber = FlightNumberFormat.Normalize(request.FlightNumber) };
+        if (flight.DepartureFlightId is { } departureId
+            && await db.Query<DepartureFlight>().AsNoTracking().FirstOrDefaultAsync(f => f.Id == departureId, ct) is { } linkedDeparture
+            && FlightTimeRules.Rotation(r.Sta, r.Ata ?? flight.Ata, linkedDeparture.Std, linkedDeparture.Atd) is { } arrivalError)
+            return new UpdateFlightResult(UpdateFlightOutcome.InvalidTimes, null, arrivalError);
+
         var day = await FlightDay.LoadAsync(db, ct);
         var rescheduled = flight.Sta != r.Sta;
         var flightDate = rescheduled ? day.Of(r.Sta) : flight.FlightDate;
@@ -79,6 +85,11 @@ public sealed class FlightUpdateService(
             return new UpdateFlightResult(UpdateFlightOutcome.NotFound, null);
 
         var r = request with { FlightNumber = FlightNumberFormat.Normalize(request.FlightNumber) };
+        if (flight.ArrivalFlightId is { } arrivalId
+            && await db.Query<ArrivalFlight>().AsNoTracking().FirstOrDefaultAsync(f => f.Id == arrivalId, ct) is { } linkedArrival
+            && FlightTimeRules.Rotation(linkedArrival.Sta, linkedArrival.Ata, r.Std, r.Atd ?? flight.Atd) is { } departureError)
+            return new UpdateFlightResult(UpdateFlightOutcome.InvalidTimes, null, departureError);
+
         var day = await FlightDay.LoadAsync(db, ct);
         var rescheduled = flight.Std != r.Std;
         var flightDate = rescheduled ? day.Of(r.Std) : flight.FlightDate;
@@ -119,7 +130,7 @@ public sealed class FlightUpdateService(
     public async Task PatchArrivalAsync(ArrivalFlight flight, ArrivalFlightUpdated message, CancellationToken ct)
     {
         var previousAircraftCode = flight.AircraftCode;
-        flight.ApplyUpdate(message with { StatusCode = KeepAllowedStatus(flight, message.StatusCode) });
+        flight.ApplyUpdate(KeepValidTimes(flight, message with { StatusCode = KeepAllowedStatus(flight, message.StatusCode) }));
         // A patch changes neither the number nor the scheduled time.
         await FinalizeArrivalAsync(flight, previousAircraftCode, () => Task.FromResult(false), ct);
     }
@@ -127,7 +138,7 @@ public sealed class FlightUpdateService(
     public async Task PatchDepartureAsync(DepartureFlight flight, DepartureFlightUpdated message, CancellationToken ct)
     {
         var previousAircraftCode = flight.AircraftCode;
-        flight.ApplyUpdate(message with { FlightStatusCode = KeepAllowedStatus(flight, message.FlightStatusCode) });
+        flight.ApplyUpdate(KeepValidTimes(flight, message with { FlightStatusCode = KeepAllowedStatus(flight, message.FlightStatusCode) }));
         // A patch changes neither the number nor the scheduled time.
         await FinalizeDepartureAsync(flight, previousAircraftCode, () => Task.FromResult(false), ct);
     }
@@ -159,6 +170,27 @@ public sealed class FlightUpdateService(
         return true;
     }
 
+    // A message whose times break a time rule loses those times; its other fields still apply.
+    private ArrivalFlightUpdated KeepValidTimes(ArrivalFlight flight, ArrivalFlightUpdated m)
+    {
+        var errors = FlightTimeRules.Arrival(flight.TouchDown, m.Ata ?? flight.Ata, m.OnBlock ?? flight.OnBlock, Now);
+        if (errors.Count == 0)
+            return m;
+
+        logger?.LogWarning("Arrival {Flight}: times of an update ignored: {Errors}", flight.FlightNumber, string.Join(" ", errors));
+        return m with { Ata = null, OnBlock = null };
+    }
+
+    private DepartureFlightUpdated KeepValidTimes(DepartureFlight flight, DepartureFlightUpdated m)
+    {
+        var errors = FlightTimeRules.Departure(m.OffBlock ?? flight.OffBlock, m.Atd ?? flight.Atd, flight.TakeOff, Now);
+        if (errors.Count == 0)
+            return m;
+
+        logger?.LogWarning("Departure {Flight}: times of an update ignored: {Errors}", flight.FlightNumber, string.Join(" ", errors));
+        return m with { Atd = null, OffBlock = null };
+    }
+
     // A message never bills or unbills a flight and cannot make a change the status table forbids. The change is dropped
     // with a warning and the rest of the message still applies.
     private string? KeepAllowedStatus(OpsFlight flight, string? status)
@@ -183,4 +215,5 @@ public sealed class FlightUpdateService(
     private async Task<StatusRights> RightsAsync(CancellationToken ct) =>
         rightsProvider is null ? StatusRights.None : await rightsProvider.GetAsync(ct);
 
+    private DateTimeOffset Now => (clock ?? TimeProvider.System).GetUtcNow();
 }

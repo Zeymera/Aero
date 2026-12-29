@@ -1,11 +1,12 @@
 using Aero.Flight.Application.Interfaces;
 using Aero.Flight.Domain.Ops;
+using Aero.Flight.Application.OpsFlights.Validators;
 using Aero.Shared.Application;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aero.Flight.Application.OpsFlights.Commands;
 
-public enum LinkFlightsResult { Success, ArrivalNotFound, DepartureNotFound, ArrivalAlreadyLinked, DepartureAlreadyLinked }
+public enum LinkFlightsResult { Success, ArrivalNotFound, DepartureNotFound, ArrivalAlreadyLinked, DepartureAlreadyLinked, DepartureNotAfterArrival }
 
 public sealed record LinkFlightsCommand(long ArrivalId, long DepartureId);
 
@@ -29,6 +30,9 @@ public sealed class LinkFlightsCommandHandler(IFlightDbContext db) : ICommandHan
             return LinkFlightsResult.ArrivalAlreadyLinked;
         if (departure.ArrivalFlightId is not null)
             return LinkFlightsResult.DepartureAlreadyLinked;
+
+        if (FlightTimeRules.Rotation(arrival.Sta, arrival.Ata, departure.Std, departure.Atd) is not null)
+            return LinkFlightsResult.DepartureNotAfterArrival;
 
         arrival.LinkDepartureFlight(departure.Id);
         departure.LinkArrivalFlight(arrival.Id);

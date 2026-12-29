@@ -3,7 +3,7 @@
 <div @ondblclick="@(() => OnDoubleClick.InvokeAsync())">
     <MudTextField T="string" Value="@_text" ValueChanged="OnTextChangedAsync" Label="@Label" Placeholder="HH:mm"
                   Mask="@TimeInputMask.Mask" Clearable="@Clearable" Disabled="@Disabled" Required="@Required"
-                  Immediate="true" Margin="@Margin" Variant="@Variant" Style="@Style" Error="@_hasError" />
+                  Immediate="true" Margin="@Margin" Variant="@Variant" Style="@Style" Error="@(_hasError || !string.IsNullOrEmpty(ErrorText))" ErrorText="@ErrorText" />
 </div>
 
 @code {
@@ -39,6 +39,9 @@
 
     [Parameter]
     public string? Style { get; set; }
+
+    [Parameter]
+    public string? ErrorText { get; set; }
 
     private string _text = "";
     private bool _hasError;

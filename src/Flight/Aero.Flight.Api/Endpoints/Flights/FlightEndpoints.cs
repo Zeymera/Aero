@@ -142,6 +142,7 @@ public static class FlightEndpoints
             {
                 UpdateFlightOutcome.NotFound => ApiResult.NotFound(ctx, "FLIGHT_NOT_FOUND", $"Arrival flight {id} not found."),
                 UpdateFlightOutcome.UnknownAirline => ApiResult.BadRequest(ctx, "UNKNOWN_AIRLINE", "The airline is not in the airline list."),
+                UpdateFlightOutcome.InvalidTimes => ApiResult.BadRequest(ctx, "INVALID_FLIGHT_TIMES", result.Message ?? "The times of the flight do not fit together."),
                 UpdateFlightOutcome.DuplicateFlight => ApiResult.Conflict(ctx, "DUPLICATE_FLIGHT",
                     DuplicateMessage("An arrival")),
                 _ => ApiResult.Ok(ctx, result.Flight!),
@@ -165,6 +166,7 @@ public static class FlightEndpoints
             {
                 UpdateFlightOutcome.NotFound => ApiResult.NotFound(ctx, "FLIGHT_NOT_FOUND", $"Departure flight {id} not found."),
                 UpdateFlightOutcome.UnknownAirline => ApiResult.BadRequest(ctx, "UNKNOWN_AIRLINE", "The airline is not in the airline list."),
+                UpdateFlightOutcome.InvalidTimes => ApiResult.BadRequest(ctx, "INVALID_FLIGHT_TIMES", result.Message ?? "The times of the flight do not fit together."),
                 UpdateFlightOutcome.DuplicateFlight => ApiResult.Conflict(ctx, "DUPLICATE_FLIGHT",
                     DuplicateMessage("A departure")),
                 _ => ApiResult.Ok(ctx, result.Flight!),
@@ -235,6 +237,7 @@ public static class FlightEndpoints
                 LinkFlightsResult.ArrivalNotFound => ApiResult.NotFound(ctx, "FLIGHT_NOT_FOUND", $"Arrival flight {id} not found."),
                 LinkFlightsResult.DepartureNotFound => ApiResult.NotFound(ctx, "FLIGHT_NOT_FOUND", $"Departure flight {request.OtherFlightId} not found."),
                 LinkFlightsResult.ArrivalAlreadyLinked => ApiResult.Conflict(ctx, "FLIGHT_ALREADY_LINKED", $"Arrival flight {id} is already linked. Unlink it first."),
+                LinkFlightsResult.DepartureNotAfterArrival => ApiResult.BadRequest(ctx, "INVALID_FLIGHT_TIMES", "The departure must be after the arrival."),
                 _ => ApiResult.Conflict(ctx, "FLIGHT_ALREADY_LINKED", $"Departure flight {request.OtherFlightId} is already linked. Unlink it first."),
             };
         }).RequireAuthorization(FlightPermissions.FlightUpdate);
@@ -253,6 +256,7 @@ public static class FlightEndpoints
                 LinkFlightsResult.ArrivalNotFound => ApiResult.NotFound(ctx, "FLIGHT_NOT_FOUND", $"Arrival flight {request.OtherFlightId} not found."),
                 LinkFlightsResult.DepartureNotFound => ApiResult.NotFound(ctx, "FLIGHT_NOT_FOUND", $"Departure flight {id} not found."),
                 LinkFlightsResult.ArrivalAlreadyLinked => ApiResult.Conflict(ctx, "FLIGHT_ALREADY_LINKED", $"Arrival flight {request.OtherFlightId} is already linked. Unlink it first."),
+                LinkFlightsResult.DepartureNotAfterArrival => ApiResult.BadRequest(ctx, "INVALID_FLIGHT_TIMES", "The departure must be after the arrival."),
                 _ => ApiResult.Conflict(ctx, "FLIGHT_ALREADY_LINKED", $"Departure flight {id} is already linked. Unlink it first."),
             };
         }).RequireAuthorization(FlightPermissions.FlightUpdate);

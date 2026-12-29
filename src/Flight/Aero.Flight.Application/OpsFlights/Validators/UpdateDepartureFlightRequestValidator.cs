@@ -5,8 +5,14 @@ namespace Aero.Flight.Application.OpsFlights.Validators;
 
 public sealed class UpdateDepartureFlightRequestValidator : AbstractValidator<UpdateDepartureFlightRequest>
 {
-    public UpdateDepartureFlightRequestValidator()
+    public UpdateDepartureFlightRequestValidator(TimeProvider? clock = null)
     {
+        clock ??= TimeProvider.System;
+        RuleFor(x => x).Custom((x, context) =>
+        {
+            foreach (var error in FlightTimeRules.Departure(x.OffBlock, x.Atd, x.TakeOff, clock.GetUtcNow()))
+                context.AddFailure(nameof(x.Atd), error);
+        });
         RuleFor(x => x.DestinationAirportCode).NotEmpty().When(x => string.IsNullOrWhiteSpace(x.NextAirportCode))
             .WithMessage("Give the final destination or the next airport.").MaximumLength(4);
         RuleFor(x => x.NextAirportCode).MaximumLength(4);

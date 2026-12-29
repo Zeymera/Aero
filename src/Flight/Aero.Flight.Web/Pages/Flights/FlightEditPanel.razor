@@ -155,7 +155,7 @@ else
                             <MudItem xs="12" md="3"><MudDatePicker @bind-Date="_model.EtaDate" Label="ETA Date" Disabled="@IsLocked" DateFormat="@_dateFormat" /></MudItem>
                             <MudItem xs="12" md="3"><TimeMaskTextField Time="_model.EtaTime" TimeChanged="OnEtaTimeChanged" Label="ETA Time" Disabled="@IsLocked" /></MudItem>
                             <MudItem xs="12" md="3"><MudDatePicker @bind-Date="_model.AtaDate" Label="ATA Date" Disabled="@IsLocked" DateFormat="@_dateFormat" /></MudItem>
-                            <MudItem xs="12" md="3"><TimeMaskTextField @bind-Time="_model.AtaTime" Label="ATA Time" Disabled="@IsLocked" /></MudItem>
+                            <MudItem xs="12" md="3"><TimeMaskTextField @bind-Time="_model.AtaTime" Label="ATA Time" Disabled="@IsLocked" ErrorText="@AtaError" /></MudItem>
                             <MudItem xs="12" md="3"><MudDatePicker @bind-Date="_model.OnBlockDate" Label="On Block Date" Disabled="@IsLocked" DateFormat="@_dateFormat" /></MudItem>
                             <MudItem xs="12" md="3"><TimeMaskTextField @bind-Time="_model.OnBlockTime" Label="On Block Time" Disabled="@IsLocked" /></MudItem>
                         }
