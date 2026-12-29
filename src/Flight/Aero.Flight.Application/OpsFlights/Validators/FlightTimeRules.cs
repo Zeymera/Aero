@@ -4,14 +4,11 @@ public static class FlightTimeRules
 {
     public static readonly TimeSpan FutureTolerance = TimeSpan.FromMinutes(5);
 
-    public const string AtaRequired = "Actual arrival time is required when touchdown or on block is set.";
     public const string AtdRequired = "Actual departure time is required when take-off is set.";
 
     public static IReadOnlyList<string> Arrival(DateTimeOffset? touchDown, DateTimeOffset? ata, DateTimeOffset? onBlock, DateTimeOffset now)
     {
         var errors = new List<string>();
-        if (ata is null && (touchDown is not null || onBlock is not null))
-            errors.Add(AtaRequired);
         if (touchDown is { } td && onBlock is { } ob && ob < td)
             errors.Add("On block cannot be before touchdown.");
         if (ata is { } a && onBlock is { } ob2 && ob2 < a)

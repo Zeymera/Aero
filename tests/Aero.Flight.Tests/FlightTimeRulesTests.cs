@@ -39,10 +39,10 @@ public class FlightTimeRulesTests
     }
 
     [Fact]
-    public void Arrival_on_block_or_touchdown_needs_the_actual_arrival_time()
+    public void Arrival_on_block_or_touchdown_does_not_need_the_actual_arrival_time()
     {
-        Assert.Equal([FlightTimeRules.AtaRequired], FlightTimeRules.Arrival(null, null, _past, _now));
-        Assert.Equal([FlightTimeRules.AtaRequired], FlightTimeRules.Arrival(_past, null, null, _now));
+        Assert.Empty(FlightTimeRules.Arrival(null, null, _past, _now));
+        Assert.Empty(FlightTimeRules.Arrival(_past, null, null, _now));
         Assert.Empty(FlightTimeRules.Arrival(null, null, null, _now));
         Assert.Empty(FlightTimeRules.Arrival(_past, _past, _past.AddMinutes(5), _now));
     }
@@ -55,25 +55,22 @@ public class FlightTimeRulesTests
     }
 
     [Fact]
-    public void The_arrival_validator_puts_the_missing_ata_on_the_ata_field()
+    public void The_arrival_validator_accepts_on_block_without_ata()
     {
         var request = new UpdateArrivalFlightRequest(_past, "LHR", "J", "TK 100", "SKD", OnBlock: _past);
 
-        var result = new UpdateArrivalFlightRequestValidator(new FixedClock(_now)).Validate(request);
-
-        var error = Assert.Single(result.Errors);
-        Assert.Equal((nameof(request.Ata), FlightTimeRules.AtaRequired), (error.PropertyName, error.ErrorMessage));
+        Assert.True(new UpdateArrivalFlightRequestValidator(new FixedClock(_now)).Validate(request).IsValid);
     }
 
     [Fact]
-    public async Task An_inbound_on_block_without_ata_is_dropped_and_the_rest_applies()
+    public async Task An_inbound_on_block_without_ata_is_applied()
     {
-        await using var db = await ContextAsync(nameof(An_inbound_on_block_without_ata_is_dropped_and_the_rest_applies));
+        await using var db = await ContextAsync(nameof(An_inbound_on_block_without_ata_is_applied));
         var (_, flight) = await Creation(db).CreateArrivalAsync(new ArrivalFlightCreationInput("TK", "100", _past, "LHR"), Ct);
 
         await Update(db).PatchArrivalAsync(flight!, new ArrivalFlightUpdated("TK 100", _past, OnBlock: _past.AddMinutes(5), PaxTotal: 80), Ct);
 
-        Assert.Null(flight!.OnBlock);
+        Assert.Equal(_past.AddMinutes(5), flight!.OnBlock);
         Assert.Equal(80, flight.LoadInfo.PaxTotal);
     }
 

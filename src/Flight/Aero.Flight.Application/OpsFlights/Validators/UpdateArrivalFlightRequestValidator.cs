@@ -11,7 +11,7 @@ public sealed class UpdateArrivalFlightRequestValidator : AbstractValidator<Upda
         RuleFor(x => x).Custom((x, context) =>
         {
             foreach (var error in FlightTimeRules.Arrival(x.TouchDown, x.Ata, x.OnBlock, clock.GetUtcNow()))
-                context.AddFailure(error == FlightTimeRules.AtaRequired ? nameof(x.Ata) : nameof(x.OnBlock), error);
+                context.AddFailure(nameof(x.OnBlock), error);
         });
         RuleFor(x => x.OriginAirportCode).NotEmpty().When(x => string.IsNullOrWhiteSpace(x.PreviousAirportCode))
             .WithMessage("Give the origin or the previous airport.").MaximumLength(4);

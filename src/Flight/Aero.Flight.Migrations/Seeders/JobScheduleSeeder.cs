@@ -16,6 +16,8 @@ internal sealed partial class JobScheduleSeeder(AeroFlightDbContext db, ILogger<
         await EnsureAsync("InboxProcessorJob", null, 2, ct);
         await EnsureAsync("MessageCleanupJob", null, 3600, ct);
         await EnsureAsync("SeasonalFlightScheduleProcessorJob", "0 30 1 * * ?", null, ct);
+        // Does nothing unless the tenant switches SmallAirport.Enabled on.
+        await EnsureAsync("SmallAirportFlightJob", null, 60, ct);
     }
 
     private async Task RenameLegacyAsync(string oldName, string newName, CancellationToken ct)

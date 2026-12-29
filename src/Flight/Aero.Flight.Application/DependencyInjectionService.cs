@@ -1,3 +1,4 @@
+using Aero.Flight.Application.SmallAirport;
 using Aero.Flight.Application.Datasets;
 using Aero.Flight.Application.DependencyInjections;
 using Aero.Flight.Application.Interfaces;
@@ -206,6 +207,7 @@ public static class DependencyInjectionService
     {
         services.AddScoped<IResourceDefaultStatusResolver, ResourceDefaultStatusResolver>();
         services.AddScoped<IResourceAutoCloseService, ResourceAutoCloseService>();
+        services.AddScoped<SmallAirportFlightProcessor>();
 
         services.AddFlightResourceCrud<OpsArrivalGate, ArrivalGateResourceFactory>();
         services.AddFlightResourceCrud<OpsDepartureGate, DepartureGateResourceFactory>();

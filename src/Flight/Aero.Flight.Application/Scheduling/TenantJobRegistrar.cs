@@ -21,6 +21,7 @@ internal sealed class TenantJobRegistrar(
         [nameof(InboxProcessorJob)] = typeof(InboxProcessorJob),
         [nameof(MessageCleanupJob)] = typeof(MessageCleanupJob),
         [nameof(SeasonalFlightScheduleProcessorJob)] = typeof(SeasonalFlightScheduleProcessorJob),
+        [nameof(SmallAirportFlightJob)] = typeof(SmallAirportFlightJob),
     };
 
     public async Task StartAsync(CancellationToken ct)

@@ -3,6 +3,8 @@ using Aero.Flight.Application.OpsFlights.InboundProcessors;
 using Aero.Flight.Application.OpsFlights.Queries;
 using Aero.Flight.Application.OpsFlights.Resources;
 using Aero.Flight.Application.Rules;
+using Aero.Flight.Application.SmallAirport;
+using Aero.Shared.Application.Managers;
 using Aero.Flight.Contracts.Inbound;
 using Aero.Flight.Contracts.Requests.Flights;
 using Aero.Flight.Domain.Metadatas;
@@ -26,7 +28,7 @@ public interface IFlightUpdateService
 public sealed class FlightUpdateService(
     IFlightDbContext db, IRuleEngine ruleEngine, IFlightCountryTypeResolver countryTypeResolver, IFlightAutoLinker autoLinker,
     IResourceAutoCloseService resourceAutoClose, TimeProvider? clock = null, ILogger<FlightUpdateService>? logger = null,
-    IStatusRightsProvider? rightsProvider = null)
+    IStatusRightsProvider? rightsProvider = null, IAeroConfigManager? config = null)
     : IFlightUpdateService
 {
     public async Task<UpdateFlightResult> ReplaceArrivalAsync(long id, UpdateArrivalFlightRequest request, CancellationToken ct)
@@ -71,6 +73,7 @@ public sealed class FlightUpdateService(
         if (r.TouchDown is { } touchDown) flight.RecordTouchDown(touchDown);
         if (r.Ata is { } ata) flight.RecordAta(ata);
         if (r.OnBlock is { } onBlock) flight.RecordOnBlock(onBlock);
+        SmallAirportRules.FillTouchdown(flight, await SmallAirportSettings.LoadAsync(config, ct));
 
         if (!await FinalizeArrivalAsync(flight, previousAircraftCode, IsTaken, ct))
             return new UpdateFlightResult(UpdateFlightOutcome.DuplicateFlight, null);
@@ -131,6 +134,7 @@ public sealed class FlightUpdateService(
     {
         var previousAircraftCode = flight.AircraftCode;
         flight.ApplyUpdate(KeepValidTimes(flight, message with { StatusCode = KeepAllowedStatus(flight, message.StatusCode) }));
+        SmallAirportRules.FillTouchdown(flight, await SmallAirportSettings.LoadAsync(config, ct));
         // A patch changes neither the number nor the scheduled time.
         await FinalizeArrivalAsync(flight, previousAircraftCode, () => Task.FromResult(false), ct);
     }

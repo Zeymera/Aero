@@ -66,3 +66,7 @@ A forbidden change answers `409 FLIGHT_STATUS_NOT_ALLOWED` with the allowed next
 ## Flight Web
 
 The status picker (flight detail panel) and the status cell of the movements grid list only the statuses the user may pick for that flight and direction, plus the current one. INV is listed only with `flight.invoice`. A user without `flight.update` sees the status as a label, not a picker.
+
+## Time rules
+
+`FlightTimeRules` checks the actual times of a flight when it is saved: on block is not before touchdown, nothing is more than 5 minutes in the future, a departure's ATD is not before off block and take-off is not before ATD (and take-off needs an ATD). Touchdown and on block do not need an ATA; the earlier rule that required an ATA was removed. The rules are the same whether or not small airport mode is on. In that mode touchdown, ATD and the statuses can also be set by the system; see `docs/small-airport-mode.md`.
