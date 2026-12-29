@@ -266,6 +266,13 @@ public sealed class FlightBoardBootstrapper(
         IEnumerable<FidsResource> Resources(string kind, string displayType, string? codes) =>
             ResourceCodeList.Parse(codes, reference.ResourcesOf(displayType)).Select(code => new FidsResource(kind, code, null, null));
 
+        // Each allocation has its own class. A row from a Flight without the per-counter list gives the merged string: the counters then have no class here.
+        IEnumerable<FidsResource> Counters(MergedFlightRow r) => r.DepartureCounterAllocations is { } allocations
+            ? allocations.Where(a => !string.IsNullOrWhiteSpace(a.Code))
+                .Select(a => new FidsResource(ResourceKinds.Counter, a.Code, null, null,
+                    CheckinClassCode: string.IsNullOrWhiteSpace(a.CheckinClassCode) ? null : a.CheckinClassCode.Trim()))
+            : Resources(ResourceKinds.Counter, DisplayClientTypes.Counter, r.DepartureCounters);
+
         return new FidsFlight(
             id.Value,
             flightType,
@@ -286,7 +293,7 @@ public sealed class FlightBoardBootstrapper(
                 .. Resources(ResourceKinds.Gate, DisplayClientTypes.Gate, isArrival ? row.ArrivalGates : row.DepartureGates),
                 .. Resources(ResourceKinds.Belt, isArrival ? DisplayClientTypes.ArrivalBelt : DisplayClientTypes.DepartureBelt,
                     isArrival ? row.ArrivalBaggageBelts : row.DepartureBaggageBelts),
-                .. Resources(ResourceKinds.Counter, DisplayClientTypes.Counter, isArrival ? null : row.DepartureCounters),
+                .. (isArrival ? [] : Counters(row)),
                 .. Resources(ResourceKinds.Spot, DisplayClientTypes.Spot, isArrival ? row.ArrivalParkPositions : row.DepartureParkPositions),
             ],
             RouteViaAirportCode: isArrival ? row.PreviousAirportCode : row.NextAirportCode);

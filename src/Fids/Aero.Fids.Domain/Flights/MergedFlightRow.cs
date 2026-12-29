@@ -32,6 +32,10 @@ public sealed record MergedFlightRow(
     string? NextAirportCode = null,
     IReadOnlyList<MergedCodeShare>? ArrivalCodeShares = null,
     IReadOnlyList<MergedCodeShare>? DepartureCodeShares = null,
-    string? DepartureBaggageBelts = null);
+    string? DepartureBaggageBelts = null,
+    IReadOnlyList<MergedCounterAllocation>? DepartureCounterAllocations = null);
 
 public sealed record MergedCodeShare(string AirlineCode, string FlightNumber);
+
+// One counter allocation of the departure: its code and the check-in class set on it (null when none; matched to the checkinclasses list by code).
+public sealed record MergedCounterAllocation(string Code, string? CheckinClassCode);

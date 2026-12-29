@@ -215,4 +215,15 @@ public class CheckinClassTests
 
         Assert.DoesNotContain("checkinClass", json, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void A_flights_row_reads_the_counter_allocations_and_an_older_row_without_them_still_reads()
+    {
+        var row = JsonSerializer.Deserialize<MergedFlightRow>(
+            """{"departureId":5,"flightCode":"ZA5","flightDate":"2026-12-02","departureCounters":"1-2","departureCounterAllocations":[{"code":"1","checkinClassCode":"BUSINESS"},{"code":"2","checkinClassCode":null}]}""", _web)!;
+        Assert.Equal([("1", "BUSINESS"), ("2", null)], row.DepartureCounterAllocations!.Select(a => (a.Code, a.CheckinClassCode)));
+
+        var older = JsonSerializer.Deserialize<MergedFlightRow>("""{"departureId":5,"flightCode":"ZA5","flightDate":"2026-12-02","departureCounters":"1-2"}""", _web)!;
+        Assert.Null(older.DepartureCounterAllocations);
+    }
 }

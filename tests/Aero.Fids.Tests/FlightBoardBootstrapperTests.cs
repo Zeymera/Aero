@@ -189,6 +189,47 @@ public class FlightBoardBootstrapperTests
         id, null, $"ZA{number}", "ZA", number, null, null, new DateOnly(2026, 12, 2), "SKD", null,
         _now, null, null, null, null, "ZME", null, gates, null, null, null, null, null, null, null, null, null);
 
+    private static MergedFlightRow Departure(long id, string? counters, IReadOnlyList<MergedCounterAllocation>? allocations) => new(
+        null, id, $"ZA{id}", null, null, "ZA", id.ToString(), new DateOnly(2026, 12, 2), null, "SKD",
+        null, null, _now, null, null, null, "ZME", null, null, null, null, null, null, null, counters, null, null,
+        DepartureCounterAllocations: allocations);
+
+    private static async Task<FidsFlight> LoadedDeparture(MergedFlightRow row)
+    {
+        var f = new Fixture();
+        f.Api.Rows = type => type == FlightTypes.Departure ? [row] : [];
+        await f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Departure, TestContext.Current.CancellationToken);
+        return Assert.Single(f.Store.GetAll(_tenantId));
+    }
+
+    [Fact]
+    public async Task Each_counter_of_a_departure_gets_its_own_class_and_the_default_when_it_has_none()
+    {
+        var flight = await LoadedDeparture(Departure(200, "1-3",
+            [new("1", "BUSINESS"), new("2", null), new("3", "GHOST")]));
+
+        Assert.Equal(
+            [("1", "BUSINESS", "Business"), ("2", "NORMAL", "Normal"), ("3", "GHOST", null)],
+            flight.Resources.Where(r => r.Kind == ResourceKinds.Counter).Select(r => (r.Code, r.CheckinClassCode, r.CheckinClassDescription)));
+    }
+
+    [Fact]
+    public async Task A_departure_row_without_the_allocation_list_still_gives_its_counters_with_the_default_class()
+    {
+        var flight = await LoadedDeparture(Departure(201, "7", null));
+
+        var counter = Assert.Single(flight.Resources, r => r.Kind == ResourceKinds.Counter);
+        Assert.Equal(("7", "NORMAL"), (counter.Code, counter.CheckinClassCode));
+    }
+
+    [Fact]
+    public async Task A_departure_row_with_an_empty_allocation_list_has_no_counters()
+    {
+        var flight = await LoadedDeparture(Departure(202, "1-2", []));
+
+        Assert.DoesNotContain(flight.Resources, r => r.Kind == ResourceKinds.Counter);
+    }
+
     private static async Task<Fixture> Loaded(params MergedFlightRow[] arrivals)
     {
         var f = new Fixture();
@@ -463,7 +504,8 @@ public class FlightBoardBootstrapperTests
                 return Result<T>(MetadataFailure, new ReferenceDatasetData(
                     [new AirportInfo("ZME", "ZME", "ZZME", "Zeta East", "Zeta East", "ZZ")],
                     [new AirlineInfo("ZA", "ZA", "ZTA", "ZETA AIR", "Zeta Air")],
-                    [new CountryInfo("ZZ", "Zetaland")], [], [], [], [], [], []));
+                    [new CountryInfo("ZZ", "Zetaland")], [], [], [], [], [], [], null,
+                    [new CheckinClassInfo("NORMAL", "Normal", true, 10), new CheckinClassInfo("BUSINESS", "Business", false, 20)]));
             }
 
             Interlocked.Increment(ref _flightRequests);
