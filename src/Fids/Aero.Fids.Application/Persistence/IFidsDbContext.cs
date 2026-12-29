@@ -1,3 +1,4 @@
+using Aero.Fids.Domain.AirlineLogos;
 using Aero.Fids.Domain.Boards;
 using Aero.Fids.Domain.Flights;
 using Aero.Fids.Domain.ScreenDesigns;
@@ -11,6 +12,7 @@ namespace Aero.Fids.Application.Persistence;
 public interface IFidsDbContext : IDataStoreContext, IDisposable, IAsyncDisposable
 {
     DbSet<DisplayClient> DisplayClientSet { get; }
+    DbSet<DisplayClientGroup> DisplayClientGroupSet { get; }
     DbSet<FidsSetting> FidsSettingSet { get; }
     DbSet<ScreenLanguage> ScreenLanguageSet { get; }
     DbSet<ScreenTranslation> ScreenTranslationSet { get; }
@@ -18,6 +20,7 @@ public interface IFidsDbContext : IDataStoreContext, IDisposable, IAsyncDisposab
     DbSet<StatusMapping> StatusMappingSet { get; }
     DbSet<FlightTypeMapping> FlightTypeMappingSet { get; }
     DbSet<SignageImage> SignageImageSet { get; }
+    DbSet<AirlineLogo> AirlineLogoSet { get; }
     DbSet<ScreenDesign> ScreenDesignSet { get; }
     DbSet<ScreenDesignVersion> ScreenDesignVersionSet { get; }
     DbSet<ScreenDesignFile> ScreenDesignFileSet { get; }

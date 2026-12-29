@@ -1,5 +1,6 @@
 using Aero.Fids.Application;
 using Aero.Fids.Application.Clients;
+using Aero.Fids.Application.AirlineLogos;
 using Aero.Fids.Application.Datasets;
 using Aero.Fids.Application.DisplayClients;
 using Aero.Fids.Application.FieldMappings;
@@ -133,6 +134,7 @@ builder.Services.AddSingleton<IConnectedClientsRegistry, ConnectedClientsRegistr
 builder.Services.AddHostedService<FlightUpdatesConsumer>();
 
 builder.Services.AddScoped<IDisplayClientService, DisplayClientService>();
+builder.Services.AddScoped<IDisplayClientGroupService, DisplayClientGroupService>();
 builder.Services.AddScoped<IFidsUserService, FidsUserService>();
 builder.Services.AddScoped<IFieldMappingService, FieldMappingService>();
 builder.Services.AddScoped<IStatusMappingService, StatusMappingService>();
@@ -140,6 +142,8 @@ builder.Services.AddScoped<IFlightTypeMappingService, FlightTypeMappingService>(
 builder.Services.AddScoped<ISettingsService, SettingsService>();
 builder.Services.AddSingleton<IRemarkStyleReader, RemarkStyleReader>();
 builder.Services.AddScoped<ISignageService, SignageService>();
+builder.Services.AddScoped<IAirlineLogoService, AirlineLogoService>();
+builder.Services.AddSingleton<IAirlineLogoReader, AirlineLogoReader>();
 builder.Services.AddScoped<IScreenDesignService, ScreenDesignService>();
 builder.Services.AddSingleton<IScreenLanguageRegistry, ScreenLanguageRegistry>();
 builder.Services.AddScoped<IScreenLanguageService, ScreenLanguageService>();
@@ -223,6 +227,7 @@ app.MapBoardEndpoints();
 app.MapCookieAuthEndpoints();
 app.MapAuthEndpoints("/api/fids-auth");
 app.MapDisplayClientEndpoints();
+app.MapDisplayClientGroupEndpoints();
 app.MapIdentityUserEndpoints();
 app.MapFieldMappingEndpoints();
 app.MapStatusMappingEndpoints();

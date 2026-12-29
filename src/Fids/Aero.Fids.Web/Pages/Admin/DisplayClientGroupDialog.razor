@@ -1,0 +1,125 @@
+@using Aero.Fids.Application.DisplayClients
+@using Aero.Fids.Contracts.Responses
+@using Aero.Fids.Domain
+@using Aero.Fids.Domain.Boards
+@inject IDisplayClientGroupService GroupService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Dense="true" Class="mb-3">@_error</MudAlert>
+        }
+
+        @if (Mode != GroupDialogMode.Move)
+        {
+            <MudTextField T="string" @bind-Value="_name" Label="Name" Required="true" MaxLength="@DisplayClientGroup.MaxNameLength"
+                          Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" Class="mb-3" AutoFocus="true" />
+        }
+
+        @if (Mode != GroupDialogMode.Rename)
+        {
+            <MudSelect T="long" @bind-Value="_parentId" Label="@(Mode == GroupDialogMode.Create ? "Inside group" : "Move into group")"
+                       HelperText="@($"Groups nest up to {DisplayClientGroup.MaxDepth} levels deep, counting the root. A group cannot move into itself or its own subgroups.")"
+                       Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3">
+                @foreach (var choice in _choices)
+                {
+                    <MudSelectItem T="long" Value="@choice.Id" Disabled="@choice.Disabled">@choice.Label</MudSelectItem>
+                }
+            </MudSelect>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Disabled="_saving">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SubmitAsync" Disabled="_saving">
+            @(Mode switch { GroupDialogMode.Create => "Add", GroupDialogMode.Rename => "Rename", _ => "Move" })
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    public enum GroupDialogMode { Create, Rename, Move }
+
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter]
+    public GroupDialogMode Mode { get; set; }
+
+    // The whole tree, to pick a group from.
+    [Parameter]
+    public DisplayClientGroupNode Root { get; set; } = null!;
+
+    // Rename and Move: the group. Create: the group to add the subgroup to.
+    [Parameter]
+    public DisplayClientGroupNode Target { get; set; } = null!;
+
+    private string _name = "";
+    private long _parentId;
+    private bool _saving;
+    private string? _error;
+    private List<DisplayClientGroupChoice> _choices = [];
+
+    protected override void OnInitialized()
+    {
+        switch (Mode)
+        {
+            case GroupDialogMode.Create:
+                _parentId = Target.Id;
+                // A new group has one level of its own.
+                _choices = DisplayClientGroupChoices.Flatten(Root, (_, depth) => DisplayClientGroupChoices.TooDeep(depth, 1));
+                break;
+            case GroupDialogMode.Rename:
+                _name = Target.Name;
+                break;
+            default:
+                _parentId = Target.ParentId ?? Root.Id;
+                var subtree = DisplayClientGroupChoices.Descendants(Target).Select(g => g.Id).Append(Target.Id).ToHashSet();
+                var levels = DisplayClientGroupChoices.Height(Target);
+                _choices = DisplayClientGroupChoices.Flatten(
+                    Root, (node, depth) => subtree.Contains(node.Id) || DisplayClientGroupChoices.TooDeep(depth, levels));
+                break;
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        _saving = true;
+        _error = null;
+        try
+        {
+            switch (Mode)
+            {
+                case GroupDialogMode.Create:
+                    var created = await GroupService.CreateAsync(_name, _parentId, CancellationToken.None);
+                    Snackbar.Add($"Group '{created.Name}' added.", Severity.Success);
+                    break;
+                case GroupDialogMode.Rename:
+                    await GroupService.RenameAsync(Target.Id, _name, CancellationToken.None);
+                    Snackbar.Add($"Group renamed to '{_name.Trim()}'.", Severity.Success);
+                    break;
+                default:
+                    await GroupService.MoveAsync(Target.Id, _parentId, CancellationToken.None);
+                    Snackbar.Add($"Group '{Target.Name}' moved.", Severity.Success);
+                    break;
+            }
+
+            MudDialog.Close(DialogResult.Ok(true));
+        }
+        catch (FidsValidationException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (Exception)
+        {
+            _error = "Something went wrong. Please try again.";
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

@@ -1,4 +1,5 @@
 using Aero.Fids.Application.Persistence;
+using Aero.Fids.Domain.AirlineLogos;
 using Aero.Fids.Domain.Boards;
 using Aero.Fids.Domain.Flights;
 using Aero.Fids.Domain.ScreenDesigns;
@@ -14,6 +15,7 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
 {
     public DbSet<User> FidsUserSet => Set<User>();
     public DbSet<DisplayClient> DisplayClientSet => Set<DisplayClient>();
+    public DbSet<DisplayClientGroup> DisplayClientGroupSet => Set<DisplayClientGroup>();
     public DbSet<FidsSetting> FidsSettingSet => Set<FidsSetting>();
     public DbSet<ScreenLanguage> ScreenLanguageSet => Set<ScreenLanguage>();
     public DbSet<ScreenTranslation> ScreenTranslationSet => Set<ScreenTranslation>();
@@ -21,6 +23,7 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
     public DbSet<StatusMapping> StatusMappingSet => Set<StatusMapping>();
     public DbSet<FlightTypeMapping> FlightTypeMappingSet => Set<FlightTypeMapping>();
     public DbSet<SignageImage> SignageImageSet => Set<SignageImage>();
+    public DbSet<AirlineLogo> AirlineLogoSet => Set<AirlineLogo>();
     public DbSet<ScreenDesign> ScreenDesignSet => Set<ScreenDesign>();
     public DbSet<ScreenDesignVersion> ScreenDesignVersionSet => Set<ScreenDesignVersion>();
     public DbSet<ScreenDesignFile> ScreenDesignFileSet => Set<ScreenDesignFile>();
@@ -72,6 +75,21 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
             entity.Property(d => d.IsActive).HasDefaultValue(true);
             // A design in use cannot be deleted: ScreenDesignService checks first, and the key enforces it.
             entity.HasOne<ScreenDesign>().WithMany().HasForeignKey(d => d.ScreenDesignId).OnDelete(DeleteBehavior.Restrict);
+            // A client is in exactly one group. DisplayClientGroupService moves the clients out before it deletes a group, and the key enforces it.
+            entity.HasOne<DisplayClientGroup>().WithMany().HasForeignKey(d => d.GroupId).IsRequired().OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<DisplayClientGroup>(entity =>
+        {
+            entity.ToTable("DisplayClientGroup");
+            entity.HasKey(g => g.Id);
+            entity.Property(g => g.Name).IsRequired().HasMaxLength(DisplayClientGroup.MaxNameLength);
+            entity.Ignore(g => g.IsRoot);
+            // Names are unique among siblings, ignoring letter case: DisplayClientGroupService checks that. This key stops exact duplicates;
+            // the root (no parent) is created once with the database.
+            entity.HasIndex(g => new { g.ParentId, g.Name }).IsUnique();
+            // Deleting a group moves its subgroups and clients to its parent first, so the key never has to cascade.
+            entity.HasOne<DisplayClientGroup>().WithMany().HasForeignKey(g => g.ParentId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<ScreenDesign>(entity =>
@@ -154,6 +172,20 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
             entity.Property(s => s.Name).IsRequired().HasMaxLength(200);
             entity.Property(s => s.ContentType).IsRequired().HasMaxLength(100);
             entity.Property(s => s.ImageData).IsRequired();
+        });
+
+        modelBuilder.Entity<AirlineLogo>(entity =>
+        {
+            entity.ToTable("AirlineLogo");
+            entity.HasKey(l => l.Id);
+            entity.Property(l => l.AirlineCode).IsRequired().HasMaxLength(AirlineLogo.MaxCodeLength);
+            entity.Property(l => l.SizeName).IsRequired().HasMaxLength(AirlineLogo.MaxSizeNameLength);
+            entity.Property(l => l.ContentType).IsRequired().HasMaxLength(50);
+            entity.Property(l => l.ImageData).IsRequired();
+            entity.Property(l => l.Checksum).IsRequired().HasMaxLength(64);
+            entity.Property(l => l.UploadedBy).IsRequired().HasMaxLength(200);
+            // The tenant is the database. The service stores the code upper case and the size name lower case, so this key is case-insensitive.
+            entity.HasIndex(l => new { l.AirlineCode, l.SizeName }).IsUnique();
         });
 
         modelBuilder.Entity<FidsSetting>(entity =>

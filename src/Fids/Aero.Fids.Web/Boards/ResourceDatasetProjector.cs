@@ -61,7 +61,7 @@ internal static class ResourceDatasetProjector
             flight.ScheduledTime, flight.ScheduledTimeLocal, flight.EstimatedTime, flight.EstimatedTimeLocal, resource.Code, resource.Status, flight.RouteAirportCode, flight.RouteAirportName, flight.RouteCountryName, flight.AirlineName, FlightRemarks.ForBelt(flight, resource.Status), ScreenFlights.RotatingAirports(flight)),
         ResourceKinds.Counter => new CounterDataSetItem(
             flight.FlightId, flight.FlightType, flight.Designators, flight.Status,
-            flight.ScheduledTime, flight.ScheduledTimeLocal, flight.EstimatedTime, flight.EstimatedTimeLocal, resource.Code, resource.Status, resource.DisplayCode, flight.RouteAirportCode, flight.RouteAirportName, flight.RouteCountryName, flight.AirlineName, RouteAirports: ScreenFlights.RotatingAirports(flight)),
+            flight.ScheduledTime, flight.ScheduledTimeLocal, flight.EstimatedTime, flight.EstimatedTimeLocal, resource.Code, resource.Status, resource.DisplayCode, flight.RouteAirportCode, flight.RouteAirportName, flight.RouteCountryName, flight.AirlineName, ScreenFlights.RotatingAirports(flight), resource.CheckinClassCode, resource.CheckinClassDescription),
         ResourceKinds.Spot => new SpotDataSetItem(
             flight.FlightId, flight.FlightType, flight.Designators, flight.Status,
             flight.ScheduledTime, flight.ScheduledTimeLocal, flight.EstimatedTime, flight.EstimatedTimeLocal, resource.Code, resource.Status, flight.RouteAirportCode, flight.RouteAirportName, flight.RouteCountryName, flight.AirlineName, RouteAirports: ScreenFlights.RotatingAirports(flight)),

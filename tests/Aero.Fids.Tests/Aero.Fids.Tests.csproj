@@ -22,6 +22,7 @@
     <ProjectReference Include="..\..\src\Fids\Aero.Fids.Infrastructure\Aero.Fids.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Shared\Aero.Shared.Infrastructure\Aero.Shared.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Fids\Aero.Fids.Web\Aero.Fids.Web.csproj" />
+    <ProjectReference Include="..\..\src\Fids\Aero.Fids.Migrations\Aero.Fids.Migrations.csproj" Aliases="MigrationsProject" />
   </ItemGroup>
 
   <ItemGroup>

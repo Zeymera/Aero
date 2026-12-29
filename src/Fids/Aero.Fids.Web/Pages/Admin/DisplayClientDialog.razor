@@ -7,6 +7,7 @@
 @using Aero.Fids.Domain.Boards
 @using Aero.Fids.Application.ScreenDesigns
 @inject IDisplayClientService DisplayClientService
+@inject IDisplayClientGroupService GroupService
 @inject IScreenLanguageService LanguageService
 @inject IScreenDesignService ScreenDesignService
 @inject ISnackbar Snackbar
@@ -24,6 +25,15 @@
             <MudTextField T="string" @bind-Value="_name" Label="Name" Required="true"
                           RequiredError="Name is required" MaxLength="100"
                           Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" Class="mb-3" />
+
+            <MudSelect T="long" @bind-Value="_groupId" Label="Group"
+                       HelperText="The one group of the Display Clients tree this client is listed under."
+                       Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3">
+                @foreach (var choice in _groups)
+                {
+                    <MudSelectItem T="long" Value="@choice.Id">@choice.Label</MudSelectItem>
+                }
+            </MudSelect>
 
             <MudSelect T="string" @bind-Value="_type" Label="Type" Required="true" RequiredError="Type is required"
                        Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3">
@@ -109,6 +119,10 @@
     [Parameter]
     public DisplayClientResponse? Existing { get; set; }
 
+    // New client: the group to put it in (the root when 0).
+    [Parameter]
+    public long GroupId { get; set; }
+
     private MudForm _form = null!;
     private string _name = "";
     private string _type = DisplayClientTypes.DepartureFlightList;
@@ -117,6 +131,9 @@
     private string _language = "";
     private int _screenCount = 1;
     private bool _isActive = true;
+    // The group the client is in; a new client starts in the group the page had selected, or the root.
+    private long _groupId;
+    private List<DisplayClientGroupChoice> _groups = [];
     private bool _saving;
     private string? _error;
 
@@ -175,6 +192,11 @@
             _screenDesignId = e.ScreenDesignId ?? 0;
         }
 
+        var root = await GroupService.GetTreeAsync(CancellationToken.None);
+        _groups = DisplayClientGroupChoices.Flatten(root);
+        var wanted = Existing?.GroupId ?? GroupId;
+        _groupId = _groups.Exists(g => g.Id == wanted) ? wanted : root.Id;
+
         _designs = await ScreenDesignService.ListAsync(CancellationToken.None);
         _languages = await LanguageService.ListAsync(CancellationToken.None);
 
@@ -201,7 +223,8 @@
                 _isActive,
                 // A design of another type does not apply once the type changes.
                 DesignChoices.Any(d => d.Id == _screenDesignId) ? _screenDesignId : null,
-                string.IsNullOrEmpty(_language) ? null : _language);
+                string.IsNullOrEmpty(_language) ? null : _language,
+                _groupId);
 
             if (Existing is null)
             {

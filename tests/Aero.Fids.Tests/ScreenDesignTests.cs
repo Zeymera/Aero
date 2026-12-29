@@ -172,7 +172,7 @@ public class ScreenDesignResolutionTests
         await using var db = factory.Create(InMemoryFidsFactory.ConnectionString);
         var service = Service(db, resolver, notifier);
         var designId = await PublishedAsync(service, "Used", DisplayClientTypes.Counter);
-        var client = DisplayClient.Create("CNT-01", DisplayClientTypes.Counter, "01", null, 1, DateTimeOffset.UtcNow);
+        var client = DisplayClient.Create("CNT-01", DisplayClientTypes.Counter, "01", null, 1, 1, DateTimeOffset.UtcNow);
         client.UseScreenDesign(designId, DateTimeOffset.UtcNow);
         db.DisplayClientSet.Add(client);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);

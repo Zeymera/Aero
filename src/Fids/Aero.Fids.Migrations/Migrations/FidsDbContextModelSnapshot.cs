@@ -16,7 +16,7 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228092144_FlightTypeMapping";
+    public override string LastMigrationId => "20261229111414_DisplayClientGroups";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +26,60 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Aero.Fids.Domain.AirlineLogos.AirlineLogo", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("AirlineCode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<string>("Checksum")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<string>("ContentType")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)");
+
+                b.Property<int>("Height")
+                    .HasColumnType("integer");
+
+                b.Property<byte[]>("ImageData")
+                    .IsRequired()
+                    .HasColumnType("bytea");
+
+                b.Property<string>("SizeName")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<DateTimeOffset>("UploadedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("UploadedBy")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<int>("Width")
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AirlineCode", "SizeName")
+                    .IsUnique();
+
+                b.ToTable("AirlineLogo");
+            });
 
         modelBuilder.Entity("Aero.Fids.Domain.Boards.DisplayClient", b =>
             {
@@ -37,6 +91,9 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
+
+                b.Property<long>("GroupId")
+                    .HasColumnType("bigint");
 
                 b.Property<bool>("IsActive")
                     .ValueGeneratedOnAdd()
@@ -78,12 +135,44 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
+                b.HasIndex("GroupId");
+
                 b.HasIndex("Name")
                     .IsUnique();
 
                 b.HasIndex("ScreenDesignId");
 
                 b.ToTable("DisplayClient");
+            });
+
+        modelBuilder.Entity("Aero.Fids.Domain.Boards.DisplayClientGroup", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<long?>("ParentId")
+                    .HasColumnType("bigint");
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ParentId", "Name")
+                    .IsUnique();
+
+                b.ToTable("DisplayClientGroup");
             });
 
         modelBuilder.Entity("Aero.Fids.Domain.Flights.FieldMapping", b =>
@@ -628,9 +717,23 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Aero.Fids.Domain.Boards.DisplayClient", b =>
             {
+                b.HasOne("Aero.Fids.Domain.Boards.DisplayClientGroup", null)
+                    .WithMany()
+                    .HasForeignKey("GroupId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
                 b.HasOne("Aero.Fids.Domain.ScreenDesigns.ScreenDesign", null)
                     .WithMany()
                     .HasForeignKey("ScreenDesignId")
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+        modelBuilder.Entity("Aero.Fids.Domain.Boards.DisplayClientGroup", b =>
+            {
+                b.HasOne("Aero.Fids.Domain.Boards.DisplayClientGroup", null)
+                    .WithMany()
+                    .HasForeignKey("ParentId")
                     .OnDelete(DeleteBehavior.Restrict);
             });
 

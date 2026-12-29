@@ -12,7 +12,7 @@ namespace Aero.Fids.Application.ReferenceData;
 public sealed class TenantReferenceData(
     IReadOnlyList<AirportInfo> airports, IReadOnlyList<AirlineInfo> airlines, IReadOnlyList<CountryInfo> countries,
     IReadOnlyList<TerminalInfo> terminals, IReadOnlyDictionary<string, IReadOnlyList<ResourceInfo>> resourcesByDisplayType,
-    IReadOnlyList<FlightTypeInfo>? flightTypes = null)
+    IReadOnlyList<FlightTypeInfo>? flightTypes = null, IReadOnlyList<CheckinClassInfo>? checkinClasses = null)
 {
     private static readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
 
@@ -31,10 +31,22 @@ public sealed class TenantReferenceData(
     public IReadOnlyList<TerminalInfo> Terminals { get; } = terminals;
     public IReadOnlyList<FlightTypeInfo> FlightTypes { get; } = flightTypes ?? [];
 
+    /// <summary>The active check-in classes in display order: inactive rows are dropped however they arrive.</summary>
+    public IReadOnlyList<CheckinClassInfo> CheckinClasses { get; } = ActiveCheckinClasses(checkinClasses) ?? [];
+
+    /// <summary>The class a counter without a code gets: the active row marked default, or null when the list has none.</summary>
+    public CheckinClassInfo? DefaultCheckinClass => CheckinClasses.FirstOrDefault(c => c.IsDefault);
+
     // Keyed by DisplayClientTypes (Gate, Counter, ArrivalBelt, DepartureBelt, Spot).
     public IReadOnlyDictionary<string, IReadOnlyList<ResourceInfo>> ResourcesByDisplayType { get; } = resourcesByDisplayType;
 
     public AirportInfo? FindAirport(string? code) => code is not null && _airportsByAnyCode.TryGetValue(code, out var a) ? a : null;
+
+    public CheckinClassInfo? FindCheckinClass(string? code) =>
+        string.IsNullOrWhiteSpace(code) ? null : CheckinClasses.FirstOrDefault(c => string.Equals(c.Code, code.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    public static IReadOnlyList<CheckinClassInfo>? ActiveCheckinClasses(IEnumerable<CheckinClassInfo>? classes) =>
+        classes is null ? null : [.. classes.Where(c => c.IsActive).OrderBy(c => c.SortOrder).ThenBy(c => c.Code, StringComparer.OrdinalIgnoreCase)];
 
     public AirlineInfo? FindAirline(string? code) => code is not null && _airlinesByAnyCode.TryGetValue(code, out var a) ? a : null;
 
@@ -60,7 +72,32 @@ public sealed class TenantReferenceData(
             AirlineName = designators.Count > 0 ? designators[0].AirlineName : null,
             Designators = designators,
             RouteAirports = RouteAirportsOf(flight),
+            Resources = WithCheckinClasses(flight),
         };
+    }
+
+    // Counters get the class description from the list; a counter without a code gets the default class. A code that is not in the list is kept
+    // as it is with no description. The same list when nothing changed.
+    private IReadOnlyList<FidsResource> WithCheckinClasses(FidsFlight flight)
+    {
+        if (flight.Resources.All(r => r.Kind != ResourceKinds.Counter))
+            return flight.Resources;
+
+        var resources = flight.Resources.Select(r =>
+        {
+            if (r.Kind != ResourceKinds.Counter)
+                return r;
+
+            var sent = r.CheckinClassDefaulted ? null : r.CheckinClassCode;
+            if (string.IsNullOrWhiteSpace(sent))
+            {
+                var fallback = DefaultCheckinClass;
+                return r with { CheckinClassCode = fallback?.Code, CheckinClassDescription = fallback?.Description, CheckinClassDefaulted = fallback is not null };
+            }
+
+            return r with { CheckinClassCode = sent, CheckinClassDescription = FindCheckinClass(sent)?.Description, CheckinClassDefaulted = false };
+        }).ToList();
+        return flight.Resources.SequenceEqual(resources) ? flight.Resources : resources;
     }
 
     // Like RouteAirportsOf: the same list when no name changed.
@@ -94,16 +131,17 @@ public sealed class TenantReferenceData(
         var deleted = string.Equals(operation, "deleted", StringComparison.OrdinalIgnoreCase) || data is not { ValueKind: JsonValueKind.Object };
         return entity switch
         {
-            ReferenceEntities.Airport => new(Replace(Airports, a => a.Code, code, deleted ? null : Read<AirportInfo>(data)), Airlines, Countries, Terminals, ResourcesByDisplayType, FlightTypes),
-            ReferenceEntities.Airline => new(Airports, Replace(Airlines, a => a.Code, code, deleted ? null : Read<AirlineInfo>(data)), Countries, Terminals, ResourcesByDisplayType, FlightTypes),
-            ReferenceEntities.Country => new(Airports, Airlines, Replace(Countries, c => c.Code, code, deleted ? null : Read<CountryInfo>(data)), Terminals, ResourcesByDisplayType, FlightTypes),
-            ReferenceEntities.Terminal => new(Airports, Airlines, Countries, Replace(Terminals, t => t.Code, code, deleted ? null : Read<TerminalInfo>(data)), ResourcesByDisplayType, FlightTypes),
-            ReferenceEntities.FlightType => new(Airports, Airlines, Countries, Terminals, ResourcesByDisplayType, Replace(FlightTypes, t => t.Code, code, deleted ? null : Read<FlightTypeInfo>(data))),
+            ReferenceEntities.Airport => new(Replace(Airports, a => a.Code, code, deleted ? null : Read<AirportInfo>(data)), Airlines, Countries, Terminals, ResourcesByDisplayType, FlightTypes, CheckinClasses),
+            ReferenceEntities.Airline => new(Airports, Replace(Airlines, a => a.Code, code, deleted ? null : Read<AirlineInfo>(data)), Countries, Terminals, ResourcesByDisplayType, FlightTypes, CheckinClasses),
+            ReferenceEntities.Country => new(Airports, Airlines, Replace(Countries, c => c.Code, code, deleted ? null : Read<CountryInfo>(data)), Terminals, ResourcesByDisplayType, FlightTypes, CheckinClasses),
+            ReferenceEntities.Terminal => new(Airports, Airlines, Countries, Replace(Terminals, t => t.Code, code, deleted ? null : Read<TerminalInfo>(data)), ResourcesByDisplayType, FlightTypes, CheckinClasses),
+            ReferenceEntities.FlightType => new(Airports, Airlines, Countries, Terminals, ResourcesByDisplayType, Replace(FlightTypes, t => t.Code, code, deleted ? null : Read<FlightTypeInfo>(data)), CheckinClasses),
+            ReferenceEntities.CheckinClass => new(Airports, Airlines, Countries, Terminals, ResourcesByDisplayType, FlightTypes, Replace(CheckinClasses, c => c.Code, code, deleted ? null : Read<CheckinClassInfo>(data))),
             _ when DisplayTypeFor(entity) is { } displayType => new(Airports, Airlines, Countries, Terminals,
                 new Dictionary<string, IReadOnlyList<ResourceInfo>>(ResourcesByDisplayType, StringComparer.OrdinalIgnoreCase)
                 {
                     [displayType] = Replace(ResourcesOf(displayType), r => r.Code, code, deleted ? null : Read<ResourceInfo>(data)),
-                }, FlightTypes),
+                }, FlightTypes, CheckinClasses),
             _ => this,
         };
     }

@@ -1,0 +1,142 @@
+@using Aero.Fids.Application.AirlineLogos
+@using Aero.Fids.Domain
+@using Aero.Fids.Domain.AirlineLogos
+@inject IAirlineLogoService Logos
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Dense="true" Class="mb-3">@_error</MudAlert>
+        }
+
+        <MudText Typo="Typo.body2" Class="mb-3">@AirlineCode@(string.IsNullOrWhiteSpace(AirlineName) ? "" : " — " + AirlineName)</MudText>
+
+        @if (SizeName is null)
+        {
+            <MudSelect T="string" @bind-Value="_picked" Label="Size name (where the screen shows it)" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3">
+                @foreach (var name in AirlineLogoRules.ResourceSizeNames)
+                {
+                    <MudSelectItem Value="@name">@name@(ExistingSizeNames.Contains(name) ? " (has a logo, will be replaced)" : "")</MudSelectItem>
+                }
+                <MudSelectItem Value="@_customKey">Custom size name…</MudSelectItem>
+            </MudSelect>
+            @if (_picked == _customKey)
+            {
+                <MudTextField T="string" @bind-Value="_custom" Label="Custom size name" MaxLength="@AirlineLogo.MaxSizeNameLength" Variant="Variant.Outlined"
+                              Margin="Margin.Dense" Immediate="true" Class="mb-1"
+                              HelperText="Letters, digits, '-' and '_'. Older designs ask for sm, md or lg." />
+            }
+        }
+        else
+        {
+            <MudText Typo="Typo.body2" Class="mb-3">Size name: <b>@SizeName</b> (replaced)</MudText>
+        }
+
+        <MudFileUpload T="IBrowserFile" FilesChanged="OnFileSelectedAsync" Accept=".png,.jpg,.jpeg,.webp,.svg">
+            <CustomContent Context="fileUpload">
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Upload" OnClick="@fileUpload.OpenFilePickerAsync">@(_fileName ?? "Choose image file")</MudButton>
+            </CustomContent>
+        </MudFileUpload>
+        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2" Style="display:block">
+            PNG, JPEG, WebP or SVG, up to @(AirlineLogoRules.MaxFileBytes / 1024 / 1024) MB and @(AirlineLogoRules.MaxDimension) × @(AirlineLogoRules.MaxDimension) px.
+            An SVG with a script, event handler or a link outside the file is refused.
+        </MudText>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Disabled="_saving">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SubmitAsync" Disabled="_saving">
+            @if (_saving)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            }
+            @(SizeName is null ? "Upload" : "Replace")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private const string _customKey = "\u0000custom";
+
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public string AirlineCode { get; set; } = "";
+
+    [Parameter]
+    public string? AirlineName { get; set; }
+
+    [Parameter]
+    public string UserName { get; set; } = "unknown";
+
+    /// <summary>Set to replace the logo of this size name; null to pick one.</summary>
+    [Parameter]
+    public string? SizeName { get; set; }
+
+    [Parameter]
+    public IReadOnlyList<string> ExistingSizeNames { get; set; } = [];
+
+    private string? _picked = AirlineLogoRules.List;
+    private string? _custom;
+    private string? _fileName;
+    private byte[]? _fileData;
+    private bool _saving;
+    private string? _error;
+
+    private async Task OnFileSelectedAsync(IBrowserFile file)
+    {
+        _error = null;
+        _fileData = null;
+        _fileName = file.Name;
+        if (file.Size > AirlineLogoRules.MaxFileBytes)
+        {
+            _error = $"The file is larger than {AirlineLogoRules.MaxFileBytes / 1024 / 1024} MB.";
+            return;
+        }
+
+        await using var stream = file.OpenReadStream(AirlineLogoRules.MaxFileBytes);
+        using var buffer = new MemoryStream();
+        await stream.CopyToAsync(buffer);
+        _fileData = buffer.ToArray();
+    }
+
+    private async Task SubmitAsync()
+    {
+        var size = SizeName ?? (_picked == _customKey ? _custom : _picked);
+        if (string.IsNullOrWhiteSpace(size))
+        {
+            _error = "Choose or type a size name.";
+            return;
+        }
+        if (_fileData is null)
+        {
+            _error ??= "Choose an image file.";
+            return;
+        }
+
+        _saving = true;
+        _error = null;
+        try
+        {
+            var result = await Logos.UploadAsync(AirlineCode, size, _fileData, UserName, CancellationToken.None);
+            Snackbar.Add($"{result.Logo.AirlineCode} / {result.Logo.SizeName} {(result.Replaced ? "replaced" : "uploaded")} ({result.Logo.Width}×{result.Logo.Height}).", Severity.Success);
+            MudDialog.Close(DialogResult.Ok(true));
+        }
+        catch (FidsValidationException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (Exception)
+        {
+            _error = "Something went wrong. Please try again.";
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

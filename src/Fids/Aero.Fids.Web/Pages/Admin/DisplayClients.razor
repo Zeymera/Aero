@@ -5,7 +5,10 @@
 @using Aero.Fids.Application.Clients
 @using Aero.Shared.Application.Tenancy
 @using Aero.Fids.Web.Boards
+@using Aero.Fids.Domain
+@using Aero.Fids.Domain.Boards
 @inject IDisplayClientService DisplayClientService
+@inject IDisplayClientGroupService GroupService
 @inject IConnectedClientsRegistry ConnectedClients
 @inject ScreenRestarter Restarter
 @inject ITenantContext Tenant
@@ -38,112 +41,276 @@
 
 <DataRequestPanel />
 
-<MudDataGrid T="DisplayClientResponse" Items="_clients" Loading="_loading" SortMode="SortMode.Multiple" Filterable="false"
-             Dense="true" Hover="true" Striped="true" Bordered="false" Elevation="1" RowsPerPage="@Aero.Shared.Contracts.GridDefaults.RowsPerPage">
-    <Columns>
-        <HierarchyColumn T="DisplayClientResponse" ButtonDisabledFunc="@(x => x.ScreenCount <= 1)" />
-        <PropertyColumn Property="x => x.Name" Title="Name" />
-        <TemplateColumn Title="Type" Sortable="false">
-            <CellTemplate>@(context.Item.ResourceCode is null ? context.Item.Type : $"{context.Item.Type} ({context.Item.ResourceCode})")</CellTemplate>
-        </TemplateColumn>
-        <PropertyColumn Property="x => x.Location" Title="Location" />
-        <TemplateColumn Title="Screens" Sortable="false">
-            <CellTemplate>@(context.Item.ScreenCount > 1 ? $"Bank of {context.Item.ScreenCount}" : "Single")</CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Title="Screen URL" Sortable="false">
-            <CellTemplate>
-                @if (context.Item.ScreenCount <= 1)
-                {
-                    var url = AbsoluteScreenUrl(context.Item, 1);
-                    <div class="d-flex align-center" style="gap:4px">
-                        <MudLink Href="@url" Target="_blank" Typo="Typo.body2" Style="word-break:break-all">@url</MudLink>
-                        <MudTooltip Text="Copy URL">
-                            <MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small" OnClick="@(() => CopyAsync(url))" />
-                        </MudTooltip>
-                    </div>
-                }
-                else
-                {
-                    <MudText Typo="Typo.caption" Color="Color.Secondary">One per screen — expand the row</MudText>
-                }
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Title="Online" Sortable="false">
-            <CellTemplate>
-                @{ var online = OnlineScreens(context.Item); }
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
-                         Color="@(online.Count == 0 ? Color.Default : online.Count >= context.Item.ScreenCount ? Color.Success : Color.Warning)">
-                    @(context.Item.ScreenCount > 1 ? $"{online.Count} of {context.Item.ScreenCount}" : online.Count > 0 ? "Online" : "Offline")
-                </MudChip>
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Title="Status" Sortable="false">
-            <CellTemplate>
-                <MudChip T="string" Size="Size.Small" Color="@(context.Item.IsActive ? Color.Success : Color.Default)">
-                    @(context.Item.IsActive ? "Active" : "Inactive")
-                </MudChip>
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Title="" Sortable="false" CellStyle="text-align:right; white-space:nowrap">
-            <CellTemplate>
-                <MudTooltip Text="@(context.Item.ScreenCount > 1 ? "Restart the whole bank (reloads the page)" : "Restart screen (reloads the page)")">
-                    <MudIconButton Icon="@Icons.Material.Filled.RestartAlt" Size="Size.Small" OnClick="@(() => RestartAsync(context.Item.Name, null))" />
-                </MudTooltip>
-                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => OpenEditAsync(context.Item))" />
-                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(context.Item))" />
-            </CellTemplate>
-        </TemplateColumn>
-    </Columns>
-    <ChildRowContent>
-        @{ var online = OnlineScreens(context.Item); }
-        <MudSimpleTable Dense="true" Elevation="0" Class="ml-12 mb-2" Style="max-width:900px">
-            <thead>
-                <tr><th>Screen</th><th>Shows</th><th>Status</th><th>Screen URL</th><th></th></tr>
-            </thead>
-            <tbody>
-                @for (var position = 1; position <= context.Item.ScreenCount; position++)
-                {
-                    var screen = position;
-                    var url = AbsoluteScreenUrl(context.Item, position);
-                    <tr>
-                        <td>Client @position</td>
-                        <td>Part @position of the list</td>
-                        <td>
-                            <MudChip T="string" Size="Size.Small" Color="@(online.Contains(position) ? Color.Success : Color.Default)">
-                                @(online.Contains(position) ? "Online" : "Offline")
-                            </MudChip>
-                        </td>
-                        <td>
-                            <MudLink Href="@url" Target="_blank">@url</MudLink>
-                            <MudTooltip Text="Copy URL">
-                                <MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small" OnClick="@(() => CopyAsync(url))" />
-                            </MudTooltip>
-                        </td>
-                        <td>
-                            <MudTooltip Text="Restart this screen (reloads the page)">
-                                <MudIconButton Icon="@Icons.Material.Filled.RestartAlt" Size="Size.Small" OnClick="@(() => RestartAsync(context.Item.Name, screen))" />
-                            </MudTooltip>
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </MudSimpleTable>
-        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="ml-12 mb-3 d-block">
-            Each client shows the next part of one long list. If a client is offline, the clients to its right move up and take over its part.
+<MudPaper Elevation="1" Class="pa-2">
+    <div class="d-flex align-center mb-2" style="gap:8px; flex-wrap:wrap">
+        <MudTextField T="string" @bind-Value="_search" Immediate="true" Clearable="true" Placeholder="Search clients and groups"
+                      Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense"
+                      Style="max-width:360px" />
+        <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.UnfoldMore" OnClick="ExpandAll">Expand all</MudButton>
+        <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.UnfoldLess" OnClick="CollapseAll">Collapse all</MudButton>
+        <MudText Typo="Typo.caption" Color="Color.Secondary">
+            Groups nest up to @DisplayClientGroup.MaxDepth levels deep. A client is in exactly one group; change it in the client's edit dialog.
         </MudText>
-    </ChildRowContent>
-    <NoRecordsContent>
-        <MudText Class="pa-4">No display clients registered yet.</MudText>
-    </NoRecordsContent>
-    <PagerContent>
-        <MudDataGridPager T="DisplayClientResponse" PageSizeOptions="new[] { 25, 50, 100, 200 }" />
-    </PagerContent>
-</MudDataGrid>
+    </div>
+
+    @if (_loading && _root is null)
+    {
+        <MudProgressLinear Indeterminate="true" />
+    }
+    else if (_root is not null)
+    {
+        @if (Searching && !Matches(_root, false))
+        {
+            <MudText Class="pa-4">Nothing matches '@_search'.</MudText>
+        }
+        else
+        {
+            <MudTreeView T="object" Dense="true" Hover="true" ExpandOnClick="false" ReadOnly="true">
+                @RenderGroup(_root, false)
+            </MudTreeView>
+        }
+    }
+</MudPaper>
 
 @code {
     private static readonly DialogOptions _dialogOptions = new() { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true };
 
-    private List<DisplayClientResponse> _clients = [];
+
+    private DisplayClientGroupNode? _root;
+    private string? _search;
+    private long _selectedGroupId;
+    private readonly HashSet<long> _expandedGroups = [];
+    private readonly HashSet<long> _expandedBanks = [];
+
+    private bool Searching => !string.IsNullOrWhiteSpace(_search);
+
+    private static bool Contains(string? text, string term) => text?.Contains(term, StringComparison.OrdinalIgnoreCase) == true;
+
+    private bool Matches(DisplayClientResponse client) =>
+        !Searching || Contains(client.Name, _search!.Trim()) || Contains(client.Type, _search.Trim()) ||
+        Contains(client.ResourceCode, _search.Trim()) || Contains(client.Location, _search.Trim());
+
+    // Whether the group shows while searching: its name matches (then everything below it shows), or a client or subgroup below it matches.
+    private bool Matches(DisplayClientGroupNode group, bool ancestorMatched) =>
+        !Searching || ancestorMatched || Contains(group.Name, _search!.Trim()) ||
+        group.Clients.Any(Matches) || group.Groups.Any(g => Matches(g, false));
+
+    // A search opens the path to every match.
+    private bool IsExpanded(DisplayClientGroupNode group) => Searching || _expandedGroups.Contains(group.Id);
+
+    private void SetExpanded(HashSet<long> set, long id, bool expanded)
+    {
+        if (expanded)
+            set.Add(id);
+        else
+            set.Remove(id);
+    }
+
+    private void ExpandAll()
+    {
+        if (_root is null)
+            return;
+        foreach (var group in DisplayClientGroupChoices.Descendants(_root).Prepend(_root))
+            _expandedGroups.Add(group.Id);
+    }
+
+    private void CollapseAll()
+    {
+        _expandedGroups.Clear();
+        _expandedGroups.Add(_root?.Id ?? 0);
+    }
+
+    private static int ClientsBelow(DisplayClientGroupNode group) =>
+        group.Clients.Count + group.Groups.Sum(ClientsBelow);
+
+    private RenderFragment RenderGroup(DisplayClientGroupNode group, bool ancestorMatched) => @<text>
+        @if (Matches(group, ancestorMatched))
+        {
+            var showAll = ancestorMatched || (Searching && Contains(group.Name, _search!.Trim()));
+            var clients = group.Clients.Where(c => showAll || Matches(c)).ToList();
+            <MudTreeViewItem T="object" Value="@((object)group)" CanExpand="@(clients.Count > 0 || group.Groups.Count > 0)"
+                             Expanded="@IsExpanded(group)" ExpandedChanged="@((bool v) => SetExpanded(_expandedGroups, group.Id, v))"
+                             OnClick="@(() => _selectedGroupId = group.Id)">
+                <Content>
+                    <div class="d-flex align-center flex-grow-1" style="gap:8px; min-height:40px">
+                        <MudIcon Icon="@(group.IsRoot ? Icons.Material.Filled.AccountTree : Icons.Material.Filled.Folder)" Color="Color.Primary" Size="Size.Small" />
+                        <MudText Typo="Typo.subtitle2" Style="@(group.Id == _selectedGroupId ? "text-decoration:underline" : null)">@group.Name</MudText>
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">
+                            @($"{ClientsBelow(group)} client{(ClientsBelow(group) == 1 ? "" : "s")}")
+                        </MudChip>
+                        <MudSpacer />
+                        <MudTooltip Text="Add subgroup">
+                            <MudIconButton Icon="@Icons.Material.Filled.CreateNewFolder" Size="Size.Small" OnClick="@(() => OpenGroupDialogAsync(DisplayClientGroupDialog.GroupDialogMode.Create, group))" />
+                        </MudTooltip>
+                        @if (!group.IsRoot)
+                        {
+                            <MudTooltip Text="Rename group">
+                                <MudIconButton Icon="@Icons.Material.Filled.DriveFileRenameOutline" Size="Size.Small" OnClick="@(() => OpenGroupDialogAsync(DisplayClientGroupDialog.GroupDialogMode.Rename, group))" />
+                            </MudTooltip>
+                            <MudTooltip Text="Move group">
+                                <MudIconButton Icon="@Icons.Material.Filled.DriveFileMove" Size="Size.Small" OnClick="@(() => OpenGroupDialogAsync(DisplayClientGroupDialog.GroupDialogMode.Move, group))" />
+                            </MudTooltip>
+                            <MudTooltip Text="Delete group (its clients and subgroups move up)">
+                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteGroupAsync(group))" />
+                            </MudTooltip>
+                        }
+                    </div>
+                </Content>
+                <ChildContent>
+                    @foreach (var child in group.Groups)
+                    {
+                        @RenderGroup(child, showAll)
+                    }
+                    @foreach (var client in clients)
+                    {
+                        @RenderClient(client)
+                    }
+                </ChildContent>
+            </MudTreeViewItem>
+        }
+    </text>;
+
+    private RenderFragment RenderClient(DisplayClientResponse client) => @<text>
+        @{
+            var online = OnlineScreens(client);
+            var isBank = client.ScreenCount > 1;
+        }
+        <MudTreeViewItem T="object" Value="@((object)client)" CanExpand="@isBank"
+                         Expanded="@(_expandedBanks.Contains(client.Id))" ExpandedChanged="@((bool v) => SetExpanded(_expandedBanks, client.Id, v))">
+            <Content>
+                <div class="d-flex align-center flex-grow-1" style="gap:12px; min-height:40px; flex-wrap:wrap">
+                    <MudIcon Icon="@Icons.Material.Filled.Tv" Size="Size.Small" />
+                    <MudText Typo="Typo.body2" Style="min-width:150px; font-weight:500">@client.Name</MudText>
+                    <MudText Typo="Typo.body2" Style="min-width:130px">@(client.ResourceCode is null ? client.Type : $"{client.Type} ({client.ResourceCode})")</MudText>
+                    <MudText Typo="Typo.body2" Color="Color.Secondary" Style="min-width:100px">@client.Location</MudText>
+                    <MudText Typo="Typo.body2" Style="min-width:80px">@(isBank ? $"Bank of {client.ScreenCount}" : "Single")</MudText>
+                    @if (!isBank)
+                    {
+                        var url = AbsoluteScreenUrl(client, 1);
+                        <div class="d-flex align-center" style="gap:4px; flex:1 1 240px; min-width:0">
+                            <MudLink Href="@url" Target="_blank" Typo="Typo.body2" Style="word-break:break-all">@url</MudLink>
+                            <MudTooltip Text="Copy URL">
+                                <MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small" OnClick="@(() => CopyAsync(url))" />
+                            </MudTooltip>
+                        </div>
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Secondary" Style="flex:1 1 240px">One URL per screen: expand the client</MudText>
+                    }
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
+                             Color="@(online.Count == 0 ? Color.Default : online.Count >= client.ScreenCount ? Color.Success : Color.Warning)">
+                        @(isBank ? $"{online.Count} of {client.ScreenCount}" : online.Count > 0 ? "Online" : "Offline")
+                    </MudChip>
+                    <MudChip T="string" Size="Size.Small" Color="@(client.IsActive ? Color.Success : Color.Default)">
+                        @(client.IsActive ? "Active" : "Inactive")
+                    </MudChip>
+                    <div style="white-space:nowrap">
+                        <MudTooltip Text="@(isBank ? "Restart the whole bank (reloads the page)" : "Restart screen (reloads the page)")">
+                            <MudIconButton Icon="@Icons.Material.Filled.RestartAlt" Size="Size.Small" OnClick="@(() => RestartAsync(client.Name, null))" />
+                        </MudTooltip>
+                        <MudTooltip Text="Edit (also changes the group)">
+                            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => OpenEditAsync(client))" />
+                        </MudTooltip>
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(client))" />
+                    </div>
+                </div>
+            </Content>
+            <ChildContent>
+                @if (isBank)
+                {
+                    @for (var position = 1; position <= client.ScreenCount; position++)
+                    {
+                        var screen = position;
+                        var url = AbsoluteScreenUrl(client, position);
+                        <MudTreeViewItem T="object" Value="@($"{client.Id}:{screen}")" CanExpand="false">
+                            <Content>
+                                <div class="d-flex align-center flex-grow-1" style="gap:12px; min-height:36px; flex-wrap:wrap">
+                                    <MudText Typo="Typo.body2" Style="min-width:150px">Client @screen</MudText>
+                                    <MudText Typo="Typo.body2" Color="Color.Secondary" Style="min-width:130px">Part @screen of the list</MudText>
+                                    <div class="d-flex align-center" style="gap:4px; flex:1 1 240px; min-width:0">
+                                        <MudLink Href="@url" Target="_blank" Typo="Typo.body2" Style="word-break:break-all">@url</MudLink>
+                                        <MudTooltip Text="Copy URL">
+                                            <MudIconButton Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small" OnClick="@(() => CopyAsync(url))" />
+                                        </MudTooltip>
+                                    </div>
+                                    <MudChip T="string" Size="Size.Small" Color="@(online.Contains(screen) ? Color.Success : Color.Default)">
+                                        @(online.Contains(screen) ? "Online" : "Offline")
+                                    </MudChip>
+                                    <MudTooltip Text="Restart this screen (reloads the page)">
+                                        <MudIconButton Icon="@Icons.Material.Filled.RestartAlt" Size="Size.Small" OnClick="@(() => RestartAsync(client.Name, screen))" />
+                                    </MudTooltip>
+                                </div>
+                            </Content>
+                        </MudTreeViewItem>
+                    }
+                }
+            </ChildContent>
+        </MudTreeViewItem>
+    </text>;
+
+    private async Task OpenGroupDialogAsync(DisplayClientGroupDialog.GroupDialogMode mode, DisplayClientGroupNode group)
+    {
+        if (_root is null)
+            return;
+
+        var parameters = new DialogParameters<DisplayClientGroupDialog>
+        {
+            { x => x.Mode, mode }, { x => x.Root, _root }, { x => x.Target, group },
+        };
+        var title = mode switch
+        {
+            DisplayClientGroupDialog.GroupDialogMode.Create => $"New group in {group.Name}",
+            DisplayClientGroupDialog.GroupDialogMode.Rename => $"Rename {group.Name}",
+            _ => $"Move {group.Name}",
+        };
+        var dialog = await DialogService.ShowAsync<DisplayClientGroupDialog>(title, parameters, _dialogOptions);
+        var result = await dialog.Result;
+        if (result is { Canceled: false })
+        {
+            // A new subgroup is shown at once.
+            if (mode == DisplayClientGroupDialog.GroupDialogMode.Create)
+                _expandedGroups.Add(group.Id);
+            await LoadAsync();
+        }
+    }
+
+    private async Task DeleteGroupAsync(DisplayClientGroupNode group)
+    {
+        try
+        {
+            var preview = await GroupService.PreviewDeleteAsync(group.Id, CancellationToken.None);
+            if (preview is null)
+            {
+                await LoadAsync();
+                return;
+            }
+
+            var moved = preview.Clients == 0 && preview.Groups == 0
+                ? "It is empty."
+                : $"{preview.Clients} client{(preview.Clients == 1 ? "" : "s")} and {preview.Groups} subgroup{(preview.Groups == 1 ? "" : "s")} move to '{preview.ParentName}'. Nothing is deleted with it.";
+            var confirmed = await DialogService.ShowMessageBoxAsync(
+                "Delete group", $"Delete the group '{preview.Name}'? {moved}", yesText: "Delete group", cancelText: "Cancel");
+            if (confirmed != true)
+                return;
+
+            var result = await GroupService.DeleteAsync(group.Id, CancellationToken.None);
+            if (_selectedGroupId == group.Id)
+                _selectedGroupId = 0;
+            Snackbar.Add(
+                result is null ? "Group was already deleted." : $"Group '{group.Name}' deleted; {result.MovedClients} client{(result.MovedClients == 1 ? "" : "s")} and {result.MovedGroups} subgroup{(result.MovedGroups == 1 ? "" : "s")} moved to '{preview.ParentName}'.",
+                Severity.Success);
+            await LoadAsync();
+        }
+        catch (FidsValidationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to delete '{group.Name}': {ex.Message}", Severity.Error);
+        }
+    }
     private bool _loading;
 
     private readonly CancellationTokenSource _cts = new();
@@ -175,12 +342,17 @@
         _loading = true;
         try
         {
-            _clients = (await DisplayClientService.ListAsync(CancellationToken.None)).ToList();
+            _root = await GroupService.GetTreeAsync(CancellationToken.None);
+            if (_expandedGroups.Count == 0)
+                _expandedGroups.Add(_root.Id);
+            // A group that was deleted or moved away is no longer the target for new clients.
+            if (_selectedGroupId != 0 && DisplayClientGroupChoices.Find(_root, _selectedGroupId) is null)
+                _selectedGroupId = 0;
         }
         catch (Exception ex)
         {
             Snackbar.Add($"Failed to load display clients: {ex.Message}", Severity.Error);
-            _clients = [];
+            _root = null;
         }
         finally
         {
@@ -242,7 +414,8 @@
 
     private async Task OpenCreateAsync()
     {
-        var dialog = await DialogService.ShowAsync<DisplayClientDialog>("New Display Client", _dialogOptions);
+        var parameters = new DialogParameters<DisplayClientDialog> { { x => x.GroupId, _selectedGroupId } };
+        var dialog = await DialogService.ShowAsync<DisplayClientDialog>("New Display Client", parameters, _dialogOptions);
         var result = await dialog.Result;
         if (result is { Canceled: false })
             await LoadAsync();

@@ -129,6 +129,21 @@ public class ReferenceMetadataRequestTests
         Assert.Null(f.Log.Get("OTHER", MetadataDatasetNames.Airlines)); // per tenant
     }
 
+    [Fact]
+    public async Task The_check_in_classes_are_requested_with_the_other_lists_and_only_the_active_rows_are_kept_in_order()
+    {
+        var f = await new Fixture().LoadedAsync();
+
+        var result = await f.Store.ReloadAsync(_tenantId, [MetadataDatasetNames.CheckinClasses], TestContext.Current.CancellationToken);
+
+        Assert.Equal([MetadataDatasetNames.CheckinClasses], Assert.Single(f.Api.Requests).Names);
+        var list = Assert.Single(result.Lists!);
+        Assert.Equal((true, 2), (list.Loaded, list.Count));
+        Assert.Equal(["NORMAL", "BUSINESS"], f.Store.Get(_tenantId).CheckinClasses.Select(c => c.Code));
+        Assert.Equal("NORMAL", f.Store.Get(_tenantId).DefaultCheckinClass!.Code);
+        Assert.Equal(2, f.Log.Get(_tenantId, MetadataDatasetNames.CheckinClasses)!.Count);
+    }
+
     private sealed class FakeMetadata : IDatasetClient
     {
         public List<DatasetFilters> Requests { get; } = [];
@@ -155,7 +170,10 @@ public class ReferenceMetadataRequestTests
                 Sent(MetadataDatasetNames.ArrivalBelts) ? [] : null,
                 Sent(MetadataDatasetNames.DepartureBelts) ? [] : null,
                 Sent(MetadataDatasetNames.ParkPositions) ? [] : null,
-                Sent(MetadataDatasetNames.FlightTypes) ? [new FlightTypeInfo("J", "Scheduled", null, "P")] : null);
+                Sent(MetadataDatasetNames.FlightTypes) ? [new FlightTypeInfo("J", "Scheduled", null, "P")] : null,
+                Sent(MetadataDatasetNames.CheckinClasses)
+                    ? [new CheckinClassInfo("BUSINESS", "Business", false, 20), new CheckinClassInfo("OLD", "Old", false, 5, false), new CheckinClassInfo("NORMAL", "Normal", true, 10)]
+                    : null);
             return Task.FromResult(new DatasetResult<T>((T)(object)data, "UTC", 0, null));
         }
     }

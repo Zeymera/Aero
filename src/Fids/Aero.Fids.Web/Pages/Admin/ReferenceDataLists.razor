@@ -100,6 +100,18 @@
             <PagerContent><MudDataGridPager T="FlightTypeInfo" PageSizeOptions="PageSizes" /></PagerContent>
         </MudDataGrid>
     </MudTabPanel>
+    <MudTabPanel Text="@($"Check-in classes ({data.CheckinClasses.Count})")">
+        <MudDataGrid T="CheckinClassInfo" Items="data.CheckinClasses" QuickFilter="@(x => Match(x.Code, x.Description))"
+                     SortMode="SortMode.Multiple" Filterable="false" Dense="true" Hover="true" Striped="true" Elevation="1" RowsPerPage="@RowsPerPage">
+            <Columns>
+                <PropertyColumn Property="x => x.Code" Title="Code" />
+                <PropertyColumn Property="x => x.Description" Title="Description" />
+                <PropertyColumn Property="x => x.IsDefault" Title="Default" />
+                <PropertyColumn Property="x => x.SortOrder" Title="Order" />
+            </Columns>
+            <PagerContent><MudDataGridPager T="CheckinClassInfo" PageSizeOptions="PageSizes" /></PagerContent>
+        </MudDataGrid>
+    </MudTabPanel>
 </MudTabs>
 
 @code {

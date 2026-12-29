@@ -18,6 +18,8 @@ public sealed class DisplayClient
     // The language of this client's screens (the code of a ScreenLanguage), which rotation does not change;
     // null uses the tenant's default language, or the rotation.
     public string? Language { get; private set; }
+    // The one group of the display clients tree this client belongs to (the root group by default).
+    public long GroupId { get; private set; }
     public bool IsActive { get; private set; } = true;
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? UpdatedAt { get; private set; }
@@ -25,13 +27,14 @@ public sealed class DisplayClient
     private DisplayClient() { }
 
     public static DisplayClient Create(
-        string name, string type, string? resourceCode, string? location, int screenCount, DateTimeOffset now) => new()
+        string name, string type, string? resourceCode, string? location, int screenCount, long groupId, DateTimeOffset now) => new()
         {
             Name = name,
             Type = type,
             ResourceCode = resourceCode,
             Location = location,
             ScreenCount = Math.Max(1, screenCount),
+            GroupId = groupId,
             IsActive = true,
             CreatedAt = now,
         };
@@ -45,6 +48,12 @@ public sealed class DisplayClient
         Location = location;
         ScreenCount = Math.Max(1, screenCount);
         IsActive = isActive;
+        UpdatedAt = now;
+    }
+
+    public void MoveToGroup(long groupId, DateTimeOffset now)
+    {
+        GroupId = groupId;
         UpdatedAt = now;
     }
 

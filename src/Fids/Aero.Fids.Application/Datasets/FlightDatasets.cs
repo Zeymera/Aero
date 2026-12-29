@@ -16,7 +16,8 @@ public sealed record ReferenceDatasetData(
     IReadOnlyList<ResourceInfo>? ArrivalBelts,
     IReadOnlyList<ResourceInfo>? DepartureBelts,
     IReadOnlyList<ResourceInfo>? ParkPositions,
-    IReadOnlyList<FlightTypeInfo>? FlightTypes = null);
+    IReadOnlyList<FlightTypeInfo>? FlightTypes = null,
+    IReadOnlyList<CheckinClassInfo>? CheckinClasses = null);
 
 public static class FlightDatasetRequests
 {

@@ -1,3 +1,4 @@
+using Aero.Fids.Application.DisplayClients;
 using Aero.Fids.Domain.Boards;
 using Aero.Fids.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -33,6 +34,7 @@ internal sealed class DisplayClientSeeder(FidsDbContext db, ILogger<DisplayClien
 
     public async Task SeedAsync(CancellationToken ct)
     {
+        var rootId = await DisplayClientGroupService.EnsureRootAsync(db, TimeProvider.System, ct);
         var existing = await db.DisplayClientSet.ToDictionaryAsync(d => d.Name, StringComparer.Ordinal, ct);
         var now = DateTimeOffset.UtcNow;
         var added = 0;
@@ -51,7 +53,7 @@ internal sealed class DisplayClientSeeder(FidsDbContext db, ILogger<DisplayClien
             }
             else
             {
-                db.DisplayClientSet.Add(DisplayClient.Create(s.Name, s.Type, s.ResourceCode, _terminal, s.ScreenCount, now));
+                db.DisplayClientSet.Add(DisplayClient.Create(s.Name, s.Type, s.ResourceCode, _terminal, s.ScreenCount, rootId, now));
                 added++;
             }
         }

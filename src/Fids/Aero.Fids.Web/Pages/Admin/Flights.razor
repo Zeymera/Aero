@@ -64,6 +64,7 @@
         <PropertyColumn Property="x => x.Estimated" Title="Estimated" />
         <PropertyColumn Property="x => x.Terminal" Title="Terminal" />
         <PropertyColumn Property="x => x.Resources" Title="Gates, belts, counters, spots" />
+        <PropertyColumn Property="x => x.CheckinClasses" Title="Check-in classes" />
     </Columns>
     <NoRecordsContent>
         <MudText Class="pa-4">No flights on the boards.</MudText>
@@ -106,10 +107,10 @@
 
     private sealed record FlightRow(
         string Direction, string Flight, string CodeShares, string Airline, string Route, string Status,
-        string Scheduled, string Estimated, string Terminal, string Resources)
+        string Scheduled, string Estimated, string Terminal, string Resources, string CheckinClasses)
     {
         // The status of the flight is the one the status mapping gives, the one the screens show.
-        public string Text => string.Join(' ', Direction, Flight, CodeShares, Airline, Route, Status, Scheduled, Estimated, Terminal, Resources);
+        public string Text => string.Join(' ', Direction, Flight, CodeShares, Airline, Route, Status, Scheduled, Estimated, Terminal, Resources, CheckinClasses);
 
         public static FlightRow From(FidsFlight f, string zone)
         {
@@ -127,7 +128,10 @@
                 TenantLocalTime.FormatDateTime(f.ScheduledTime, zone),
                 f.EstimatedTime is { } estimated ? TenantLocalTime.FormatDateTime(estimated, zone) : "",
                 f.TerminalCode ?? "",
-                string.Join(", ", f.Resources.Select(r => r.Code)));
+                string.Join(", ", f.Resources.Select(r => r.Code)),
+                // Counters with their class, e.g. "11 Business, 12 Normal"; a code the list does not know is shown as sent.
+                string.Join(", ", f.Resources.Where(r => r.Kind == ResourceKinds.Counter && r.CheckinClassCode is not null)
+                    .Select(r => $"{r.Code} {r.CheckinClassDescription ?? r.CheckinClassCode}")));
         }
     }
 }

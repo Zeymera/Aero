@@ -233,7 +233,7 @@ One item per flight (`sample-data/departures.json`, `arrivals.json`):
 | `routeAirportCode`, `routeAirportName`, `routeCountryName` | Destination of a departure, origin of an arrival. |
 | `routeAirports` | Only for a flight with more than one route airport: `[{ code, name, countryName }]` in the order the flight passes them (arrival: origin, then the airport before it; departure: the airport after it, then the final destination). Missing for a flight with one. Use `FidsClient.routeAirports(item)`, which gives the one airport too. |
 | `airlineName` | Operating airline. |
-| `resources` | `[{ kind, code, status }]`, `kind` one of `Counter`, `Gate`, `Belt`, `Spot`. |
+| `resources` | `[{ kind, code, status }]`, `kind` one of `Counter`, `Gate`, `Belt`, `Spot`. A `Counter` also has `checkinClassCode` and `checkinClassDescription` when a class is known. |
 | `remark` | What to say about the flight: `{ code, tone, time }`, or missing when there is nothing to say. See Remarks below. |
 
 ### One resource: `Counter`, `Gate`, `ArrivalBelt`, `DepartureBelt`, `Spot` with a `resourceCode`
@@ -243,7 +243,7 @@ above (including `routeAirports`), without `terminalCode` and `resources`, plus 
 
 | Screen type | Resource fields |
 |---|---|
-| `Counter` | `counterCode`, `counterStatus`, `counterDisplayCode` (the counters to show together, e.g. `11-12`) |
+| `Counter` | `counterCode`, `counterStatus`, `counterDisplayCode` (the counters to show together, e.g. `11-12`), `checkinClassCode` and `checkinClassDescription` (the check-in class of the counter, e.g. `BUSINESS` and `Business`; the default class when the counter has none; the description is missing for a code that is not in the class list) |
 | `Gate` | `gateCode`, `gateStatus`, `remark` |
 | `ArrivalBelt`, `DepartureBelt` | `beltCode`, `beltStatus`, `remark` |
 | `Spot` | `spotCode`, `spotStatus` |

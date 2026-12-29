@@ -1,0 +1,180 @@
+@page "/admin/airline-logos"
+@attribute [Authorize(Roles = "Admin")]
+@using Aero.Fids.Application.AirlineLogos
+@using Aero.Fids.Application.ReferenceData
+@using Aero.Shared.Application.Tenancy
+@inject IAirlineLogoService Logos
+@inject IReferenceDataStore ReferenceDataStore
+@inject ITenantContext Tenant
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Airline Logos — Aero.Fids</PageTitle>
+
+<div class="d-flex justify-space-between align-center mb-3" style="gap:16px; flex-wrap:wrap">
+    <div>
+        <MudText Typo="Typo.h5">Airline Logos</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">
+            One image per airline for each place a screen shows it. A screen asks for a size name, such as <code>list</code> or <code>gate</code>,
+            at <code>/images/airlines/{code}/{size}</code>. PNG, JPEG, WebP or SVG, up to @(AirlineLogoRules.MaxFileBytes / 1024 / 1024) MB and
+            @(AirlineLogoRules.MaxDimension) × @(AirlineLogoRules.MaxDimension) px. Images are stored as uploaded.
+        </MudText>
+    </div>
+</div>
+
+@if (_airlinesLoaded == 0)
+{
+    <MudAlert Severity="Severity.Info" Class="mb-3">The airline reference data is not loaded yet, so only airlines that already have a logo are listed. Request the metadata on the Reference Data page.</MudAlert>
+}
+
+<div class="d-flex align-center mb-2" style="gap:16px; flex-wrap:wrap">
+    <MudTextField T="string" @bind-Value="_search" Immediate="true" Placeholder="Search by code or name" Adornment="Adornment.Start"
+                  AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Style="max-width:420px" />
+    <MudSwitch T="bool" @bind-Value="_withoutLogo" Color="Color.Primary" Label="Only airlines without a logo" />
+</div>
+
+<MudDataGrid T="AirlineRow" Items="Rows" SortMode="SortMode.Multiple" Filterable="false" Dense="true" Hover="true" Striped="true" Elevation="1"
+             RowsPerPage="@RowsPerPage">
+    <Columns>
+        <PropertyColumn Property="x => x.Code" Title="Code" />
+        <PropertyColumn Property="x => x.Name" Title="Airline" />
+        <TemplateColumn Title="Logos" Sortable="false">
+            <CellTemplate>
+                <div class="d-flex flex-wrap" style="gap:12px">
+                    @foreach (var logo in context.Item.Logos)
+                    {
+                        <div class="d-flex align-center pa-1" style="gap:8px; border:1px solid var(--mud-palette-lines-default); border-radius:4px">
+                            <img src="@PreviewUrl(logo)" alt="@logo.AirlineCode @logo.SizeName" style="max-height:32px; max-width:96px; background:#eee" />
+                            <div>
+                                <MudText Typo="Typo.caption"><b>@logo.SizeName</b></MudText>
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">@logo.Width×@logo.Height · @FormatBytes(logo.ImageSizeBytes)</MudText>
+                            </div>
+                            <MudTooltip Text="Replace">
+                                <MudIconButton Icon="@Icons.Material.Filled.Autorenew" Size="Size.Small" OnClick="@(() => OpenUploadAsync(context.Item, logo.SizeName))" />
+                            </MudTooltip>
+                            <MudTooltip Text="Delete">
+                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(logo))" />
+                            </MudTooltip>
+                        </div>
+                    }
+                    @if (context.Item.Logos.Count == 0)
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">No logo</MudText>
+                    }
+                </div>
+            </CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="" Sortable="false" CellStyle="text-align:right; white-space:nowrap">
+            <CellTemplate>
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.Upload" OnClick="@(() => OpenUploadAsync(context.Item, null))">Upload</MudButton>
+            </CellTemplate>
+        </TemplateColumn>
+    </Columns>
+    <PagerContent><MudDataGridPager T="AirlineRow" PageSizeOptions="PageSizes" /></PagerContent>
+    <NoRecordsContent>
+        <MudText Class="pa-4">No airlines to show.</MudText>
+    </NoRecordsContent>
+</MudDataGrid>
+
+@code {
+    private static readonly DialogOptions _dialogOptions = new() { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true };
+    private static readonly int[] PageSizes = [25, 50, 100, 200];
+    private static int RowsPerPage => Aero.Shared.Contracts.GridDefaults.RowsPerPage;
+
+    private sealed record AirlineRow(string Code, string? Name, IReadOnlyList<AirlineLogoResponse> Logos);
+
+    private IReadOnlyList<AirlineLogoResponse> _logos = [];
+    private int _airlinesLoaded;
+    private string? _search;
+    private string _currentUsername = "unknown";
+    private bool _withoutLogo;
+
+    // The airlines FIDS holds, plus any code that has a logo but is not (or no longer) in the reference data.
+    private IEnumerable<AirlineRow> Rows
+    {
+        get
+        {
+            var airlines = ReferenceDataStore.Get(Tenant.TenantId).Airlines;
+            var byCode = _logos.GroupBy(l => l.AirlineCode, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => (IReadOnlyList<AirlineLogoResponse>)[.. g], StringComparer.OrdinalIgnoreCase);
+            var rows = airlines
+                .Where(a => !string.IsNullOrWhiteSpace(a.Code))
+                .GroupBy(a => a.Code.Trim().ToUpperInvariant())
+                .Select(g => new AirlineRow(g.Key, g.First().DisplayName ?? g.First().Name, byCode.GetValueOrDefault(g.Key) ?? []))
+                .ToList();
+            var known = rows.Select(r => r.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            rows.AddRange(byCode.Where(p => !known.Contains(p.Key)).Select(p => new AirlineRow(p.Key.ToUpperInvariant(), null, p.Value)));
+
+            return rows
+                .Where(r => !_withoutLogo || r.Logos.Count == 0)
+                .Where(r => string.IsNullOrWhiteSpace(_search)
+                    || r.Code.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)
+                    || (r.Name?.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase) ?? false))
+                .OrderBy(r => r.Code, StringComparer.Ordinal);
+        }
+    }
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthState { get; set; }
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (AuthState is not null)
+            _currentUsername = (await AuthState).User.Identity?.Name ?? "unknown";
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _logos = await Logos.ListAsync(CancellationToken.None);
+            _airlinesLoaded = ReferenceDataStore.Get(Tenant.TenantId).Airlines.Count;
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to load the logos: {ex.Message}", Severity.Error);
+        }
+    }
+
+    // The checksum in the address makes the browser fetch a replaced image.
+    private static string PreviewUrl(AirlineLogoResponse logo) =>
+        $"/images/airlines/{Uri.EscapeDataString(logo.AirlineCode)}/{Uri.EscapeDataString(logo.SizeName)}?v={logo.Checksum[..12]}";
+
+    private static string FormatBytes(int bytes) => bytes < 1024 ? $"{bytes} B" : $"{bytes / 1024.0:0.#} KB";
+
+    private async Task OpenUploadAsync(AirlineRow row, string? sizeName)
+    {
+        var parameters = new DialogParameters<AirlineLogoUploadDialog>
+        {
+            { x => x.AirlineCode, row.Code },
+            { x => x.AirlineName, row.Name },
+            { x => x.UserName, _currentUsername },
+            { x => x.SizeName, sizeName },
+            { x => x.ExistingSizeNames, row.Logos.Select(l => l.SizeName).ToList() },
+        };
+        var title = sizeName is null ? $"Upload a logo for {row.Code}" : $"Replace {row.Code} / {sizeName}";
+        var dialog = await DialogService.ShowAsync<AirlineLogoUploadDialog>(title, parameters, _dialogOptions);
+        var result = await dialog.Result;
+        if (result is { Canceled: false })
+            await LoadAsync();
+    }
+
+    private async Task DeleteAsync(AirlineLogoResponse logo)
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync("Delete logo", $"Remove the '{logo.SizeName}' logo of {logo.AirlineCode}? Screens fall back to the old image folder, or hide the logo.", yesText: "Delete", cancelText: "Cancel");
+        if (confirmed != true)
+            return;
+
+        try
+        {
+            await Logos.DeleteAsync(logo.AirlineCode, logo.SizeName, CancellationToken.None);
+            Snackbar.Add($"{logo.AirlineCode} / {logo.SizeName} deleted.", Severity.Success);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to delete the logo: {ex.Message}", Severity.Error);
+        }
+    }
+}

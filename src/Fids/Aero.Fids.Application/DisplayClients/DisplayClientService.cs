@@ -19,9 +19,10 @@ public sealed class DisplayClientService(
     public async Task<DisplayClientResponse> CreateAsync(DisplayClientRequest request, CancellationToken ct)
     {
         await ValidateAsync(request, null, ct);
+        var groupId = request.GroupId ?? await DisplayClientGroupService.EnsureRootAsync(db, TimeProvider.System, ct);
 
         var created = DisplayClient.Create(
-            request.Name, request.Type, request.ResourceCode, request.Location, request.ScreenCount, DateTimeOffset.UtcNow);
+            request.Name, request.Type, request.ResourceCode, request.Location, request.ScreenCount, groupId, DateTimeOffset.UtcNow);
         created.UseScreenDesign(request.ScreenDesignId, DateTimeOffset.UtcNow);
         created.UseLanguage(ScreenLanguage.NormalizeCode(request.Language), DateTimeOffset.UtcNow);
         db.DisplayClientSet.Add(created);
@@ -45,6 +46,9 @@ public sealed class DisplayClientService(
             request.IsActive, DateTimeOffset.UtcNow);
         existing.UseScreenDesign(request.ScreenDesignId, DateTimeOffset.UtcNow);
         existing.UseLanguage(ScreenLanguage.NormalizeCode(request.Language), DateTimeOffset.UtcNow);
+        // No group in the request leaves the client in the group it is in.
+        if (request.GroupId is { } groupId)
+            existing.MoveToGroup(groupId, DateTimeOffset.UtcNow);
         await db.SaveChangesAsync(ct);
         registry.Invalidate(tenant.TenantId);
         // Its screens look up their design again and reload if it is another one.
@@ -94,6 +98,9 @@ public sealed class DisplayClientService(
         if (await db.DisplayClientSet.AnyAsync(d => d.Name == request.Name && d.Id != excludingId, ct))
             throw new FidsValidationException($"A display client named '{request.Name}' already exists.");
 
+        if (request.GroupId is { } requestedGroup && !await db.DisplayClientGroupSet.AnyAsync(g => g.Id == requestedGroup, ct))
+            throw new FidsValidationException($"Group {requestedGroup} was not found.");
+
         if (request.ScreenDesignId is { } designId)
         {
             var design = await db.ScreenDesignSet.AsNoTracking().FirstOrDefaultAsync(d => d.Id == designId, ct)
@@ -105,6 +112,6 @@ public sealed class DisplayClientService(
 
     private const int _maxScreens = 20;
 
-    private static DisplayClientResponse ToResponse(DisplayClient d) =>
-        new(d.Id, d.Name, d.Type, d.ResourceCode, d.Location, d.ScreenCount, d.IsActive, d.ScreenDesignId, d.Language);
+    internal static DisplayClientResponse ToResponse(DisplayClient d) =>
+        new(d.Id, d.Name, d.Type, d.ResourceCode, d.Location, d.ScreenCount, d.IsActive, d.ScreenDesignId, d.Language, d.GroupId);
 }

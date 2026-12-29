@@ -9,7 +9,7 @@
       "status": "BOARDING", "scheduledTime": "2026-12-05T07:10:00+00:00", "scheduledTimeLocal": "08:10",
       "terminalCode": "B", "routeAirportCode": "LHR", "routeAirportName": "London Heathrow", "routeCountryName": "United Kingdom",
       "routeAirports": [ { "code": "DUB", "name": "Dublin", "countryName": "Ireland" }, { "code": "LHR", "name": "London Heathrow", "countryName": "United Kingdom" } ],
-      "airlineName": "KLM", "resources": [ { "kind": "Counter", "code": "11", "status": "OPEN" }, { "kind": "Counter", "code": "12", "status": "OPEN" }, { "kind": "Gate", "code": "D5", "status": "OPEN" } ]
+      "airlineName": "KLM", "resources": [ { "kind": "Counter", "code": "11", "status": "OPEN", "checkinClassCode": "BUSINESS", "checkinClassDescription": "Business" }, { "kind": "Counter", "code": "12", "status": "OPEN" }, { "kind": "Gate", "code": "D5", "status": "OPEN" } ]
     },
     {
       "flightId": 1002, "flightType": "Departure", "designators": [ { "airlineCode": "ZA", "flightNumber": "1952", "airlineName": "Zeta Air" } ],
