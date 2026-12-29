@@ -21,7 +21,12 @@ namespace Aero.Fids.Tests;
 
 internal sealed class FakeFlightTypeMappings(params string[] codes) : IFlightTypeMappingRegistry
 {
-    public Task<IReadOnlyList<string>> GetRequestedCodesAsync(string tenantId, CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>(codes);
+    public string[] Visible { get; set; } = codes;
+    public string[] Hidden { get; set; } = [];
+
+    public Task<IReadOnlyList<string>> GetRequestedCodesAsync(string tenantId, CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>(Visible);
+
+    public Task<IReadOnlyList<string>> GetAllCodesAsync(string tenantId, CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>([.. Visible, .. Hidden]);
 
     public void Invalidate(string tenantId) { }
 }
@@ -177,7 +182,88 @@ public class FlightTypeMappingTests
         Assert.Null(without!.FlightTypeCode);
     }
 
-    [Theory(DisplayName = "A live update is kept only for a requested flight type, and one that is not requested leaves the board")]
+    [Fact]
+    public void AllCodes_are_every_type_Flight_lists_and_without_a_list_the_saved_and_requested_ones()
+    {
+        FlightTypeInfo[] known = [new("J", "Scheduled Passenger", Category: "P"), new("C", "Charter Passenger", Category: "P"), new("F", "Cargo", Category: "F")];
+
+        Assert.Equal(["C", "F", "J"], FlightTypeSelection.AllCodes([Row("J", true), Row("X", true)], known));
+        Assert.Equal(["J", "X"], FlightTypeSelection.AllCodes([Row("J", true), Row("X", false)], []));
+        Assert.True(FlightTypeSelection.IsVisible(null, ["J"]));
+        Assert.True(FlightTypeSelection.IsVisible("j", ["J"]));
+        Assert.False(FlightTypeSelection.IsVisible("S", ["J"]));
+    }
+
+    private sealed class LiveHarness : IDisposable
+    {
+        private const string _tenant = FakeFidsTenantStore.TenantId;
+        private readonly ServiceProvider _services;
+        private readonly FlightUpdatesConsumer _consumer;
+
+        public LiveHarness(params string[] visible)
+        {
+            _services = new ServiceCollection().AddLogging().AddSignalR().Services.BuildServiceProvider();
+            var hub = _services.GetRequiredService<IHubContext<BoardHub>>();
+            var zones = new TenantTimeZones();
+            Store = new FlightBoardStore(new FakeClock(new(2026, 12, 2, 8, 0, 0, TimeSpan.Zero)), zones);
+            var mappings = new Mappings();
+            var names = new NoNames();
+            Types = new FakeFlightTypeMappings(visible);
+            _consumer = new FlightUpdatesConsumer(null!, Store, mappings, mappings, Types, names, hub, zones,
+                new BoardPublisher(hub, Store, mappings, names, NullLogger<BoardPublisher>.Instance), NullLogger<FlightUpdatesConsumer>.Instance);
+        }
+
+        public FlightBoardStore Store { get; }
+        public FakeFlightTypeMappings Types { get; }
+
+        public Task Send(string? typeCode) => _consumer.ApplyAsync(
+            new(_tenant, $"{_tenant}.{RoutingKeys.Outbound.FlightArrivalCreated}",
+                Encoding.UTF8.GetBytes($$"""{"id":7,"type":"Arrival","date":"2026-12-02","sta":"2026-12-02T10:00:00+00:00","tc":{{(typeCode is null ? "null" : $"\"{typeCode}\"")}}}"""),
+                Guid.NewGuid()),
+            TestContext.Current.CancellationToken);
+
+        public int Shown => Store.GetBoard(_tenant, FlightTypes.Arrival).Count;
+        public bool Held => Store.TryGetExisting(_tenant, FlightTypes.Arrival, 7, out _);
+
+        public void Dispose()
+        {
+            _consumer.Dispose();
+            _services.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task A_flight_whose_type_changes_to_a_hidden_type_leaves_the_board_but_stays_held_and_returns_when_visible_again()
+    {
+        using var h = new LiveHarness("C", "J");
+
+        await h.Send("F");   // Ferry: hidden from the start
+        Assert.Equal(0, h.Shown);
+        Assert.True(h.Held);
+
+        await h.Send("C");   // Charter: shown
+        Assert.Equal(1, h.Shown);
+
+        await h.Send("S");   // Shuttle: not visible, the flight goes off the board
+        Assert.Equal(0, h.Shown);
+        Assert.True(h.Held);
+        Assert.Empty(h.Store.GetAll(FakeFidsTenantStore.TenantId));
+
+        await h.Send("J");   // visible again
+        Assert.Equal(1, h.Shown);
+    }
+
+    [Fact]
+    public async Task A_hidden_flight_is_held_but_not_shown()
+    {
+        using var h = new LiveHarness("J");
+        await h.Send("S");
+
+        Assert.False(h.Store.TryGetShown(FakeFidsTenantStore.TenantId, FlightTypes.Arrival, 7, out _));
+        Assert.True(h.Store.TryGetExisting(FakeFidsTenantStore.TenantId, FlightTypes.Arrival, 7, out _));
+    }
+
+    [Theory(DisplayName = "A live update is shown only for a visible flight type, and one that is not visible leaves the board")]
     [InlineData("C", true)]
     [InlineData("J", true)]
     [InlineData("F", false)]

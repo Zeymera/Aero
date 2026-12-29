@@ -31,13 +31,13 @@ public interface IFlightBoardStore
     /// Applies a live update, replacing any existing entry. Returns false when the flight does not belong on a board
     /// (see <see cref="FlightBoardStore.IsOnBoard"/>); an existing entry for it is then removed.
     /// </summary>
-    bool Apply(string tenantId, FidsFlight entry);
+    bool Apply(string tenantId, FidsFlight entry, bool visible = true);
 
     /// <summary>
     /// Applies a row loaded from the Flight API only when the store has no entry for the flight, so a load never
     /// overwrites state that a live update delivered first. Returns true when the entry was added.
     /// </summary>
-    bool ApplyIfAbsent(string tenantId, FidsFlight entry);
+    bool ApplyIfAbsent(string tenantId, FidsFlight entry, bool visible = true);
 
     bool Remove(string tenantId, string flightType, long flightId, out FidsFlight? removed);
 
@@ -50,9 +50,13 @@ public interface IFlightBoardStore
     /// <paramref name="since"/> stay as they are. Resource statuses of a flight are kept,
     /// since the loaded rows do not have them.
     /// </summary>
-    BoardMerge Merge(LiveChanges since, IReadOnlyList<FidsFlight> loaded, DateOnly from, DateOnly to);
+    BoardMerge Merge(LiveChanges since, IReadOnlyList<FidsFlight> loaded, DateOnly from, DateOnly to, Func<FidsFlight, bool>? isVisible = null);
 
+    /// <summary>The held flight, whether or not its flight type is visible.</summary>
     bool TryGetExisting(string tenantId, string flightType, long flightId, out FidsFlight? existing);
+
+    /// <summary>The held flight only when it is shown on the boards (its flight type is visible).</summary>
+    bool TryGetShown(string tenantId, string flightType, long flightId, out FidsFlight? shown);
     IReadOnlyList<FidsFlight> GetBoard(string tenantId, string flightType);
     IReadOnlyList<FidsFlight> GetAll(string tenantId);
 
@@ -93,7 +97,7 @@ public sealed class FlightBoardStore(TimeProvider clock, ITenantTimeZones timeZo
         return last >= today && first <= today.AddDays(1);
     }
 
-    public bool Apply(string tenantId, FidsFlight entry)
+    public bool Apply(string tenantId, FidsFlight entry, bool visible = true)
     {
         var board = _byTenant.GetOrAdd(tenantId, _ => new());
         var key = (entry.FlightType, entry.FlightId);
@@ -113,17 +117,17 @@ public sealed class FlightBoardStore(TimeProvider clock, ITenantTimeZones timeZo
             ? existing.StatusSince
             : now;
 
-        board[key] = new BoardEntry(entry, statusSince);
+        board[key] = new BoardEntry(entry, statusSince, !visible);
         return true;
     }
 
-    public bool ApplyIfAbsent(string tenantId, FidsFlight entry)
+    public bool ApplyIfAbsent(string tenantId, FidsFlight entry, bool visible = true)
     {
         var now = clock.GetUtcNow();
         if (!IsOnBoard(entry, TodayFor(tenantId, now), timeZones.Get(tenantId)))
             return false;
 
-        var candidate = Loaded(entry, now);
+        var candidate = Loaded(entry, now, !visible);
         if (IsSettledPastGraceWindow(candidate, now))
             return false;
 
@@ -152,7 +156,7 @@ public sealed class FlightBoardStore(TimeProvider clock, ITenantTimeZones timeZo
         return changes;
     }
 
-    public BoardMerge Merge(LiveChanges since, IReadOnlyList<FidsFlight> loaded, DateOnly from, DateOnly to)
+    public BoardMerge Merge(LiveChanges since, IReadOnlyList<FidsFlight> loaded, DateOnly from, DateOnly to, Func<FidsFlight, bool>? isVisible = null)
     {
         var tenantId = since.TenantId;
         var now = clock.GetUtcNow();
@@ -163,7 +167,7 @@ public sealed class FlightBoardStore(TimeProvider clock, ITenantTimeZones timeZo
 
         using var writing = _writes.EnterScope();
         var board = _byTenant.GetOrAdd(tenantId, _ => new());
-        List<FidsFlight> previous = [.. board.Values.Select(e => e.Flight)];
+        List<FidsFlight> previous = [.. board.Values.Where(e => !e.Hidden).Select(e => e.Flight)];
 
         foreach (var flight in loaded)
         {
@@ -173,9 +177,10 @@ public sealed class FlightBoardStore(TimeProvider clock, ITenantTimeZones timeZo
 
             var exists = board.TryGetValue(key, out var existing);
             var updated = exists ? KeepLiveDetail(existing.Flight, flight) : flight;
+            var hidden = isVisible is not null && !isVisible(updated);
             var candidate = exists && existing.Flight.Status == updated.Status
-                ? existing with { Flight = updated }
-                : Loaded(updated, now);
+                ? existing with { Flight = updated, Hidden = hidden }
+                : Loaded(updated, now, hidden);
 
             if (!IsOnBoard(updated, today, zone))
                 outsideWindow.Add(updated);
@@ -217,8 +222,8 @@ public sealed class FlightBoardStore(TimeProvider clock, ITenantTimeZones timeZo
 
     // A flight that is already landed or departed when we load it has been in that state for an unknown time;
     // age it from its own time so it does not get a fresh grace window on every restart.
-    private static BoardEntry Loaded(FidsFlight flight, DateTimeOffset now) =>
-        new(flight, IsTerminal(flight) ? flight.EstimatedTime ?? flight.ScheduledTime : now);
+    private static BoardEntry Loaded(FidsFlight flight, DateTimeOffset now, bool hidden = false) =>
+        new(flight, IsTerminal(flight) ? flight.EstimatedTime ?? flight.ScheduledTime : now, hidden);
 
     // The Flight API rows carry resource codes without their status.
     private static FidsFlight KeepLiveDetail(FidsFlight existing, FidsFlight loaded) => loaded with
@@ -233,6 +238,14 @@ public sealed class FlightBoardStore(TimeProvider clock, ITenantTimeZones timeZo
             ? entry.Flight
             : null;
         return existing is not null;
+    }
+
+    public bool TryGetShown(string tenantId, string flightType, long flightId, out FidsFlight? shown)
+    {
+        shown = _byTenant.TryGetValue(tenantId, out var board) && board.TryGetValue((flightType, flightId), out var entry) && !entry.Hidden
+            ? entry.Flight
+            : null;
+        return shown is not null;
     }
 
     public IReadOnlyList<FidsFlight> GetBoard(string tenantId, string flightType) =>
@@ -274,7 +287,7 @@ public sealed class FlightBoardStore(TimeProvider clock, ITenantTimeZones timeZo
                     continue;
 
                 // Removing the exact pair keeps a concurrent live update that just replaced the entry.
-                if (board.TryRemove(pair))
+                if (board.TryRemove(pair) && !pair.Value.Hidden)
                     evicted.Add(new EvictedFlight(tenantId, pair.Value.Flight));
             }
         }
@@ -291,6 +304,7 @@ public sealed class FlightBoardStore(TimeProvider clock, ITenantTimeZones timeZo
         var today = TodayFor(tenantId, now);
         var zone = timeZones.Get(tenantId);
         return [.. board.Values
+                .Where(e => !e.Hidden)
                 .Where(predicate)
                 .Where(e => IsVisible(e, today, zone, now))
                 .Select(e => e.Flight)
@@ -312,5 +326,5 @@ public sealed class FlightBoardStore(TimeProvider clock, ITenantTimeZones timeZo
         return IsTerminal(entry.Flight) && now - entry.StatusSince > graceWindow;
     }
 
-    private readonly record struct BoardEntry(FidsFlight Flight, DateTimeOffset StatusSince);
+    private readonly record struct BoardEntry(FidsFlight Flight, DateTimeOffset StatusSince, bool Hidden = false);
 }

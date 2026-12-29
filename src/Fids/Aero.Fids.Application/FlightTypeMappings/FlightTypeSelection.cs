@@ -23,6 +23,22 @@ public static class FlightTypeSelection
         return codes.Count > 0 ? codes : [FlightTypeDefaults.Fallback];
     }
 
+    /// <summary>
+    /// The codes to ask Flight for: every flight type Flight lists, so FIDS holds all flights and decides visibility itself. Without a list
+    /// from Flight, the saved codes and the requested ones. Flight rejects unknown codes, so a saved code outside a known list is left out.
+    /// </summary>
+    public static IReadOnlyList<string> AllCodes(IReadOnlyCollection<FlightTypeMapping> rows, IReadOnlyCollection<FlightTypeInfo> known)
+    {
+        var codes = known.Count > 0
+            ? known.Select(k => k.Code.ToUpperInvariant())
+            : rows.Select(r => r.Code.ToUpperInvariant()).Concat(RequestedCodes(rows, known));
+        return [.. codes.Distinct().Order(StringComparer.Ordinal)];
+    }
+
+    /// <summary>A flight without a flight type code is visible.</summary>
+    public static bool IsVisible(string? flightTypeCode, IReadOnlyCollection<string> visibleCodes) =>
+        flightTypeCode is null || visibleCodes.Contains(flightTypeCode, StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Every flight type FIDS knows: the saved rows and the types Flight lists, ordered by code.</summary>
     public static IReadOnlyList<FlightTypeMappingResponse> List(IReadOnlyCollection<FlightTypeMapping> rows, IReadOnlyCollection<FlightTypeInfo> known)
     {

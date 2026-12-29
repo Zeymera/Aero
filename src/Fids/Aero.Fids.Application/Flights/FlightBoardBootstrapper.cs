@@ -74,18 +74,26 @@ public sealed class FlightBoardBootstrapper(
             // Names first, so loaded flights carry them; the reply also tells the tenant's time zone. A failed reference load still lets the board load.
             await referenceData.EnsureLoadedAsync(tenantId, ct);
             var reference = referenceData.Get(tenantId);
-            var flightTypeCodes = await flightTypeMappings.GetRequestedCodesAsync(tenantId, ct);
-            var (result, _) = await RequestFlightsAsync(tenantId, flightType, flightTypeCodes, ct);
-            if (result.Data is not { } rows)
+            var visibleCodes = await flightTypeMappings.GetRequestedCodesAsync(tenantId, ct);
+            var hiddenCodes = await HiddenCodesAsync(tenantId, visibleCodes, ct);
+            var (result, _) = await RequestFlightsAsync(tenantId, flightType, visibleCodes, ct);
+            var hiddenResult = result.Data is not null && hiddenCodes.Count > 0
+                ? (await RequestFlightsAsync(tenantId, flightType, hiddenCodes, ct, record: false)).Result
+                : null;
+            var failed = result.Failure ?? hiddenResult?.Failure;
+            if (failed is not null || result.Data is not { } rows)
             {
                 logger.LogError(
                     "Flight did not give the {FlightType} flights of tenant {TenantId}: {Code}. {Reasons} It is retried on the next request and the board is fed by RabbitMQ deltas meanwhile.",
-                    flightType, tenantId, result.Failure!.Code, string.Join("; ", result.Failure.Reasons));
+                    flightType, tenantId, failed!.Code, string.Join("; ", failed.Reasons));
                 return false;
             }
 
             var statusMapper = await statusMappings.GetMapperAsync(tenantId, ct);
-            var (count, _) = Convert(rows, flightType, timeZones.Get(tenantId), reference, statusMapper, flight => store.ApplyIfAbsent(tenantId, flight));
+            var zone = timeZones.Get(tenantId);
+            var (count, _) = Convert(rows, flightType, zone, reference, statusMapper, flight => store.ApplyIfAbsent(tenantId, flight));
+            if (hiddenResult?.Data is { } hiddenRows)
+                Convert(hiddenRows, flightType, zone, reference, statusMapper, flight => store.ApplyIfAbsent(tenantId, flight, visible: false));
 
             logger.LogInformation("Bootstrapped {Count} {FlightType} flights for tenant {TenantId}.", count, flightType, tenantId);
             return true;
@@ -104,7 +112,7 @@ public sealed class FlightBoardBootstrapper(
     // The window is the tenant's local yesterday to tomorrow. Until the time zone is known the window is made with UTC, and when the reply
     // tells a zone with another local date, the request is made once more with that date.
     private async Task<(DatasetResult<List<MergedFlightRow>> Result, DateOnly Today)> RequestFlightsAsync(
-        string tenantId, string flightType, IReadOnlyList<string> flightTypeCodes, CancellationToken ct)
+        string tenantId, string flightType, IReadOnlyList<string> flightTypeCodes, CancellationToken ct, bool record = true)
     {
         var today = TenantLocalTime.DateOf(clock.GetUtcNow(), timeZones.Get(tenantId));
         var result = await datasets.RequestFlightsAsync(tenantId, flightType, today, flightTypeCodes, ct);
@@ -121,12 +129,21 @@ public sealed class FlightBoardBootstrapper(
 
         var direction = flightType == FlightTypes.Arrival ? TrackedDatasets.Arrivals : TrackedDatasets.Departures;
         if (result.Data is { } rows)
-            requestLog.RecordSuccess(tenantId, direction, rows.Count(r => (flightType == FlightTypes.Arrival ? r.ArrivalId : r.DepartureId) is not null));
+        {
+            if (record)
+                requestLog.RecordSuccess(tenantId, direction, rows.Count(r => (flightType == FlightTypes.Arrival ? r.ArrivalId : r.DepartureId) is not null));
+        }
         else
+        {
             requestLog.RecordFailure(tenantId, direction, DescribeFailure(result.Failure!));
+        }
 
         return (result, today);
     }
+
+    // FIDS asks Flight for every flight type and keeps all of them; the types that are not visible are requested apart, so their flights are known as hidden.
+    private async Task<IReadOnlyList<string>> HiddenCodesAsync(string tenantId, IReadOnlyList<string> visibleCodes, CancellationToken ct) =>
+        [.. (await flightTypeMappings.GetAllCodesAsync(tenantId, ct)).Except(visibleCodes, StringComparer.OrdinalIgnoreCase)];
 
     internal static string DescribeFailure(DatasetFailure failure) =>
         failure.Reasons.Count > 0 ? $"{failure.Message} {string.Join("; ", failure.Reasons)}" : failure.Message;
@@ -180,14 +197,21 @@ public sealed class FlightBoardBootstrapper(
                 await metadataTask;
 
             var flightTypeCodes = await flightTypeMappings.GetRequestedCodesAsync(tenantId, ct);
+            var hiddenCodes = await HiddenCodesAsync(tenantId, flightTypeCodes, ct);
             var arrivalsTask = RequestFlightsAsync(tenantId, FlightTypes.Arrival, flightTypeCodes, ct);
             var departuresTask = RequestFlightsAsync(tenantId, FlightTypes.Departure, flightTypeCodes, ct);
+            var hiddenArrivalsTask = hiddenCodes.Count > 0
+                ? RequestFlightsAsync(tenantId, FlightTypes.Arrival, hiddenCodes, ct, record: false) : null;
+            var hiddenDeparturesTask = hiddenCodes.Count > 0
+                ? RequestFlightsAsync(tenantId, FlightTypes.Departure, hiddenCodes, ct, record: false) : null;
             var referenceResult = await metadataTask;
             referenceRefreshed = referenceResult?.Loaded == true;
             var (arrivalsResult, today) = await arrivalsTask;
             var (departuresResult, _) = await departuresTask;
+            var hiddenArrivalsResult = hiddenArrivalsTask is null ? null : (await hiddenArrivalsTask).Result;
+            var hiddenDeparturesResult = hiddenDeparturesTask is null ? null : (await hiddenDeparturesTask).Result;
 
-            var failure = arrivalsResult.Failure ?? departuresResult.Failure;
+            var failure = arrivalsResult.Failure ?? departuresResult.Failure ?? hiddenArrivalsResult?.Failure ?? hiddenDeparturesResult?.Failure;
             if (failure is not null)
             {
                 logger.LogWarning("Reload of the boards of tenant {TenantId} failed: {Code}. The boards stay as they were.", tenantId, failure.Code);
@@ -202,7 +226,16 @@ public sealed class FlightBoardBootstrapper(
             var arrivals = Convert(arrivalsResult.Data!, FlightTypes.Arrival, tenantTimeZone, reference, statusMapper, flights.Add);
             var departures = Convert(departuresResult.Data!, FlightTypes.Departure, tenantTimeZone, reference, statusMapper, flights.Add);
 
-            var merge = store.Merge(changes, flights, today.AddDays(-1), today.AddDays(1));
+            // Hidden flights stay held; the store keeps them off the boards, so a type that becomes visible later brings them back.
+            var hidden = new List<FidsFlight>();
+            if (hiddenArrivalsResult?.Data is { } hiddenArrivals)
+                Convert(hiddenArrivals, FlightTypes.Arrival, tenantTimeZone, reference, statusMapper, hidden.Add);
+            if (hiddenDeparturesResult?.Data is { } hiddenDepartures)
+                Convert(hiddenDepartures, FlightTypes.Departure, tenantTimeZone, reference, statusMapper, hidden.Add);
+            var hiddenKeys = hidden.Select(f => (f.FlightType, f.FlightId)).ToHashSet();
+            flights.AddRange(hidden);
+
+            var merge = store.Merge(changes, flights, today.AddDays(-1), today.AddDays(1), flight => !hiddenKeys.Contains((flight.FlightType, flight.FlightId)));
             // Flights that stayed as a live update left them get the new reference names too.
             store.Refresh(tenantId, reference.Enrich);
             foreach (var flightType in flightTypes)
@@ -213,7 +246,8 @@ public sealed class FlightBoardBootstrapper(
 
             BoardReloadCounts Counts(string flightType, (int Rows, int Incomplete) fetched) => new(
                 fetched.Rows, store.GetBoard(tenantId, flightType).Count,
-                merge.Settled.Count(f => f.FlightType == flightType), merge.OutsideWindow.Count(f => f.FlightType == flightType),
+                merge.Settled.Count(f => f.FlightType == flightType && !hiddenKeys.Contains((f.FlightType, f.FlightId))),
+                merge.OutsideWindow.Count(f => f.FlightType == flightType && !hiddenKeys.Contains((f.FlightType, f.FlightId))),
                 fetched.Incomplete);
 
             var result = new BoardReloadResult(

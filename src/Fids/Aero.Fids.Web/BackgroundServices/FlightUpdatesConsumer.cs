@@ -61,16 +61,21 @@ internal sealed class FlightUpdatesConsumer(
             return;
         }
 
-        // The flight types the tenant requests are the only ones on the boards, as in the initial load. A message without a
-        // flight type code (no field mapping for it, or an older Flight) is accepted.
-        if (entry.FlightTypeCode is { } typeCode && !(await flightTypeMappings.GetRequestedCodesAsync(tenantId, ct)).Contains(typeCode, StringComparer.OrdinalIgnoreCase))
+        // FIDS holds every flight and decides visibility with the flight type mapping. A message without a flight type code
+        // (no field mapping for it, or an older Flight) is visible.
+        var visible = FlightTypeSelection.IsVisible(entry.FlightTypeCode, await flightTypeMappings.GetRequestedCodesAsync(tenantId, ct));
+
+        // What the screens have: a flight held as hidden is not on them.
+        store.TryGetShown(tenantId, entry.FlightType, entry.FlightId, out var previous);
+
+        if (!visible)
         {
-            if (store.Remove(tenantId, entry.FlightType, entry.FlightId, out var notRequested) && notRequested is not null)
-                await publisher.PublishRemovedAsync(tenantId, [notRequested], ct);
+            // The flight stays held, so it returns when its type becomes visible; screens that had it are told it is gone.
+            store.Apply(tenantId, entry, visible: false);
+            if (previous is not null)
+                await publisher.PublishRemovedAsync(tenantId, [previous], ct);
             return;
         }
-
-        store.TryGetExisting(tenantId, entry.FlightType, entry.FlightId, out var previous);
 
         // The same filter as the initial load: a flight that does not belong on a board (an earlier day, say) is
         // not stored, and screens that had it are told it is gone.

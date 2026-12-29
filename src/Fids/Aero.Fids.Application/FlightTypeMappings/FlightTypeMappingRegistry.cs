@@ -1,6 +1,7 @@
 using Aero.Fids.Application.Persistence;
 using Aero.Fids.Application.ReferenceData;
 using Aero.Fids.Domain.Flights;
+using Aero.Fids.Domain.ReferenceData;
 using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -14,12 +15,22 @@ public sealed class FlightTypeMappingRegistry(IFidsDbContextFactory dbFactory, I
     // Only the rows are cached. The flight types of the reference data are read on every call, so a change Flight sends counts at once.
     private readonly ConcurrentDictionary<string, Task<IReadOnlyList<FlightTypeMapping>>> _byTenant = new(StringComparer.OrdinalIgnoreCase);
 
-    public async Task<IReadOnlyList<string>> GetRequestedCodesAsync(string tenantId, CancellationToken ct)
+    public Task<IReadOnlyList<string>> GetRequestedCodesAsync(string tenantId, CancellationToken ct) =>
+        ReadAsync(tenantId, FlightTypeSelection.RequestedCodes, ct);
+
+    public async Task<IReadOnlyList<string>> GetAllCodesAsync(string tenantId, CancellationToken ct)
+    {
+        var all = await ReadAsync(tenantId, FlightTypeSelection.AllCodes, ct);
+        return all.Count > 0 ? all : await GetRequestedCodesAsync(tenantId, ct);
+    }
+
+    private async Task<IReadOnlyList<string>> ReadAsync(
+        string tenantId, Func<IReadOnlyCollection<FlightTypeMapping>, IReadOnlyCollection<FlightTypeInfo>, IReadOnlyList<string>> select, CancellationToken ct)
     {
         var task = _byTenant.GetOrAdd(tenantId, id => LoadAsync(id, ct));
         try
         {
-            return FlightTypeSelection.RequestedCodes([.. await task], referenceData.Get(tenantId).FlightTypes);
+            return select([.. await task], referenceData.Get(tenantId).FlightTypes);
         }
         catch
         {
