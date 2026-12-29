@@ -78,7 +78,8 @@ JSON, camelCase, `schemaVersion` 1.
 * `direction` is `A` or `D` (named `direction`, because "flight type" already means the code `J` in Flight). Ask twice for both.
 * `statuses` empty = all statuses. Values are flight status codes of the tenant (AIR CNL COM DIV EST INV LND OFB ONB SKD).
 * `resources` empty = all. Values `Gate`, `Belt`, `Counter`, `ParkPosition`. They choose which resource columns are filled in the rows.
-* `flightTypeCodes` default `["J"]`.
+* `flightTypeCodes` empty or omitted = all flight types. An explicit list keeps only those types.
+* Each flight row carries `arrivalFlightTypeCode` and `departureFlightTypeCode` (string, null when that side of the row is absent), so the consumer can decide per row what to show.
 
 ### 4.2 Request, metadata
 
@@ -145,7 +146,7 @@ The `x-` headers on the request let Flight answer even if the body cannot be rea
 }
 ```
 
-For `flights`, `data` is a list of the same rows `GET /api/flights` returns today, so FIDS and the Scanner keep their row mapping. `departureCounters` stays the merged string (`"1-4"`). `departureCounterAllocations` is the additive per-counter list, one `{code, checkinClassCode}` per counter allocation of the departure that has a code, with the same field names as the counter resource row in the flight events. `checkinClassCode` is null when none is set (match it to the `checkinclasses` list by `code`); the list is null for an arrival-only row and when `resources` leaves out `Counter`. For `metadata`, `data` is an object with one list per requested name (`"airports": [...]`, `"airlines": [...]`), each item the same JSON as the REST list item, plus `counts` per name.
+For `flights`, `data` is a list of the same rows `GET /api/flights` returns today, so FIDS and the Scanner keep their row mapping. `departureCounters` stays the merged string (`"1-4"`). `departureCounterAllocations` is the additive per-counter list, one `{code, checkinClassCode}` per counter allocation of the departure that has a code, with the same field names as the counter resource row in the flight events. `checkinClassCode` is null when none is set (match it to the `checkinclasses` list by `code`); the list is null for an arrival-only row and when `resources` leaves out `Counter`. `arrivalFlightTypeCode` and `departureFlightTypeCode` are the flight type code of each side (for example `J`, `C`), null for the absent side of a single-sided row. For `metadata`, `data` is an object with one list per requested name (`"airports": [...]`, `"airlines": [...]`), each item the same JSON as the REST list item, plus `counts` per name.
 
 `status: "completed"` is the completed marker: this one message is the whole answer. `tenantTimeZone` replaces the time zone the login returned.
 
@@ -303,7 +304,7 @@ The owner answered 1, 2 and the Scanner part of 5. For the others the builder ch
 | 1 | `direction` (A or D) as the field name instead of `flightType`? | Yes (owner). |
 | 2 | "Max 3 days": difference of the dates or 3 calendar days? | The difference: `endDate - startDate` at most 3, so 25 to 28 is allowed (owner). The Scanner uses the same maximum and sends one request per direction, no second request (owner). |
 | 3 | `resources`: choose which columns are filled, or filter flights that have such a resource? | Choose which columns are filled; an empty list fills all. Default chosen, owner may change. |
-| 4 | Default `flightTypeCodes` when omitted? | `["J"]`. Default chosen, owner may change. |
+| 4 | Default `flightTypeCodes` when omitted? | All types (owner, 2026-12-29; was `["J"]`). Rows carry the type codes. |
 | 5 | Scanner: periodic re-sync and a button? | No periodic re-sync and no button in the first release (default chosen, owner may change). The Scanner keeps listening to the live flight events on `aeroflight.events`; the dataset request is only the start-up load (owner). |
 | 6 | Metadata `since`: deleted rows are not reported. Acceptable? | `since` is left out of the first release: the field exists in the request, and a request that sets it gets `validation_failed` with the detail `not_supported`. Default chosen, owner may change. |
 | 7 | One instance of FIDS and of the Scanner data exchange? | Yes, one of each. The Flight request consumer itself is safe with more instances of Flight. Default chosen, owner may change. |

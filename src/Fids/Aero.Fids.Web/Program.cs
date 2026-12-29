@@ -24,6 +24,7 @@ using Aero.Fids.Web.Endpoints.ConnectedClients;
 using Aero.Fids.Web.Endpoints.DisplayClients;
 using Aero.Fids.Web.Endpoints.FieldMappings;
 using Aero.Fids.Web.Endpoints.FlightTypeMappings;
+using Aero.Fids.Web.Endpoints.Home;
 using Aero.Fids.Web.Endpoints.Identities;
 using Aero.Fids.Web.Endpoints.Images;
 using Aero.Fids.Web.Endpoints.ScreenDesigns;
@@ -224,6 +225,7 @@ app.UseAuthorization();
 app.UseAntiforgery();
 
 app.MapDefaultEndpoints();
+app.MapHomeEndpoints();
 app.MapBoardEndpoints();
 app.MapCookieAuthEndpoints();
 app.MapAuthEndpoints("/api/fids-auth");

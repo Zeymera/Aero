@@ -41,7 +41,9 @@ public sealed record MergedFlightRow(
     // The other designators the movement is sold under, in the order they were added.
     IReadOnlyList<FlightCodeShare>? ArrivalCodeShares = null,
     IReadOnlyList<FlightCodeShare>? DepartureCodeShares = null,
-    IReadOnlyList<CounterAllocation>? DepartureCounterAllocations = null);
+    IReadOnlyList<CounterAllocation>? DepartureCounterAllocations = null,
+    string? ArrivalFlightTypeCode = null,
+    string? DepartureFlightTypeCode = null);
 
 public sealed record FlightCodeShare(string AirlineCode, string FlightNumber);
 

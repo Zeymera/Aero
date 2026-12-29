@@ -87,7 +87,6 @@ public static class DatasetLimits
     public const int MaxFlightRows = 1000;
     public const int MaxCompressedBytes = 1024 * 1024;
     public const int MaxUncompressedBytes = 8 * 1024 * 1024;
-    public const string DefaultFlightTypeCode = "J";
     public static readonly TimeSpan RequestTtl = TimeSpan.FromMinutes(2);
     public static readonly TimeSpan ReplyTtl = TimeSpan.FromMinutes(5);
 }

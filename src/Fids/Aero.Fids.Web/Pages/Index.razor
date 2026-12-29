@@ -1,8 +1,0 @@
-@page "/"
-@attribute [Authorize]
-@inject NavigationManager Navigation
-
-@code {
-    // There is no Home menu entry; the site root sends the user to the first menu entry.
-    protected override void OnInitialized() => Navigation.NavigateTo("admin/display-clients", replace: true);
-}

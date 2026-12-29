@@ -11,7 +11,7 @@ internal sealed class FlightsDatasetProvider(IQueryHandler<GetFlightsQuery, Page
     public async Task<Result> LoadAsync(DatasetFilters filters, CancellationToken ct)
     {
         var direction = Direction.Normalize(filters.Direction) == "A" ? "Arrival" : "Departure";
-        var types = filters.FlightTypeCodes is { Count: > 0 } ? Upper(filters.FlightTypeCodes) : [DatasetLimits.DefaultFlightTypeCode];
+        var types = filters.FlightTypeCodes is { Count: > 0 } ? Upper(filters.FlightTypeCodes) : null;
         var statuses = filters.Statuses is { Count: > 0 } ? Upper(filters.Statuses) : null;
 
         var query = new GetFlightsQuery(filters.StartDate, filters.EndDate, [direction], null, null, null, null,
