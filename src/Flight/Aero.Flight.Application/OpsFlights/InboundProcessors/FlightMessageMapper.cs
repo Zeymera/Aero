@@ -22,7 +22,7 @@ internal static class FlightMessageMapper
     {
         Apply(m.FlightStatusCode, v => ApplyStatus(f, v));
         Apply(m.Etd, v => f.UpdateEtd(v));
-        Apply(m.Atd, v => f.RecordAtd(v));
+        Apply(m.TakeOff, v => f.RecordTakeOff(v));
         Apply(m.OffBlock, v => f.RecordOffBlock(v));
         Apply(m.TerminalCode, v => f.UpdateTerminal(v));
         Apply(m.ParkPositionCode, v => f.UpdateParkPosition(v));

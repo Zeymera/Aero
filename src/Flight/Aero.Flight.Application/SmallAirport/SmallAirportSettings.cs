@@ -6,15 +6,15 @@ namespace Aero.Flight.Application.SmallAirport;
 public sealed record SmallAirportSettings(
     bool Enabled,
     int ArrivalTouchdownBeforeOnBlockMinutes,
-    int DepartureAtdAfterOffBlockMinutes,
+    int DepartureTakeOffAfterOffBlockMinutes,
     int CompleteArrivalAfterOnBlockMinutes,
-    int CompleteDepartureAfterAtdMinutes)
+    int CompleteDepartureAfterTakeOffMinutes)
 {
     public const string EnabledName = "SmallAirport.Enabled";
     public const string ArrivalTouchdownBeforeOnBlockName = "SmallAirport.ArrivalTouchdownBeforeOnBlockMinutes";
-    public const string DepartureAtdAfterOffBlockName = "SmallAirport.DepartureAtdAfterOffBlockMinutes";
+    public const string DepartureTakeOffAfterOffBlockName = "SmallAirport.DepartureTakeOffAfterOffBlockMinutes";
     public const string CompleteArrivalAfterOnBlockName = "SmallAirport.CompleteArrivalAfterOnBlockMinutes";
-    public const string CompleteDepartureAfterAtdName = "SmallAirport.CompleteDepartureAfterAtdMinutes";
+    public const string CompleteDepartureAfterTakeOffName = "SmallAirport.CompleteDepartureAfterTakeOffMinutes";
 
     public const int DefaultMinutes = 10;
 
@@ -32,9 +32,9 @@ public sealed record SmallAirportSettings(
         return new SmallAirportSettings(
             true,
             await MinutesAsync(config, ArrivalTouchdownBeforeOnBlockName, ct),
-            await MinutesAsync(config, DepartureAtdAfterOffBlockName, ct),
+            await MinutesAsync(config, DepartureTakeOffAfterOffBlockName, ct),
             await MinutesAsync(config, CompleteArrivalAfterOnBlockName, ct),
-            await MinutesAsync(config, CompleteDepartureAfterAtdName, ct));
+            await MinutesAsync(config, CompleteDepartureAfterTakeOffName, ct));
     }
 
     // A negative value is a typo; it falls back to the default like a missing one.

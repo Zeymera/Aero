@@ -86,9 +86,12 @@ A message with `paxTotal` currently clears the flight's other passenger and crew
   "std": "2026-12-17T20:00:00Z",
   "etd": "2026-12-17T20:25:00Z",
   "flightStatusCode": "OFB",
-  "offBlock": "2026-12-17T20:30:00Z"
+  "offBlock": "2026-12-17T20:30:00Z",
+  "takeOff": "2026-12-17T20:42:00Z"
 }
 ```
+
+There is no `atd`: the departure actual time is calculated (take-off, else off block, else ETD, else STD). An `atd` field in a message is ignored.
 
 **Delete**, `flight.departure.deleted`
 

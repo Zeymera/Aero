@@ -31,7 +31,7 @@ public sealed class GetFlightExportQueryHandler(IFlightDbContext db, IAeroConfig
 
     private sealed record Raw(
         bool IsArrival, string AirlineCode, string FlightNumber, DateOnly FlightDate, DateTimeOffset Scheduled,
-        DateTimeOffset? Estimated, DateTimeOffset? Actual, DateTimeOffset? TouchDown, DateTimeOffset? OnBlock, string Other, string Via, string? Registration, string? AircraftType,
+        DateTimeOffset? Estimated, DateTimeOffset? TakeOff, DateTimeOffset? TouchDown, DateTimeOffset? OnBlock, DateTimeOffset? OffBlock, string Other, string Via, string? Registration, string? AircraftType,
         string FlightType, string Status, string? Terminal, List<string> Gates, List<string> Belts, List<string> Counters,
         List<string> Stands, List<DelayRaw> Delays, int? PaxTotal);
 
@@ -52,7 +52,7 @@ public sealed class GetFlightExportQueryHandler(IFlightDbContext db, IAeroConfig
         if (filter.IncludesArrivals)
         {
             raws.AddRange(await filter.Apply(db.Query<ArrivalFlight>()).Where(a => a.FlightDate >= from && a.FlightDate <= to)
-                .Select(a => new Raw(true, a.AirlineCode, a.FlightNumber, a.FlightDate, a.Sta, a.Eta, null, a.TouchDown, a.OnBlock, a.OriginAirportCode, a.PreviousAirportCode,
+                .Select(a => new Raw(true, a.AirlineCode, a.FlightNumber, a.FlightDate, a.Sta, a.Eta, null, a.TouchDown, a.OnBlock, null, a.OriginAirportCode, a.PreviousAirportCode,
                     a.AircraftCode, a.AircraftTypeCode, a.FlightTypeCode, a.Status, a.TerminalCode,
                     a.OpsGates.Where(g => g.Code != null).Select(g => g.Code!).ToList(),
                     a.OpsBelts.Where(b => b.Code != null).Select(b => b.Code!).ToList(),
@@ -64,7 +64,7 @@ public sealed class GetFlightExportQueryHandler(IFlightDbContext db, IAeroConfig
         if (filter.IncludesDepartures)
         {
             raws.AddRange(await filter.Apply(db.Query<DepartureFlight>()).Where(d => d.FlightDate >= from && d.FlightDate <= to)
-                .Select(d => new Raw(false, d.AirlineCode, d.FlightNumber, d.FlightDate, d.Std, d.Etd, d.Atd, null, null, d.DestinationAirportCode, d.NextAirportCode,
+                .Select(d => new Raw(false, d.AirlineCode, d.FlightNumber, d.FlightDate, d.Std, d.Etd, d.TakeOff, null, null, d.OffBlock, d.DestinationAirportCode, d.NextAirportCode,
                     d.AircraftCode, d.AircraftTypeCode, d.FlightTypeCode, d.Status, d.TerminalCode,
                     d.OpsGates.Where(g => g.Code != null).Select(g => g.Code!).ToList(),
                     d.OpsBelts.Where(b => b.Code != null).Select(b => b.Code!).ToList(),
@@ -101,7 +101,7 @@ public sealed class GetFlightExportQueryHandler(IFlightDbContext db, IAeroConfig
     }
 
     private static DateTimeOffset? ActualOf(Raw r) =>
-        r.IsArrival ? FlightTimeRules.ArrivalActual(r.Scheduled, r.Estimated, r.TouchDown, r.OnBlock) : r.Actual;
+        r.IsArrival ? FlightTimeRules.ArrivalActual(r.Scheduled, r.Estimated, r.TouchDown, r.OnBlock) : FlightTimeRules.DepartureActual(r.Scheduled, r.Estimated, r.OffBlock, r.TakeOff);
 
     private static string? Join(List<string> codes) => codes.Count == 0 ? null : string.Join(" ", codes.Distinct());
 }

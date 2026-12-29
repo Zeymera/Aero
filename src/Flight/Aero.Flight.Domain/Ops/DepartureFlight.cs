@@ -19,7 +19,6 @@ public sealed class DepartureFlight : OpsFlight
     public long? ArrivalFlightId { get; private set; }
     public DateTimeOffset Std { get; private set; }
     public DateTimeOffset? Etd { get; private set; }
-    public DateTimeOffset? Atd { get; private set; }
     public DateTimeOffset? OffBlock { get; private set; }
     public DateTimeOffset? TakeOff { get; private set; }
 
@@ -79,11 +78,6 @@ public sealed class DepartureFlight : OpsFlight
     {
         if (Etd == etd) return;
         Etd = etd;
-    }
-    public void RecordAtd(DateTimeOffset atd)
-    {
-        if (Atd == atd) return;
-        Atd = atd;
     }
     public void RecordOffBlock(DateTimeOffset offBlock)
     {

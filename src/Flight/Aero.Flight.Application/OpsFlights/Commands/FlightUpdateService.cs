@@ -40,7 +40,7 @@ public sealed class FlightUpdateService(
         var r = request with { FlightNumber = FlightNumberFormat.Normalize(request.FlightNumber) };
         if (flight.DepartureFlightId is { } departureId
             && await db.Query<DepartureFlight>().AsNoTracking().FirstOrDefaultAsync(f => f.Id == departureId, ct) is { } linkedDeparture
-            && FlightTimeRules.Rotation(r.Sta, FlightTimeRules.ArrivalRecorded(r.TouchDown ?? flight.TouchDown, r.OnBlock ?? flight.OnBlock), linkedDeparture.Std, linkedDeparture.Atd, linkedDeparture.TakeOff) is { } arrivalError)
+            && FlightTimeRules.Rotation(r.Sta, FlightTimeRules.ArrivalRecorded(r.TouchDown ?? flight.TouchDown, r.OnBlock ?? flight.OnBlock), linkedDeparture.Std, FlightTimeRules.DepartureRecorded(linkedDeparture.OffBlock, linkedDeparture.TakeOff)) is { } arrivalError)
             return new UpdateFlightResult(UpdateFlightOutcome.InvalidTimes, null, arrivalError);
 
         var day = await FlightDay.LoadAsync(db, ct);
@@ -89,7 +89,7 @@ public sealed class FlightUpdateService(
         var r = request with { FlightNumber = FlightNumberFormat.Normalize(request.FlightNumber) };
         if (flight.ArrivalFlightId is { } arrivalId
             && await db.Query<ArrivalFlight>().AsNoTracking().FirstOrDefaultAsync(f => f.Id == arrivalId, ct) is { } linkedArrival
-            && FlightTimeRules.Rotation(linkedArrival.Sta, FlightTimeRules.ArrivalRecorded(linkedArrival.TouchDown, linkedArrival.OnBlock), r.Std, r.Atd ?? flight.Atd, r.TakeOff ?? flight.TakeOff) is { } departureError)
+            && FlightTimeRules.Rotation(linkedArrival.Sta, FlightTimeRules.ArrivalRecorded(linkedArrival.TouchDown, linkedArrival.OnBlock), r.Std, FlightTimeRules.DepartureRecorded(r.OffBlock ?? flight.OffBlock, r.TakeOff ?? flight.TakeOff)) is { } departureError)
             return new UpdateFlightResult(UpdateFlightOutcome.InvalidTimes, null, departureError);
 
         var day = await FlightDay.LoadAsync(db, ct);
@@ -119,7 +119,6 @@ public sealed class FlightUpdateService(
                 r.PaxTotal, r.PaxTransit, r.PaxAssistanceRequired, r.Pax1, r.Pax2, r.Pax3, r.CrewNumber, r.CrewCockpit,
                 r.BaggageWeight, r.BaggageTotal, r.CargoWeight, r.MailWeight, r.TotalWeight, r.EquipmentWeight, r.CabinLuggage));
         flight.UpdateEtd(r.Etd);
-        if (r.Atd is { } atd) flight.RecordAtd(atd);
         if (r.OffBlock is { } offBlock) flight.RecordOffBlock(offBlock);
         if (r.TakeOff is { } takeOff) flight.RecordTakeOff(takeOff);
 
@@ -186,12 +185,12 @@ public sealed class FlightUpdateService(
 
     private DepartureFlightUpdated KeepValidTimes(DepartureFlight flight, DepartureFlightUpdated m)
     {
-        var errors = FlightTimeRules.Departure(m.OffBlock ?? flight.OffBlock, m.Atd ?? flight.Atd, flight.TakeOff, Now);
+        var errors = FlightTimeRules.Departure(m.OffBlock ?? flight.OffBlock, m.TakeOff ?? flight.TakeOff, Now);
         if (errors.Count == 0)
             return m;
 
         logger?.LogWarning("Departure {Flight}: times of an update ignored: {Errors}", flight.FlightNumber, string.Join(" ", errors));
-        return m with { Atd = null, OffBlock = null };
+        return m with { TakeOff = null, OffBlock = null };
     }
 
     // A message never bills or unbills a flight and cannot make a change the status table forbids. The change is dropped

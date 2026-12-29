@@ -19,11 +19,12 @@ public class FlightTimeRulesTests
         => Assert.Single(FlightTimeRules.Arrival(_past.AddMinutes(10), _past, _now));
 
     [Fact]
-    public void Departure_times_must_follow_off_block_atd_take_off()
+    public void Departure_take_off_must_not_be_before_off_block()
     {
-        Assert.Empty(FlightTimeRules.Departure(_past, _past.AddMinutes(5), _past.AddMinutes(10), _now));
-        Assert.Single(FlightTimeRules.Departure(_past.AddMinutes(5), _past, null, _now));
-        Assert.Single(FlightTimeRules.Departure(null, _past.AddMinutes(5), _past, _now));
+        Assert.Empty(FlightTimeRules.Departure(_past, _past.AddMinutes(10), _now));
+        Assert.Empty(FlightTimeRules.Departure(null, _past, _now));
+        Assert.Empty(FlightTimeRules.Departure(_past, null, _now));
+        Assert.Single(FlightTimeRules.Departure(_past.AddMinutes(5), _past, _now));
     }
 
     [Fact]
@@ -31,7 +32,7 @@ public class FlightTimeRulesTests
     {
         Assert.Empty(FlightTimeRules.Arrival(_now.AddMinutes(4), null, _now));
         Assert.Single(FlightTimeRules.Arrival(_now.AddMinutes(6), null, _now));
-        Assert.Single(FlightTimeRules.Departure(null, _now.AddHours(1), null, _now));
+        Assert.Single(FlightTimeRules.Departure(null, _now.AddHours(1), _now));
     }
 
     [Fact]
@@ -41,13 +42,6 @@ public class FlightTimeRulesTests
         Assert.Empty(FlightTimeRules.Arrival(_past, null, _now));
         Assert.Empty(FlightTimeRules.Arrival(null, null, _now));
         Assert.Empty(FlightTimeRules.Arrival(_past, _past.AddMinutes(5), _now));
-    }
-
-    [Fact]
-    public void Departure_take_off_needs_the_actual_departure_time()
-    {
-        Assert.Equal([FlightTimeRules.AtdRequired], FlightTimeRules.Departure(null, null, _past, _now));
-        Assert.Empty(FlightTimeRules.Departure(_past, null, null, _now));
     }
 
     [Fact]
@@ -73,11 +67,10 @@ public class FlightTimeRulesTests
     [Fact]
     public void Rotation_needs_the_departure_after_the_arrival()
     {
-        Assert.Null(FlightTimeRules.Rotation(_past, _past.AddMinutes(3), _past.AddHours(1), _past.AddHours(1), null));
-        Assert.NotNull(FlightTimeRules.Rotation(_past, null, _past, null, null));
-        Assert.NotNull(FlightTimeRules.Rotation(_past, _past.AddHours(2), _past.AddHours(3), _past.AddHours(1), null));
-        Assert.NotNull(FlightTimeRules.Rotation(_past, _past.AddHours(2), _past.AddHours(3), null, _past.AddHours(1)));
-        Assert.Null(FlightTimeRules.Rotation(_past, null, _past.AddHours(1), _past.AddMinutes(-30), null));
+        Assert.Null(FlightTimeRules.Rotation(_past, _past.AddMinutes(3), _past.AddHours(1), _past.AddHours(1)));
+        Assert.NotNull(FlightTimeRules.Rotation(_past, null, _past, null));
+        Assert.NotNull(FlightTimeRules.Rotation(_past, _past.AddHours(2), _past.AddHours(3), _past.AddHours(1)));
+        Assert.Null(FlightTimeRules.Rotation(_past, null, _past.AddHours(1), _past.AddMinutes(-30)));
     }
 
     [Fact]
@@ -100,7 +93,7 @@ public class FlightTimeRulesTests
     {
         var clock = new FixedClock(_now);
         var arrival = new UpdateArrivalFlightRequest(_past, "LHR", "J", "TK 100", "SKD", TouchDown: _past.AddMinutes(10), OnBlock: _past);
-        var departure = new UpdateDepartureFlightRequest(_past, "LHR", "J", "TK 101", "SKD", Atd: _past.AddMinutes(10), TakeOff: _past);
+        var departure = new UpdateDepartureFlightRequest(_past, "LHR", "J", "TK 101", "SKD", OffBlock: _past.AddMinutes(10), TakeOff: _past);
 
         Assert.False(new UpdateArrivalFlightRequestValidator(clock).Validate(arrival).IsValid);
         Assert.False(new UpdateDepartureFlightRequestValidator(clock).Validate(departure).IsValid);
@@ -168,9 +161,9 @@ public class FlightTimeRulesTests
         flight!.RecordTakeOff(_past.AddMinutes(10));
         await db.SaveChangesAsync(Ct);
 
-        await Update(db).PatchDepartureAsync(flight, new DepartureFlightUpdated("TK 101", _past, Atd: _past.AddMinutes(30), PaxTotal: 50), Ct);
+        await Update(db).PatchDepartureAsync(flight, new DepartureFlightUpdated("TK 101", _past, OffBlock: _past.AddMinutes(30), PaxTotal: 50), Ct);
 
-        Assert.Null(flight.Atd);
+        Assert.Null(flight.OffBlock);
         Assert.Equal(50, flight.LoadInfo.PaxTotal);
     }
 

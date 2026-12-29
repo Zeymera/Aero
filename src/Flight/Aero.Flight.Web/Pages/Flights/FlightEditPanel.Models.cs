@@ -36,10 +36,10 @@ public partial class FlightEditPanel
 
         public DateTime? EtdDate { get; set; }
         public TimeSpan? EtdTime { get; set; }
-        public DateTime? AtdDate { get; set; }
-        public TimeSpan? AtdTime { get; set; }
         public DateTime? OffBlockDate { get; set; }
         public TimeSpan? OffBlockTime { get; set; }
+        public DateTime? TakeOffDate { get; set; }
+        public TimeSpan? TakeOffTime { get; set; }
 
         public int? PaxTransit { get; set; }
         public int? PaxAssistanceRequired { get; set; }

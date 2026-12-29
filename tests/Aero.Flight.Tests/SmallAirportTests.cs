@@ -168,15 +168,15 @@ public class SmallAirportTests
 
         Assert.Equal(0, await Job(db, Off()).ProcessAsync(Ct));
 
-        Assert.Null(departure.Atd);
+        Assert.Null(departure.TakeOff);
         Assert.Equal(FlightStatusCodes.Scheduled, departure.Status);
         Assert.Equal(FlightStatusCodes.Scheduled, arrival.Status);
     }
 
     [Fact]
-    public async Task The_job_sets_atd_and_take_off_once_off_block_plus_n_has_passed()
+    public async Task The_job_sets_take_off_once_off_block_plus_n_has_passed()
     {
-        await using var db = await ContextAsync(nameof(The_job_sets_atd_and_take_off_once_off_block_plus_n_has_passed));
+        await using var db = await ContextAsync(nameof(The_job_sets_take_off_once_off_block_plus_n_has_passed));
         var waiting = await DepartureAsync(db, "101");
         waiting.RecordOffBlock(_now.AddMinutes(-5));
         var ready = await DepartureAsync(db, "102");
@@ -185,38 +185,36 @@ public class SmallAirportTests
 
         await Job(db, On()).ProcessAsync(Ct);
 
-        Assert.Null(waiting.Atd);
+        Assert.Null(waiting.TakeOff);
         Assert.Equal(FlightStatusCodes.Scheduled, waiting.Status);
-        Assert.Equal(_now.AddMinutes(-5), ready.Atd);
         Assert.Equal(_now.AddMinutes(-5), ready.TakeOff);
         Assert.Equal(FlightStatusCodes.Airborne, ready.Status);
     }
 
     [Fact]
-    public async Task The_job_never_overwrites_an_atd_or_take_off_that_is_set()
+    public async Task The_job_never_overwrites_a_take_off_that_is_set()
     {
-        await using var db = await ContextAsync(nameof(The_job_never_overwrites_an_atd_or_take_off_that_is_set));
+        await using var db = await ContextAsync(nameof(The_job_never_overwrites_a_take_off_that_is_set));
         var flight = await DepartureAsync(db);
         flight.RecordOffBlock(_now.AddMinutes(-30));
-        flight.RecordAtd(_now.AddMinutes(-25));
         flight.RecordTakeOff(_now.AddMinutes(-24));
         await db.SaveChangesAsync(Ct);
 
         await Job(db, On()).ProcessAsync(Ct);
 
-        Assert.Equal((_now.AddMinutes(-25), _now.AddMinutes(-24)), (flight.Atd, flight.TakeOff));
+        Assert.Equal(_now.AddMinutes(-24), flight.TakeOff);
     }
 
     [Fact]
-    public async Task A_departure_completes_after_atd_plus_n()
+    public async Task A_departure_completes_after_take_off_plus_n()
     {
-        await using var db = await ContextAsync(nameof(A_departure_completes_after_atd_plus_n));
+        await using var db = await ContextAsync(nameof(A_departure_completes_after_take_off_plus_n));
         var recent = await DepartureAsync(db, "101", FlightStatusCodes.Airborne);
         recent.RecordOffBlock(_now.AddMinutes(-9));
-        recent.RecordAtd(_now.AddMinutes(-5));
+        recent.RecordTakeOff(_now.AddMinutes(-5));
         var old = await DepartureAsync(db, "102", FlightStatusCodes.Airborne);
         old.RecordOffBlock(_now.AddMinutes(-20));
-        old.RecordAtd(_now.AddMinutes(-15));
+        old.RecordTakeOff(_now.AddMinutes(-15));
         await db.SaveChangesAsync(Ct);
 
         await Job(db, On()).ProcessAsync(Ct);
@@ -280,7 +278,7 @@ public class SmallAirportTests
         Assert.Equal(0, await Job(db, On()).ProcessAsync(Ct));
 
         Assert.Equal((status, status), (arrival.Status, departure.Status));
-        Assert.Null(departure.Atd);
+        Assert.Null(departure.TakeOff);
     }
 
     [Fact]

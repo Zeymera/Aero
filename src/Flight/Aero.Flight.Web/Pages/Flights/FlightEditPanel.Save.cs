@@ -154,8 +154,10 @@ public partial class FlightEditPanel
         _model.ParkPositionCode = d.ParkPositionCode ?? "";
 
         (_model.EtdDate, _model.EtdTime) = ToLocalPair(d.Etd);
-        (_model.AtdDate, _model.AtdTime) = ToLocalPair(d.Atd);
         (_model.OffBlockDate, _model.OffBlockTime) = ToLocalPair(d.OffBlock);
+        (_model.TakeOffDate, _model.TakeOffTime) = ToLocalPair(d.TakeOff);
+        var (actualDate, actualTime) = ToLocalPair(d.ActualDeparture);
+        _actualDeparture = actualDate is { } day ? $"{day.ToString(_dateFormat)} {actualTime:hh\\:mm}" : "";
 
         _model.PaxTransit = d.LoadInfo.PaxTransit;
         _model.PaxAssistanceRequired = d.LoadInfo.PaxAssistanceRequired;
@@ -196,6 +198,7 @@ public partial class FlightEditPanel
 
         _saving = true;
         _touchDownError = null;
+        _takeOffError = null;
         try
         {
             FlightResponse response;
@@ -257,9 +260,8 @@ public partial class FlightEditPanel
                     _model.PaxTotal,
                     _model.CodeshareNumber,
                     ToUtcOffsetOrNull(_model.EtdDate, _model.EtdTime),
-                    ToUtcOffsetOrNull(_model.AtdDate, _model.AtdTime),
                     ToUtcOffsetOrNull(_model.OffBlockDate, _model.OffBlockTime),
-                    null, // TakeOff — not yet editable from this screen
+                    ToUtcOffsetOrNull(_model.TakeOffDate, _model.TakeOffTime),
                     _model.PaxTransit,
                     _model.PaxAssistanceRequired,
                     _model.Pax1,
@@ -286,6 +288,7 @@ public partial class FlightEditPanel
         catch (ApiException ex)
         {
             _touchDownError = ex.Errors.FirstOrDefault(e => e.StartsWith("Touchdown", StringComparison.Ordinal));
+            _takeOffError = ex.Errors.FirstOrDefault(e => e.StartsWith("Take-off", StringComparison.Ordinal));
             Snackbar.Add($"Failed to save flight: {ex.Message}", Severity.Error);
         }
         catch (Exception)
@@ -463,6 +466,18 @@ public partial class FlightEditPanel
     {
         _model.TouchDownTime = value;
         _touchDownError = null;
+    }
+
+    private void OnTakeOffDateChanged(DateTime? value)
+    {
+        _model.TakeOffDate = value;
+        _takeOffError = null;
+    }
+
+    private void OnTakeOffTimeChanged(TimeSpan? value)
+    {
+        _model.TakeOffTime = value;
+        _takeOffError = null;
     }
 
     private void OnEtaTimeChanged(TimeSpan? value)

@@ -343,48 +343,48 @@ WHERE NOT EXISTS (SELECT 1 FROM ops."ArrivalBelt" x WHERE x."FlightId" = f."Id" 
 CREATE TEMP TABLE sample_departure (
     flight_number text, airline text, destination text, next_airport text, aircraft_type text, registration text,
     terminal text, stand text, status text,
-    std int, etd int, atd int, off_block int, take_off int, final_call int, cancelled int, comment text,
+    std int, etd int, off_block int, take_off int, final_call int, cancelled int, comment text,
     pax1 int, pax2 int, pax3 int, pax_transit int, pax_assist int, crew int, cockpit int,
     baggage_kg numeric, baggage_pcs numeric, cargo_kg numeric, mail_kg numeric
 ) ON COMMIT DROP;
 
 INSERT INTO sample_departure VALUES
  -- departed on time (AIR = airborne), the turnaround of arrival TK 9101
- ('TK 9201','THY','IST','IST','A320','QXA641','B','P01','AIR',  -30, -30, -34, -34, -22, -45, NULL,'Sample data: departed on time',
+ ('TK 9201','THY','IST','IST','A320','QXA641','B','P01','AIR',  -30, -30, -34, -22, -45, NULL,'Sample data: departed on time',
     148,13,4,   6,3, 6,2, 2100,188, 700,100),
  -- scheduled, on time: the turnaround of arrival BA 9102
- ('BA 9202','BAW','LHR','LHR','B734','QXA123','B','P02','SKD',   75,  75,NULL,NULL,NULL, 55, NULL,'Sample data: scheduled, on time',
+ ('BA 9202','BAW','LHR','LHR','B734','QXA123','B','P02','SKD',   75,  75,NULL,NULL, 55, NULL,'Sample data: scheduled, on time',
     138,12,3,   0,2, 5,2, 1750,158, 280, 40),
  -- boarding now: the gate row has status B
- ('LH 9203','DLH','FRA','FRA','B738','QXA145','B','P08','SKD',   20,  20,NULL,NULL,NULL,  5, NULL,'Sample data: boarding',
+ ('LH 9203','DLH','FRA','FRA','B738','QXA145','B','P08','SKD',   20,  20,NULL,NULL,  5, NULL,'Sample data: boarding',
     162,14,4,   7,1, 6,2, 2050,184, 520, 60),
  -- delayed 30 min by the late inbound aircraft of arrival KL 9104
- ('KL 9204','KLM','AMS','AMS','B738','QXA174','B','P04','SKD',  230, 260,NULL,NULL,NULL, NULL, NULL,'Sample data: delayed 30 min (late inbound aircraft)',
+ ('KL 9204','KLM','AMS','AMS','B738','QXA174','B','P04','SKD',  230, 260,NULL,NULL, NULL, NULL,'Sample data: delayed 30 min (late inbound aircraft)',
     150,10,2,   3,0, 6,2, 1850,165, 240, 30),
  -- check-in open
- ('AF 9205','AFR','CDG','CDG','A319','QXA170','B','P09','SKD',  120, 120,NULL,NULL,NULL, 100, NULL,'Sample data: check-in open',
+ ('AF 9205','AFR','CDG','CDG','A319','QXA170','B','P09','SKD',  120, 120,NULL,NULL, 100, NULL,'Sample data: check-in open',
     112,8,2,    2,1, 5,2, 1300,118, 150, 20),
  -- cancelled
- ('AZ 9206','AZA','FCO','FCO','A320','QXA236','B',NULL,'CNL',    45,NULL,NULL,NULL,NULL, NULL,  -30,'Sample data: cancelled by the airline',
+ ('AZ 9206','AZA','FCO','FCO','A320','QXA236','B',NULL,'CNL',    45,NULL,NULL,NULL, NULL,  -30,'Sample data: cancelled by the airline',
     NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL),
  -- a flight with a stop: ZMA -> IST -> DXB, so the next airport (IST) differs from the final destination (DXB)
- ('EK 9207','UAE','DXB','IST','B738','QXA291','B','P05','SKD',  180, 180,NULL,NULL,NULL, NULL, NULL,'Sample data: via IST, the next airport differs from the final destination',
+ ('EK 9207','UAE','DXB','IST','B738','QXA291','B','P05','SKD',  180, 180,NULL,NULL, NULL, NULL,'Sample data: via IST, the next airport differs from the final destination',
     165,8,3,    20,3, 6,2, 2500,220, 1400,180),
  -- tomorrow
- ('IB 9208','IBE','MAD','MAD','A321','QXA182','B',NULL,'SKD',  1560,1560,NULL,NULL,NULL, NULL, NULL,'Sample data: tomorrow',
+ ('IB 9208','IBE','MAD','MAD','A321','QXA182','B',NULL,'SKD',  1560,1560,NULL,NULL, NULL, NULL,'Sample data: tomorrow',
     200,12,3,   5,2, 6,2, 2300,205, 900,100),
  -- domestic (ZMA -> ZMB): country type D, terminal A
- ('TK 9209','THY','ZMB','ZMB','A319','QXA643','A','P06','SKD',  360, 360,NULL,NULL,NULL, NULL, NULL,'Sample data: domestic flight (country type D)',
+ ('TK 9209','THY','ZMB','ZMB','A319','QXA643','A','P06','SKD',  360, 360,NULL,NULL, NULL, NULL,'Sample data: domestic flight (country type D)',
     118,6,2,    0,2, 5,2, 1100,100, 80,15),
  -- yesterday, departed
- ('BA 9210','BAW','LHR','LHR','B734','QXA123','B','P01','AIR', -1380,-1380,-1385,-1385,-1370, -1400, NULL,'Sample data: yesterday, departed',
+ ('BA 9210','BAW','LHR','LHR','B734','QXA123','B','P01','AIR', -1380,-1380,-1385,-1370, -1400, NULL,'Sample data: yesterday, departed',
     130,10,2,   2,1, 5,2, 1650,148, 250,30);
 
 INSERT INTO ops."DepartureFlight" (
     "AirlineCode", "FlightNumber", "FlightDate", "FlightTypeCode", "StatusCode", "CountryType",
     "AircraftCode", "AircraftTypeCode", "ParkPositionCode", "CurrentParkPositionCode", "TerminalCode",
     "Comment", "IsGeneralAviation", "CancellationDateTime",
-    "Std", "Etd", "Atd", "OffBlock", "TakeOff", "FinalCall", "DestinationAirportCode", "NextAirportCode",
+    "Std", "Etd", "OffBlock", "TakeOff", "FinalCall", "DestinationAirportCode", "NextAirportCode",
     "CreatedAt", "CreatedBy")
 SELECT d.airline, d.flight_number, ((cfg.t0 + d.std * interval '1 minute') AT TIME ZONE cfg.tz)::date, 'J', d.status,
        (SELECT ct."Code" FROM metadata."Airport" ap
@@ -396,7 +396,6 @@ SELECT d.airline, d.flight_number, ((cfg.t0 + d.std * interval '1 minute') AT TI
        d.comment, false, cfg.t0 + d.cancelled * interval '1 minute',
        cfg.t0 + d.std * interval '1 minute',
        cfg.t0 + d.etd * interval '1 minute',
-       cfg.t0 + d.atd * interval '1 minute',
        cfg.t0 + d.off_block * interval '1 minute',
        cfg.t0 + d.take_off * interval '1 minute',
        cfg.t0 + d.final_call * interval '1 minute',

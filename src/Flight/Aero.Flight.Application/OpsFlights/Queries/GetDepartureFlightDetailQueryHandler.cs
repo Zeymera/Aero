@@ -1,5 +1,6 @@
 using Aero.Flight.Application.Interfaces;
 using Aero.Flight.Contracts.Responses.Flights;
+using Aero.Flight.Application.OpsFlights.Validators;
 using Aero.Flight.Domain.Ops;
 using Aero.Shared.Application;
 using Microsoft.EntityFrameworkCore;
@@ -21,7 +22,7 @@ public sealed class GetDepartureFlightDetailQueryHandler(IFlightDbContext db)
             f.Gates, f.GateStatusCode, f.ParkPositionCode, f.CurrentParkPositionCode,
             f.IsGeneralAviation,
             f.CancellationDateTime, f.LoadInfo.PaxTotal,
-            f.ArrivalFlightId, f.Std, f.Etd, f.Atd, f.OffBlock, f.TakeOff, f.FlightDate,
+            f.ArrivalFlightId, f.Std, f.Etd, f.OffBlock, f.TakeOff, FlightTimeRules.DepartureActual(f.Std, f.Etd, f.OffBlock, f.TakeOff), f.FlightDate,
             f.DestinationAirportCode, f.NextAirportCode, f.Counters, f.CounterStatusCode,
             f.GateBegin, f.GateEnd, f.CountryType,
             new FlightLoadInfoResponse(

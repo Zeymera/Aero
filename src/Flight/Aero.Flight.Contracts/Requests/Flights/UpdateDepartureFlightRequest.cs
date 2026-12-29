@@ -16,7 +16,6 @@ public sealed record UpdateDepartureFlightRequest(
     int? PaxTotal = null,
     int? CodeshareNumber = null,
     DateTimeOffset? Etd = null,
-    DateTimeOffset? Atd = null,
     DateTimeOffset? OffBlock = null,
     DateTimeOffset? TakeOff = null,
     int? PaxTransit = null,

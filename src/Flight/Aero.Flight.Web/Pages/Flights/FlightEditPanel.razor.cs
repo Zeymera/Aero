@@ -113,8 +113,10 @@ public partial class FlightEditPanel : IAsyncDisposable
     private string? _title;
     private DateOnly _flightDate;
     private string _actualArrival = "";
+    private string _actualDeparture = "";
     // The server's error about the touchdown time, shown on the Touchdown fields.
     private string? _touchDownError;
+    private string? _takeOffError;
     private long? _linkedFlightId;
     private string _storedStatus = "";
     private List<MetadataOption> _countryTypes = [];

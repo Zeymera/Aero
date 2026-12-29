@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Aero.Flight.Application.SmallAirport;
 
-// Small airport mode, the time driven part: ATD from off block and the statuses from the times. A system actor with no
+// Small airport mode, the time driven part: take-off from off block and the statuses from the times. A system actor with no
 // billing rights; every status change goes through FlightStatusPolicy and a refused one is skipped with a warning.
 public sealed class SmallAirportFlightProcessor(
     IFlightDbContext db, IAeroConfigManager config, IResourceAutoCloseService autoClose, TimeProvider clock, ILogger<SmallAirportFlightProcessor> logger)
@@ -42,7 +42,7 @@ public sealed class SmallAirportFlightProcessor(
         }
 
         var departures = await db.DepartureFlightSet
-            .Where(f => _departureOpen.Contains(f.Status) && (f.OffBlock != null || f.Atd != null))
+            .Where(f => _departureOpen.Contains(f.Status) && (f.OffBlock != null || f.TakeOff != null))
             .ToListAsync(ct);
         foreach (var flight in departures.Where(f => !locked.Contains(f.Status)))
         {
@@ -71,19 +71,17 @@ public sealed class SmallAirportFlightProcessor(
     private bool ApplyDeparture(DepartureFlight flight, SmallAirportSettings settings, DateTimeOffset now)
     {
         var changed = false;
-        if (flight.Atd is null && flight.OffBlock is { } offBlock && now >= offBlock.AddMinutes(settings.DepartureAtdAfterOffBlockMinutes))
+        if (flight.TakeOff is null && flight.OffBlock is { } offBlock && now >= offBlock.AddMinutes(settings.DepartureTakeOffAfterOffBlockMinutes))
         {
-            var atd = offBlock.AddMinutes(settings.DepartureAtdAfterOffBlockMinutes);
-            flight.RecordAtd(atd);
-            if (flight.TakeOff is null)
-                flight.RecordTakeOff(atd);
-            logger.LogInformation("Small airport mode: departure {Flight} ATD set to {Atd} from off block {OffBlock}.", flight.FlightNumber, atd, offBlock);
+            var takeOff = offBlock.AddMinutes(settings.DepartureTakeOffAfterOffBlockMinutes);
+            flight.RecordTakeOff(takeOff);
+            logger.LogInformation("Small airport mode: departure {Flight} take-off set to {TakeOff} from off block {OffBlock}.", flight.FlightNumber, takeOff, offBlock);
             changed = true;
         }
 
-        if (flight.Atd is not null && TryMove(flight, FlightStatusCodes.Airborne, [FlightStatusCodes.Scheduled, FlightStatusCodes.Estimated, FlightStatusCodes.OffBlock]))
+        if (flight.TakeOff is not null && TryMove(flight, FlightStatusCodes.Airborne, [FlightStatusCodes.Scheduled, FlightStatusCodes.Estimated, FlightStatusCodes.OffBlock]))
             changed = true;
-        if (flight.Atd is { } actual && now >= actual.AddMinutes(settings.CompleteDepartureAfterAtdMinutes)
+        if (flight.TakeOff is { } takeOffTime && now >= takeOffTime.AddMinutes(settings.CompleteDepartureAfterTakeOffMinutes)
             && TryMove(flight, FlightStatusCodes.Completed, [FlightStatusCodes.Airborne]))
             changed = true;
         return changed;

@@ -10,8 +10,8 @@ public sealed class UpdateDepartureFlightRequestValidator : AbstractValidator<Up
         clock ??= TimeProvider.System;
         RuleFor(x => x).Custom((x, context) =>
         {
-            foreach (var error in FlightTimeRules.Departure(x.OffBlock, x.Atd, x.TakeOff, clock.GetUtcNow()))
-                context.AddFailure(nameof(x.Atd), error);
+            foreach (var error in FlightTimeRules.Departure(x.OffBlock, x.TakeOff, clock.GetUtcNow()))
+                context.AddFailure(error.StartsWith("Off block", StringComparison.Ordinal) ? nameof(x.OffBlock) : nameof(x.TakeOff), error);
         });
         RuleFor(x => x.DestinationAirportCode).NotEmpty().When(x => string.IsNullOrWhiteSpace(x.NextAirportCode))
             .WithMessage("Give the final destination or the next airport.").MaximumLength(4);

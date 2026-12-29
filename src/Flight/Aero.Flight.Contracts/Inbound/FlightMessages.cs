@@ -49,7 +49,7 @@ public sealed record ArrivalFlightUpdated(
 
 public sealed record DepartureFlightUpdated(
     string FlightNumber, DateTimeOffset Std, long? Id = null,
-    DateTimeOffset? Etd = null, DateTimeOffset? Atd = null, DateTimeOffset? OffBlock = null,
+    DateTimeOffset? Etd = null, DateTimeOffset? TakeOff = null, DateTimeOffset? OffBlock = null,
     string? FlightStatusCode = null,
     string? TerminalCode = null, string? ParkPositionCode = null,
     int? PaxTotal = null);

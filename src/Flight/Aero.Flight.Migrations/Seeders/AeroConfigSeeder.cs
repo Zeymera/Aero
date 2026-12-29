@@ -29,15 +29,17 @@ internal sealed partial class AeroConfigSeeder(AeroFlightDbContext db, ITenantCo
 
         // Small airport mode, per tenant, off by default. See docs/small-airport-mode.md.
         await EnsureAsync("SmallAirport.Enabled", "false", "bool", ct,
-            "Small airport mode: fills touchdown from on block, sets ATD from off block and moves statuses from the times.");
+            "Small airport mode: fills touchdown from on block, sets take-off from off block and moves statuses from the times.");
         await EnsureAsync("SmallAirport.ArrivalTouchdownBeforeOnBlockMinutes", "10", "int", ct,
             "Arrival with on block and no touchdown: touchdown is on block minus this many minutes.");
-        await EnsureAsync("SmallAirport.DepartureAtdAfterOffBlockMinutes", "10", "int", ct,
-            "Departure with off block and no ATD: ATD (and take-off) is set to off block plus this many minutes, once that time has passed.");
+        await EnsureAsync("SmallAirport.DepartureTakeOffAfterOffBlockMinutes", "10", "int", ct,
+            "Departure with off block and no take-off: take-off is set to off block plus this many minutes, once that time has passed.");
         await EnsureAsync("SmallAirport.CompleteArrivalAfterOnBlockMinutes", "10", "int", ct,
             "An arrival becomes COM this many minutes after on block.");
-        await EnsureAsync("SmallAirport.CompleteDepartureAfterAtdMinutes", "10", "int", ct,
-            "A departure becomes COM this many minutes after ATD.");
+        await EnsureAsync("SmallAirport.CompleteDepartureAfterTakeOffMinutes", "10", "int", ct,
+            "A departure becomes COM this many minutes after take-off.");
+        // The ATD settings were renamed; the rows under the old names are dropped.
+        await RemoveAsync(["SmallAirport.DepartureAtdAfterOffBlockMinutes", "SmallAirport.CompleteDepartureAfterAtdMinutes"], ct);
 
         // Plan/Actual columns in the flight detail Resources grids (Gates/Belts/Counters/Park
         // Position) are dense and don't need the year — a shorter, dedicated format from Display.DateFormat.
@@ -110,6 +112,15 @@ internal sealed partial class AeroConfigSeeder(AeroFlightDbContext db, ITenantCo
 
         await db.SaveChangesAsync(ct);
         LogTimeZone(logger, timeZone);
+    }
+
+    private async Task RemoveAsync(string[] configurationNames, CancellationToken ct)
+    {
+        var old = await db.AeroConfigurationSet.Where(c => configurationNames.Contains(c.ConfigurationName)).ToListAsync(ct);
+        if (old.Count == 0) return;
+
+        db.AeroConfigurationSet.RemoveRange(old);
+        await db.SaveChangesAsync(ct);
     }
 
     private async Task EnsureAsync(string configurationName, string value, string configType, CancellationToken ct, string? description = null)
