@@ -173,6 +173,7 @@ public static class DependencyInjectionService
         services.AddScoped<ICommandHandler<DeleteCompanyContactCommand, bool>, DeleteCompanyContactCommandHandler>();
 
         services.AddScoped<IQueryHandler<ListParkPositionsQuery, IReadOnlyList<OpsParkPositionResponse>>, ListParkPositionsQueryHandler>();
+        services.AddScoped<IResourceConflictFinder, ResourceConflictFinder>();
         services.AddScoped<ICommandHandler<AddParkPositionCommand, OpsParkPositionResponse>, AddParkPositionCommandHandler>();
         services.AddScoped<ICommandHandler<UpdateParkPositionCommand, OpsParkPositionResponse?>, UpdateParkPositionCommandHandler>();
         services.AddScoped<ICommandHandler<DeleteParkPositionCommand, bool>, DeleteParkPositionCommandHandler>();

@@ -148,7 +148,7 @@ public sealed class GetGanttItemsQueryHandler(IFlightDbContext db, IAeroConfigMa
         // The queries already keep to the range; null times cannot reach here, but the filter states what a bar needs.
         var (rangeStart, rangeEnd) = RangeOf(query);
 
-        return [.. source
+        IReadOnlyList<GanttItem> bars = [.. source
             .Where(r => r.Code != null && r.Start != null && r.End != null && r.Start <= rangeEnd && r.End >= rangeStart)
             .Select(r => new GanttItem(
                 r.ResourceId, r.FlightId, resourceType, r.Code!, r.Start!.Value, r.End!.Value,
@@ -157,6 +157,8 @@ public sealed class GetGanttItemsQueryHandler(IFlightDbContext db, IAeroConfigMa
                 StateOf(r.StatusCode, openCodes, closedCodes),
                 StateOf(r.StatusCode, openCodes, closedCodes) switch { "Open" => colors.Open, "Closed" => colors.Closed, _ => colors.Other },
                 r.Billed))];
+
+        return ResourceOverlap.Mark(bars);
     }
 
     private sealed record RawItem(

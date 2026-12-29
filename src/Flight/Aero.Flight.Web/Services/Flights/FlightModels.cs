@@ -1,3 +1,5 @@
+using Aero.Flight.Contracts.Responses.Flights;
+
 namespace Aero.Flight.Web.Services.Flights;
 
 public sealed record MergedFlightRow(
@@ -41,7 +43,8 @@ public sealed record GanttItem(
     string Direction,
     string? State = null,
     string? Color = null,
-    bool Billed = false);
+    bool Billed = false,
+    IReadOnlyList<ResourceConflictResponse>? Conflicts = null);
 
 public sealed record GanttColors(string Open, string Closed, string Other);
 

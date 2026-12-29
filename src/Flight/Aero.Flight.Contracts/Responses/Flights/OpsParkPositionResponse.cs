@@ -9,4 +9,5 @@ public sealed record OpsParkPositionResponse(
     DateTimeOffset EndPlan,
     DateTimeOffset? BeginActual,
     DateTimeOffset? EndActual,
-    string? PayerCompanyCode);
+    string? PayerCompanyCode,
+    IReadOnlyList<ResourceConflictResponse>? Warnings = null);

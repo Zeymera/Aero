@@ -365,3 +365,10 @@ a, .btn-link {
     .mud-main-content { padding: 0 !important; margin: 0 !important; }
     .day-sheet-table th { background: #ddd !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* A bar that shares its resource with another flight for an overlapping time (warning only, never blocking). */
+.gantt-item.gantt-item--conflict {
+    outline: 3px solid #f59e0b !important;
+    outline-offset: 1px;
+    background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, .22) 0 6px, transparent 6px 12px) !important;
+}

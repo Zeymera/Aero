@@ -1,4 +1,5 @@
 @using System.Text.Json
+@using Aero.Flight.Contracts.Responses.Flights
 @using Aero.Flight.Domain.Identity
 @using Aero.Flight.Web.Services.Identity
 @using Aero.Flight.Web.Services.Flights
@@ -359,12 +360,13 @@
         var directionSegment = string.Equals(direction, "Arrival", StringComparison.OrdinalIgnoreCase) ? "arrivals" : "departures";
         var option = CurrentOption;
 
+        IReadOnlyList<ResourceConflictResponse>? warnings = null;
         try
         {
             if (option.ApiType == "parkpositions")
             {
                 var route = $"/api/flights/{directionSegment}/{flightId}/parkpositions";
-                await Flights.AddParkPositionAsync(route, new OpsParkPositionRequest(resourceCode, beginPlan, endPlan));
+                warnings = (await Flights.AddParkPositionAsync(route, new OpsParkPositionRequest(resourceCode, beginPlan, endPlan))).Warnings;
             }
             else
             {
@@ -376,10 +378,11 @@
                 }
 
                 var route = $"/api/flights/{directionSegment}/{flightId}/{segment}";
-                await Flights.AddFlightResourceAsync(route, new FlightResourceRequest(resourceCode, beginPlan, endPlan, null));
+                warnings = (await Flights.AddFlightResourceAsync(route, new FlightResourceRequest(resourceCode, beginPlan, endPlan, null))).Warnings;
             }
 
             Snackbar.Add($"Assigned {resourceCode} to the flight.", Severity.Success);
+            ShowConflicts(resourceCode, warnings);
             await LoadAsync();
         }
         catch (ApiException ex)
@@ -417,6 +420,7 @@
         var endPlan = TimeZoneManager.ToUtcOffset(localEnd, _timeZoneManager);
         var directionSegment = string.Equals(direction, "Arrival", StringComparison.OrdinalIgnoreCase) ? "arrivals" : "departures";
         var option = CurrentOption;
+        IReadOnlyList<ResourceConflictResponse>? warnings = null;
 
         try
         {
@@ -432,8 +436,8 @@
                 }
 
                 // A move changes only the stand and the plan; send the rest back so the full update keeps it.
-                await Flights.UpdateParkPositionAsync($"{baseRoute}/{resourceId}",
-                    new OpsParkPositionRequest(newResourceCode, beginPlan, endPlan, current.BeginActual, current.EndActual, current.PayerCompanyCode));
+                warnings = (await Flights.UpdateParkPositionAsync($"{baseRoute}/{resourceId}",
+                    new OpsParkPositionRequest(newResourceCode, beginPlan, endPlan, current.BeginActual, current.EndActual, current.PayerCompanyCode))).Warnings;
             }
             else
             {
@@ -454,12 +458,13 @@
                 }
 
                 // A move changes only the code and the plan; send the rest back so the full update keeps status, actuals and payer.
-                await Flights.UpdateFlightResourceAsync($"{baseRoute}/{resourceId}", new FlightResourceRequest(
+                warnings = (await Flights.UpdateFlightResourceAsync($"{baseRoute}/{resourceId}", new FlightResourceRequest(
                     newResourceCode, beginPlan, endPlan, current.StatusCode, current.BeginActual, current.EndActual,
-                    current.PayerCompanyCode, current.IsComplimentary, current.CheckinClassCode));
+                    current.PayerCompanyCode, current.IsComplimentary, current.CheckinClassCode))).Warnings;
             }
 
             Snackbar.Add($"Moved to {newResourceCode}.", Severity.Success);
+            ShowConflicts(newResourceCode, warnings);
             await LoadAsync();
             return true;
         }
@@ -652,6 +657,7 @@
         var beginPlan = TimeZoneManager.ToUtcOffset(localStart, _timeZoneManager);
         var endPlan = TimeZoneManager.ToUtcOffset(localEnd, _timeZoneManager);
         var directionSegment = string.Equals(direction, "Arrival", StringComparison.OrdinalIgnoreCase) ? "arrivals" : "departures";
+        IReadOnlyList<ResourceConflictResponse>? warnings = null;
         var option = CurrentOption;
 
         try
@@ -659,7 +665,7 @@
             if (option.ApiType == "parkpositions")
             {
                 var route = $"/api/flights/{directionSegment}/{flightId}/parkpositions";
-                await Flights.AddParkPositionAsync(route, new OpsParkPositionRequest(resourceCode, beginPlan, endPlan));
+                warnings = (await Flights.AddParkPositionAsync(route, new OpsParkPositionRequest(resourceCode, beginPlan, endPlan))).Warnings;
             }
             else
             {
@@ -671,10 +677,11 @@
                 }
 
                 var route = $"/api/flights/{directionSegment}/{flightId}/{segment}";
-                await Flights.AddFlightResourceAsync(route, new FlightResourceRequest(resourceCode, beginPlan, endPlan, null));
+                warnings = (await Flights.AddFlightResourceAsync(route, new FlightResourceRequest(resourceCode, beginPlan, endPlan, null))).Warnings;
             }
 
             Snackbar.Add($"Pasted onto {resourceCode}.", Severity.Success);
+            ShowConflicts(resourceCode, warnings);
             await LoadAsync();
         }
         catch (ApiException ex)
@@ -685,6 +692,18 @@
         {
             Snackbar.Add("Could not reach the API while pasting the resource.", Severity.Error);
         }
+    }
+
+    private static string DescribeConflicts(IEnumerable<ResourceConflictResponse> conflicts, Func<DateTimeOffset, string> format) =>
+        string.Join(", ", conflicts.Select(c => $"{c.FlightDisplay} ({c.Direction}) {format(c.Start)}–{format(c.End)}"));
+
+    // Overlaps are a warning only: the assignment already succeeded.
+    private void ShowConflicts(string resourceCode, IReadOnlyList<ResourceConflictResponse>? warnings)
+    {
+        if (warnings is not { Count: > 0 })
+            return;
+
+        Snackbar.Add($"{resourceCode} overlaps {DescribeConflicts(warnings, FormatLocal)}.", Severity.Warning);
     }
 
     private object ToTimelineItem(GanttItem item)
@@ -703,6 +722,12 @@
             ["className"] = "gantt-item",
             ["style"] = item.Color is null ? null : $"background-color:{item.Color} !important;border-color:{item.Color} !important;",
         };
+
+        if (item.Conflicts is { Count: > 0 } conflicts)
+        {
+            bar["className"] = "gantt-item gantt-item--conflict";
+            bar["title"] = $"{bar["title"]}\n⚠ Overlaps {DescribeConflicts(conflicts, FormatLocal)}";
+        }
 
         // Only set on a billed bar: the key, even when true, would override what the chart allows.
         if (item.Billed)

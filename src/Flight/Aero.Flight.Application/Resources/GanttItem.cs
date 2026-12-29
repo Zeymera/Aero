@@ -11,4 +11,5 @@ public sealed record GanttItem(
     string Direction,
     string? State = null,
     string? Color = null,
-    bool Billed = false);
+    bool Billed = false,
+    IReadOnlyList<Aero.Flight.Contracts.Responses.Flights.ResourceConflictResponse>? Conflicts = null);

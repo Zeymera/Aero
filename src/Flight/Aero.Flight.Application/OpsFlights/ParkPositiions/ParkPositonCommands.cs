@@ -1,4 +1,5 @@
 using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Application.Resources;
 using Aero.Flight.Contracts.Requests.Flights;
 using Aero.Flight.Contracts.Responses.Flights;
 using Aero.Flight.Domain.Ops.Resources;
@@ -28,7 +29,7 @@ public sealed class ListParkPositionsQueryHandler(IFlightDbContext db) : IQueryH
         s.BeginPlan, s.EndPlan, s.BeginActual, s.EndActual, s.PayerCompanyCode);
 }
 
-public sealed class AddParkPositionCommandHandler(IFlightDbContext db) : ICommandHandler<AddParkPositionCommand, OpsParkPositionResponse>
+public sealed class AddParkPositionCommandHandler(IFlightDbContext db, IResourceConflictFinder conflicts) : ICommandHandler<AddParkPositionCommand, OpsParkPositionResponse>
 {
     public async Task<OpsParkPositionResponse> HandleAsync(AddParkPositionCommand command, CancellationToken ct)
     {
@@ -42,11 +43,11 @@ public sealed class AddParkPositionCommandHandler(IFlightDbContext db) : IComman
 
         db.Add(parkPosition);
         await db.SaveChangesAsync(ct);
-        return ListParkPositionsQueryHandler.ToResponse(parkPosition);
+        return ListParkPositionsQueryHandler.ToResponse(parkPosition) with { Warnings = await conflicts.FindAsync(parkPosition, ct) };
     }
 }
 
-public sealed class UpdateParkPositionCommandHandler(IFlightDbContext db) : ICommandHandler<UpdateParkPositionCommand, OpsParkPositionResponse?>
+public sealed class UpdateParkPositionCommandHandler(IFlightDbContext db, IResourceConflictFinder conflicts) : ICommandHandler<UpdateParkPositionCommand, OpsParkPositionResponse?>
 {
     public async Task<OpsParkPositionResponse?> HandleAsync(UpdateParkPositionCommand command, CancellationToken ct)
     {
@@ -64,7 +65,7 @@ public sealed class UpdateParkPositionCommandHandler(IFlightDbContext db) : ICom
         parkPosition.UpdatePayer(r.PayerCompanyCode);
 
         await db.SaveChangesAsync(ct);
-        return ListParkPositionsQueryHandler.ToResponse(parkPosition);
+        return ListParkPositionsQueryHandler.ToResponse(parkPosition) with { Warnings = await conflicts.FindAsync(parkPosition, ct) };
     }
 }
 

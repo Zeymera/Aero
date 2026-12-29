@@ -1,4 +1,5 @@
 using Aero.Flight.Application.Interfaces;
+using Aero.Flight.Application.Resources;
 using Aero.Flight.Contracts.Requests.Flights;
 using Aero.Flight.Contracts.Responses.Flights;
 using Aero.Flight.Domain.Ops.Resources;
@@ -36,25 +37,25 @@ public sealed class ListFlightResourcesQueryHandler<TResource>(IFlightDbContext 
 // Gates/Belts/Counters (+ status/begin/end) on ArrivalFlight/DepartureFlight are computed straight
 // from these resource rows (see ResourceRollup), so no separate sync step is needed here — saving
 // the resource change is enough for the flight's summary to already reflect it.
-public sealed class AddFlightResourceCommandHandler<TResource>(IFlightResourceService<TResource> resourceService)
+public sealed class AddFlightResourceCommandHandler<TResource>(IFlightResourceService<TResource> resourceService, IResourceConflictFinder conflicts)
     : ICommandHandler<AddFlightResourceCommand<TResource>, FlightResourceResponse>
     where TResource : ResourceBase
 {
     public async Task<FlightResourceResponse> HandleAsync(AddFlightResourceCommand<TResource> command, CancellationToken ct)
     {
         var resource = await resourceService.CreateAsync(command.FlightId, command.Request, ct);
-        return ListFlightResourcesQueryHandler<TResource>.ToResponse(resource);
+        return ListFlightResourcesQueryHandler<TResource>.ToResponse(resource) with { Warnings = await conflicts.FindAsync(resource, ct) };
     }
 }
 
-public sealed class UpdateFlightResourceCommandHandler<TResource>(IFlightResourceService<TResource> resourceService)
+public sealed class UpdateFlightResourceCommandHandler<TResource>(IFlightResourceService<TResource> resourceService, IResourceConflictFinder conflicts)
     : ICommandHandler<UpdateFlightResourceCommand<TResource>, FlightResourceResponse?>
     where TResource : ResourceBase
 {
     public async Task<FlightResourceResponse?> HandleAsync(UpdateFlightResourceCommand<TResource> command, CancellationToken ct)
     {
         var resource = await resourceService.ReplaceAsync(command.FlightId, command.ResourceId, command.Request, ct);
-        return resource is null ? null : ListFlightResourcesQueryHandler<TResource>.ToResponse(resource);
+        return resource is null ? null : ListFlightResourcesQueryHandler<TResource>.ToResponse(resource) with { Warnings = await conflicts.FindAsync(resource, ct) };
     }
 }
 

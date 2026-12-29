@@ -11,6 +11,7 @@ public sealed record FlightResourceResponse(
     string? StatusCode,
     string? PayerCompanyCode,
     bool IsComplimentary,
-    string? CheckinClassCode = null);
+    string? CheckinClassCode = null,
+    IReadOnlyList<ResourceConflictResponse>? Warnings = null);
 
 
