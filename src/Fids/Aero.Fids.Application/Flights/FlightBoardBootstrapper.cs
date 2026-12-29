@@ -310,6 +310,8 @@ public sealed class FlightBoardBootstrapper(
                 .. Resources(ResourceKinds.Spot, DisplayClientTypes.Spot, isArrival ? row.ArrivalParkPositions : row.DepartureParkPositions),
             ],
             RouteViaAirportCode: isArrival ? row.PreviousAirportCode : row.NextAirportCode,
-            FlightTypeCode: TypeCodeOf(row, flightType));
+            FlightTypeCode: TypeCodeOf(row, flightType),
+            OnBlockTime: isArrival ? row.ArrivalOnBlock : null,
+            TakeOffTime: isArrival ? null : row.DepartureTakeOff);
     }
 }

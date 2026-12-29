@@ -26,6 +26,15 @@ public interface ISettingsService
     /// <summary>Saves the interval; it must be between <see cref="RouteRotation.MinSeconds"/> and <see cref="RouteRotation.MaxSeconds"/>.</summary>
     Task SetRouteRotationSecondsAsync(int seconds, CancellationToken ct);
 
+    /// <summary>Minutes after its actual on-block time that an arrival leaves the boards, and after its actual take-off time a departure.</summary>
+    Task<BoardRemovalMinutes> GetBoardRemovalAsync(CancellationToken ct);
+
+    /// <summary>
+    /// Saves both times; each is whole minutes from <see cref="BoardRemoval.MinMinutes"/> to <see cref="BoardRemoval.MaxMinutes"/>.
+    /// The next eviction run uses them.
+    /// </summary>
+    Task SetBoardRemovalAsync(BoardRemovalMinutes minutes, CancellationToken ct);
+
     Task<LanguageRotation> GetLanguageRotationAsync(CancellationToken ct);
 
     /// <summary>

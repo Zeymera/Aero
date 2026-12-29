@@ -13,16 +13,22 @@ public interface ITenantTimeZoneLoader
 }
 
 public sealed class TenantTimeZoneLoader(
-    IFidsDbContextFactory dbFactory, ITenantStore tenantStore, ITenantTimeZones timeZones) : ITenantTimeZoneLoader
+    IFidsDbContextFactory dbFactory, ITenantStore tenantStore, ITenantTimeZones timeZones, ITenantBoardRemoval? boardRemoval = null) : ITenantTimeZoneLoader
 {
     public async Task<bool> LoadAsync(string tenantId, CancellationToken ct)
     {
         var connectionString = await tenantStore.GetRequiredSettingValueAsync(tenantId, TenantInterfaceSettingConst.FidsConnectionStringKey, ct);
         await using var db = dbFactory.Create(connectionString);
-        var timeZone = await db.FidsSettingSet.AsNoTracking()
-            .Where(s => s.Key == FidsSettingKeys.TimeZone)
-            .Select(s => s.Value)
-            .FirstOrDefaultAsync(ct);
+        var settings = await db.FidsSettingSet.AsNoTracking()
+            .Where(s => s.Key == FidsSettingKeys.TimeZone || s.Key == FidsSettingKeys.ArrivalRemovalMinutes || s.Key == FidsSettingKeys.DepartureRemovalMinutes)
+            .ToDictionaryAsync(s => s.Key, s => s.Value, ct);
+
+        // The times after which flights leave the boards are read with the time zone: both are needed before the first board is loaded.
+        boardRemoval?.Set(tenantId, new BoardRemovalMinutes(
+            BoardRemoval.Parse(settings.GetValueOrDefault(FidsSettingKeys.ArrivalRemovalMinutes), BoardRemoval.DefaultArrivalMinutes),
+            BoardRemoval.Parse(settings.GetValueOrDefault(FidsSettingKeys.DepartureRemovalMinutes), BoardRemoval.DefaultDepartureMinutes)));
+
+        var timeZone = settings.GetValueOrDefault(FidsSettingKeys.TimeZone);
         if (string.IsNullOrWhiteSpace(timeZone))
             return false;
 

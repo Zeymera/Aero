@@ -18,7 +18,9 @@ public sealed record FidsFlight(
     string? AirlineName = null,
     string? RouteViaAirportCode = null,
     IReadOnlyList<FidsRouteAirport>? RouteAirports = null,
-    string? FlightTypeCode = null)
+    string? FlightTypeCode = null,
+    DateTimeOffset? OnBlockTime = null,
+    DateTimeOffset? TakeOffTime = null)
 {
     /// <summary>
     /// The airport codes of the route in the order the flight passes them, without repeats: an arrival is

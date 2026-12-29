@@ -8,8 +8,35 @@ using Microsoft.EntityFrameworkCore;
 namespace Aero.Fids.Application.Settings;
 
 public sealed class SettingsService(
-    IFidsDbContext db, ITenantTimeZones timeZones, ITenantContext tenant, IScreenLanguageRegistry languages) : ISettingsService
+    IFidsDbContext db, ITenantTimeZones timeZones, ITenantContext tenant, IScreenLanguageRegistry languages,
+    ITenantBoardRemoval? boardRemoval = null) : ISettingsService
 {
+    public async Task<BoardRemovalMinutes> GetBoardRemovalAsync(CancellationToken ct) => new(
+        BoardRemoval.Parse(await ValueAsync(FidsSettingKeys.ArrivalRemovalMinutes, ct), BoardRemoval.DefaultArrivalMinutes),
+        BoardRemoval.Parse(await ValueAsync(FidsSettingKeys.DepartureRemovalMinutes, ct), BoardRemoval.DefaultDepartureMinutes));
+
+    public async Task SetBoardRemovalAsync(BoardRemovalMinutes minutes, CancellationToken ct)
+    {
+        if (!BoardRemoval.IsValid(minutes.Arrival))
+            throw new FidsValidationException($"An arrival leaves {BoardRemoval.MinMinutes} to {BoardRemoval.MaxMinutes} minutes after on block.");
+        if (!BoardRemoval.IsValid(minutes.Departure))
+            throw new FidsValidationException($"A departure leaves {BoardRemoval.MinMinutes} to {BoardRemoval.MaxMinutes} minutes after take-off.");
+
+        await SaveSettingAsync(FidsSettingKeys.ArrivalRemovalMinutes, minutes.Arrival.ToString(System.Globalization.CultureInfo.InvariantCulture), ct);
+        await SaveSettingAsync(FidsSettingKeys.DepartureRemovalMinutes, minutes.Departure.ToString(System.Globalization.CultureInfo.InvariantCulture), ct);
+        await db.SaveChangesAsync(ct);
+        boardRemoval?.Set(tenant.TenantId, minutes);
+    }
+
+    private async Task SaveSettingAsync(string key, string value, CancellationToken ct)
+    {
+        var setting = await db.FidsSettingSet.FirstOrDefaultAsync(s => s.Key == key, ct);
+        if (setting is null)
+            db.FidsSettingSet.Add(FidsSetting.Create(key, value));
+        else
+            setting.UpdateValue(value);
+    }
+
     public async Task<string> GetTimeZoneAsync(CancellationToken ct) =>
         await db.FidsSettingSet.AsNoTracking()
             .Where(s => s.Key == FidsSettingKeys.TimeZone)

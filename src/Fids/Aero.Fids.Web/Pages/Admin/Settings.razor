@@ -137,7 +137,38 @@
     <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveRouteRotationAsync" Disabled="_savingRoute">Save</MudButton>
 </MudPaper>
 
+<MudPaper Class="pa-4 mb-4" Style="max-width:720px">
+    <MudText Typo="Typo.h6" Class="mb-1">Removing landed and departed flights</MudText>
+    <MudText Typo="Typo.body2" Class="mb-3">
+        An arrival leaves the boards and screens this many minutes after its actual on-block time, and a departure this many minutes
+        after its actual take-off time. 0 removes the flight as soon as that time is recorded. A flight that is landed or departed
+        without a recorded time is counted from when FIDS saw its status change. A new value applies at the next clean-up (within
+        a minute); a flight already removed does not come back.
+    </MudText>
+
+    @if (_removalError is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-3">@_removalError</MudAlert>
+    }
+
+    <MudNumericField T="int" @bind-Value="_arrivalRemoval" Label="Minutes after on block (arrivals)"
+                     Min="BoardRemoval.MinMinutes" Max="BoardRemoval.MaxMinutes"
+                     HelperText="@($"{BoardRemoval.MinMinutes} to {BoardRemoval.MaxMinutes}, default {BoardRemoval.DefaultArrivalMinutes}")"
+                     Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" Style="max-width:280px" />
+    <MudNumericField T="int" @bind-Value="_departureRemoval" Label="Minutes after take-off (departures)"
+                     Min="BoardRemoval.MinMinutes" Max="BoardRemoval.MaxMinutes"
+                     HelperText="@($"{BoardRemoval.MinMinutes} to {BoardRemoval.MaxMinutes}, default {BoardRemoval.DefaultDepartureMinutes}")"
+                     Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" Style="max-width:280px" />
+
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveBoardRemovalAsync" Disabled="_savingRemoval">Save</MudButton>
+</MudPaper>
+
 @code {
+    private int _arrivalRemoval = BoardRemoval.DefaultArrivalMinutes;
+    private int _departureRemoval = BoardRemoval.DefaultDepartureMinutes;
+    private string? _removalError;
+    private bool _savingRemoval;
+
     private int _routeSeconds = RouteRotation.DefaultSeconds;
     private string? _routeError;
     private bool _savingRoute;
@@ -179,6 +210,28 @@
         _rotating = [.. rotation.Languages.Where(code => _languages.Any(l => l.Code == code))];
         _seconds = rotation.Seconds;
         _routeSeconds = await SettingsService.GetRouteRotationSecondsAsync(CancellationToken.None);
+        var removal = await SettingsService.GetBoardRemovalAsync(CancellationToken.None);
+        _arrivalRemoval = removal.Arrival;
+        _departureRemoval = removal.Departure;
+    }
+
+    private async Task SaveBoardRemovalAsync()
+    {
+        _savingRemoval = true;
+        _removalError = null;
+        try
+        {
+            await SettingsService.SetBoardRemovalAsync(new BoardRemovalMinutes(_arrivalRemoval, _departureRemoval), CancellationToken.None);
+            Snackbar.Add("Removal times saved.", Severity.Success);
+        }
+        catch (FidsValidationException ex)
+        {
+            _removalError = ex.Message;
+        }
+        finally
+        {
+            _savingRemoval = false;
+        }
     }
 
     private void ResetColors() => _colors = new(RemarkColors.Defaults);

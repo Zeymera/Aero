@@ -88,7 +88,9 @@ public sealed class FlightFieldMapper
             GetString(root, FidsFlightFields.RouteAirportCode, flightType) ?? "",
             BuildResources(root, flightType, statusMapper),
             RouteViaAirportCode: GetString(root, FidsFlightFields.RouteViaAirportCode, flightType),
-            FlightTypeCode: GetString(root, FidsFlightFields.FlightTypeCode, flightType)?.Trim().ToUpperInvariant());
+            FlightTypeCode: GetString(root, FidsFlightFields.FlightTypeCode, flightType)?.Trim().ToUpperInvariant(),
+            OnBlockTime: GetDateTimeOffset(root, FidsFlightFields.OnBlockTime, flightType),
+            TakeOffTime: GetDateTimeOffset(root, FidsFlightFields.TakeOffTime, flightType));
     }
 
     /// <summary>The tenant time zone carried by a message, or null when the mapping has none.</summary>

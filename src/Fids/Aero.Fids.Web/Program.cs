@@ -118,6 +118,7 @@ builder.Services.AddCors(options => options.AddPolicy(_publicBoardClientsCorsPol
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ITenantTimeZones, TenantTimeZones>();
+builder.Services.AddSingleton<ITenantBoardRemoval, TenantBoardRemoval>();
 builder.Services.AddSingleton<ITenantTimeZoneLoader, TenantTimeZoneLoader>();
 builder.Services.AddSingleton<IFlightBoardStore, FlightBoardStore>();
 // Singletons that serve every tenant: they get the tenant id per call and look it up in the tenant store.

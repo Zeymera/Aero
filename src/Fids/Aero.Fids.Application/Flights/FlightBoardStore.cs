@@ -1,4 +1,5 @@
 using Aero.Fids.Domain.Flights;
+using Aero.Fids.Domain.Settings;
 using Aero.Shared.Domain;
 using System.Collections.Concurrent;
 
@@ -72,11 +73,8 @@ public interface IFlightBoardStore
     int Refresh(string tenantId, Func<FidsFlight, FidsFlight> update);
 }
 
-public sealed class FlightBoardStore(TimeProvider clock, ITenantTimeZones timeZones) : IFlightBoardStore
+public sealed class FlightBoardStore(TimeProvider clock, ITenantTimeZones timeZones, ITenantBoardRemoval? boardRemoval = null) : IFlightBoardStore
 {
-    private static readonly TimeSpan _landedGraceWindow = TimeSpan.FromMinutes(45);
-    private static readonly TimeSpan _departedGraceWindow = TimeSpan.FromMinutes(30);
-
     private readonly ConcurrentDictionary<string, ConcurrentDictionary<(string FlightType, long FlightId), BoardEntry>> _byTenant =
         new(StringComparer.OrdinalIgnoreCase);
 
@@ -117,7 +115,15 @@ public sealed class FlightBoardStore(TimeProvider clock, ITenantTimeZones timeZo
             ? existing.StatusSince
             : now;
 
-        board[key] = new BoardEntry(entry, statusSince, !visible);
+        var candidate = new BoardEntry(entry, statusSince, !visible);
+        // A flight whose on-block or take-off time is already past the removal time (a late update) does not come back.
+        if (IsPastRemovalTime(candidate, now, RemovalFor(tenantId)))
+        {
+            board.TryRemove(key, out _);
+            return false;
+        }
+
+        board[key] = candidate;
         return true;
     }
 
@@ -128,7 +134,7 @@ public sealed class FlightBoardStore(TimeProvider clock, ITenantTimeZones timeZo
             return false;
 
         var candidate = Loaded(entry, now, !visible);
-        if (IsSettledPastGraceWindow(candidate, now))
+        if (IsPastRemovalTime(candidate, now, RemovalFor(tenantId)))
             return false;
 
         var board = _byTenant.GetOrAdd(tenantId, _ => new());
@@ -162,6 +168,7 @@ public sealed class FlightBoardStore(TimeProvider clock, ITenantTimeZones timeZo
         var now = clock.GetUtcNow();
         var today = TodayFor(tenantId, now);
         var zone = timeZones.Get(tenantId);
+        var removal = RemovalFor(tenantId);
         List<FidsFlight> settled = [], outsideWindow = [];
         var keys = new HashSet<(string, long)>();
 
@@ -184,7 +191,7 @@ public sealed class FlightBoardStore(TimeProvider clock, ITenantTimeZones timeZo
 
             if (!IsOnBoard(updated, today, zone))
                 outsideWindow.Add(updated);
-            else if (IsSettledPastGraceWindow(candidate, now))
+            else if (IsPastRemovalTime(candidate, now, removal))
                 settled.Add(updated);
             else
             {
@@ -281,9 +288,10 @@ public sealed class FlightBoardStore(TimeProvider clock, ITenantTimeZones timeZo
         {
             var today = TodayFor(tenantId, now);
             var zone = timeZones.Get(tenantId);
+            var removal = RemovalFor(tenantId);
             foreach (var pair in board)
             {
-                if (IsVisible(pair.Value, today, zone, now))
+                if (IsVisible(pair.Value, today, zone, now, removal))
                     continue;
 
                 // Removing the exact pair keeps a concurrent live update that just replaced the entry.
@@ -303,27 +311,40 @@ public sealed class FlightBoardStore(TimeProvider clock, ITenantTimeZones timeZo
         var now = clock.GetUtcNow();
         var today = TodayFor(tenantId, now);
         var zone = timeZones.Get(tenantId);
+        var removal = RemovalFor(tenantId);
         return [.. board.Values
                 .Where(e => !e.Hidden)
                 .Where(predicate)
-                .Where(e => IsVisible(e, today, zone, now))
+                .Where(e => IsVisible(e, today, zone, now, removal))
                 .Select(e => e.Flight)
                 .OrderBy(f => f.ScheduledTime)];
     }
 
     private DateOnly TodayFor(string tenantId, DateTimeOffset now) => TenantLocalTime.DateOf(now, timeZones.Get(tenantId));
 
-    private static bool IsVisible(BoardEntry entry, DateOnly today, string zone, DateTimeOffset now) =>
-        IsOnBoard(entry.Flight, today, zone) && !IsSettledPastGraceWindow(entry, now);
+    private BoardRemovalMinutes RemovalFor(string tenantId) => boardRemoval?.Get(tenantId) ?? BoardRemovalMinutes.Default;
+
+    private static bool IsVisible(BoardEntry entry, DateOnly today, string zone, DateTimeOffset now, BoardRemovalMinutes removal) =>
+        IsOnBoard(entry.Flight, today, zone) && !IsPastRemovalTime(entry, now, removal);
 
     private static bool IsTerminal(FidsFlight flight) =>
         flight.Status == InternalFlightStatuses.Completed
         || flight.Status == (flight.FlightType == FlightTypes.Arrival ? InternalFlightStatuses.Landed : InternalFlightStatuses.Departed);
 
-    private static bool IsSettledPastGraceWindow(BoardEntry entry, DateTimeOffset now)
+    /// <summary>
+    /// The one rule for when a landed or departed flight leaves the boards, used by the initial load, the live path, reads and
+    /// eviction: the tenant's minutes after its actual on-block time (arrival) or take-off time (departure) have passed.
+    /// A flight without that time is counted from when it became landed or departed (its status since) with the same minutes.
+    /// </summary>
+    private static bool IsPastRemovalTime(BoardEntry entry, DateTimeOffset now, BoardRemovalMinutes removal)
     {
-        var graceWindow = entry.Flight.FlightType == FlightTypes.Arrival ? _landedGraceWindow : _departedGraceWindow;
-        return IsTerminal(entry.Flight) && now - entry.StatusSince > graceWindow;
+        var flight = entry.Flight;
+        if (!IsTerminal(flight))
+            return false;
+
+        var isArrival = flight.FlightType == FlightTypes.Arrival;
+        var since = (isArrival ? flight.OnBlockTime : flight.TakeOffTime) ?? entry.StatusSince;
+        return now - since > TimeSpan.FromMinutes(isArrival ? removal.Arrival : removal.Departure);
     }
 
     private readonly record struct BoardEntry(FidsFlight Flight, DateTimeOffset StatusSince, bool Hidden = false);

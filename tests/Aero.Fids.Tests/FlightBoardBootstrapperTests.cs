@@ -266,6 +266,29 @@ public class FlightBoardBootstrapperTests
     }
 
     [Fact]
+    public async Task The_load_keeps_the_on_block_and_take_off_times_and_skips_flights_already_past_their_removal_time()
+    {
+        var f = new Fixture();
+        var fresh = _now.AddMinutes(-10);
+        var stale = _now.AddMinutes(-50);
+        f.Api.Rows = direction => direction == FlightTypes.Arrival
+            ? [Arrival(100, number: "100") with { ArrivalStatus = "LND", ArrivalOnBlock = fresh },
+               Arrival(101, number: "101") with { ArrivalStatus = "LND", ArrivalOnBlock = stale }]
+            : [Departure(200, null, null) with { DepartureStatus = "DEP", DepartureTakeOff = _now.AddMinutes(-35) },
+               Departure(201, null, null) with { DepartureStatus = "DEP", DepartureTakeOff = _now.AddMinutes(-5) }];
+
+        await f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Arrival, TestContext.Current.CancellationToken);
+        await f.Bootstrapper.EnsureBootstrappedAsync(_tenantId, FlightTypes.Departure, TestContext.Current.CancellationToken);
+
+        Assert.True(f.Store.TryGetExisting(_tenantId, FlightTypes.Arrival, 100, out var arrival));
+        Assert.Equal(fresh, arrival!.OnBlockTime);
+        Assert.True(f.Store.TryGetExisting(_tenantId, FlightTypes.Departure, 201, out var departure));
+        Assert.Equal(_now.AddMinutes(-5), departure!.TakeOffTime);
+        Assert.False(f.Store.TryGetExisting(_tenantId, FlightTypes.Arrival, 101, out _));
+        Assert.False(f.Store.TryGetExisting(_tenantId, FlightTypes.Departure, 200, out _));
+    }
+
+    [Fact]
     public async Task A_reload_makes_one_request_per_direction_and_counts_only_the_visible_rows()
     {
         var f = Mixed();
@@ -600,7 +623,11 @@ public class FlightBoardBootstrapperTests
     private sealed class FakeStatusMappings : IStatusMappingRegistry
     {
         private static readonly StatusMapper _mapper = StatusMapper.Build(
-            [StatusMapping.Create(StatusMappingDimensions.Flight, null, "SKD", InternalFlightStatuses.Scheduled)]);
+            [
+                StatusMapping.Create(StatusMappingDimensions.Flight, null, "SKD", InternalFlightStatuses.Scheduled),
+                StatusMapping.Create(StatusMappingDimensions.Flight, null, "LND", InternalFlightStatuses.Landed),
+                StatusMapping.Create(StatusMappingDimensions.Flight, null, "DEP", InternalFlightStatuses.Departed),
+            ]);
 
         public Task<StatusMapper> GetMapperAsync(string tenantId, CancellationToken ct) => Task.FromResult(_mapper);
 

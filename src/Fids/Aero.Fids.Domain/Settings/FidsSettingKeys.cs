@@ -17,6 +17,12 @@ public static class FidsSettingKeys
     // Seconds each airport of a multi-airport route stays on a screen (RouteRotation). 3 when not set.
     public const string RouteRotationSeconds = "Display.RouteRotationSeconds";
 
+    // Minutes after its actual on-block time an arrival leaves the boards (BoardRemoval). 45 when not set.
+    public const string ArrivalRemovalMinutes = "Display.ArrivalRemovalMinutes";
+
+    // Minutes after its actual take-off time a departure leaves the boards (BoardRemoval). 30 when not set.
+    public const string DepartureRemovalMinutes = "Display.DepartureRemovalMinutes";
+
     // JSON array of the built-in languages and texts ("ar", "ar/COL_TIME") already seeded, so a seeding run never brings
     // back what an admin removed.
     public const string SeededTexts = "Display.SeededTexts";
