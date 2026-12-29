@@ -232,14 +232,17 @@ public class DatasetRequestProcessorTests
     public async Task Resources_choose_which_columns_are_filled()
     {
         var row = new MergedFlightRow(1, 2, "TK1", "TK", "1", "TK", "2", new DateOnly(2026, 12, 26), "SKD", "SKD", null, null, null, null, null, null, null,
-            "G1", "G2", null, null, null, null, "B1", "C1", "P1", "P2", "B2");
+            "G1", "G2", null, null, null, null, "B1", "C1", "P1", "P2", "B2",
+            DepartureCounterAllocations: [new CounterAllocation("C1", "NORMAL")]);
         var gateOnly = FlightsDatasetProvider.KeepResources(row, ["gate"]);
         Assert.Equal(("G1", "G2", null, null, null, null, null), (gateOnly.ArrivalGates, gateOnly.DepartureGates, gateOnly.ArrivalBaggageBelts,
             gateOnly.DepartureBaggageBelts, gateOnly.DepartureCounters, gateOnly.ArrivalParkPositions, gateOnly.DepartureParkPositions));
+        Assert.Null(gateOnly.DepartureCounterAllocations);
         Assert.Same(row, FlightsDatasetProvider.KeepResources(row, []));
         var rest = FlightsDatasetProvider.KeepResources(row, ["Belt", "Counter", "ParkPosition"]);
         Assert.Equal((null, null, "B1", "B2", "C1", "P1", "P2"), (rest.ArrivalGates, rest.DepartureGates, rest.ArrivalBaggageBelts,
             rest.DepartureBaggageBelts, rest.DepartureCounters, rest.ArrivalParkPositions, rest.DepartureParkPositions));
+        Assert.Equal([new CounterAllocation("C1", "NORMAL")], rest.DepartureCounterAllocations);
     }
 
     [Fact]

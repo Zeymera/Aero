@@ -39,6 +39,7 @@ internal sealed class FlightsDatasetProvider(IQueryHandler<GetFlightsQuery, Page
             ArrivalBaggageBelts = Wants(DatasetResources.Belt) ? row.ArrivalBaggageBelts : null,
             DepartureBaggageBelts = Wants(DatasetResources.Belt) ? row.DepartureBaggageBelts : null,
             DepartureCounters = Wants(DatasetResources.Counter) ? row.DepartureCounters : null,
+            DepartureCounterAllocations = Wants(DatasetResources.Counter) ? row.DepartureCounterAllocations : null,
             ArrivalParkPositions = Wants(DatasetResources.ParkPosition) ? row.ArrivalParkPositions : null,
             DepartureParkPositions = Wants(DatasetResources.ParkPosition) ? row.DepartureParkPositions : null,
         };

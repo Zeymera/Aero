@@ -35,7 +35,8 @@ public sealed class GetFlightsQueryHandler(IFlightDbContext db, ITenantContext t
         d.TerminalCode, d.AircraftCode, d.AircraftTypeCode, d.CountryType,
         d.OpsCounters.Where(c => c.Code != null).Select(c => c.Code!).ToList(),
         d.ParkPositions.Where(p => p.Code != null).Select(p => p.Code!).ToList(),
-        d.OpsBelts.Where(b => b.Code != null).Select(b => b.Code!).ToList());
+        d.OpsBelts.Where(b => b.Code != null).Select(b => b.Code!).ToList(),
+        d.OpsCounters.Where(c => c.Code != null).Select(c => new CounterAllocation(c.Code!, c.CheckinClassCode)).ToList());
 
     public async Task<PagedResult<MergedFlightRow>> HandleAsync(GetFlightsQuery query, CancellationToken ct)
     {
@@ -92,6 +93,7 @@ public sealed class GetFlightsQueryHandler(IFlightDbContext db, ITenantContext t
             {
                 ArrivalCodeShares = p.Arrival is { } arrival ? [.. arrivalShares[arrival.Id]] : null,
                 DepartureCodeShares = p.Departure is { } departure ? [.. departureShares[departure.Id]] : null,
+                DepartureCounterAllocations = p.Departure?.CounterAllocations,
                 ArrivalAirlineIataCode = p.Arrival is { } a ? iataCodes.GetValueOrDefault(a.AirlineCode) : null,
                 DepartureAirlineIataCode = p.Departure is { } d ? iataCodes.GetValueOrDefault(d.AirlineCode) : null,
             })
@@ -198,7 +200,7 @@ public sealed class GetFlightsQueryHandler(IFlightDbContext db, ITenantContext t
         long Id, long? ArrivalFlightId, string AirlineCode, string FlightNumber, DateOnly FlightDate,
         string Status, DateTimeOffset Std, DateTimeOffset? Etd, string DestinationAirportCode, string NextAirportCode,
         List<string> Gates, string? TerminalCode, string? AircraftCode, string? AircraftTypeCode, string? CountryType, List<string> Counters,
-        List<string> ParkPositions, List<string> Belts);
+        List<string> ParkPositions, List<string> Belts, List<CounterAllocation> CounterAllocations);
 
     private sealed record PairedRow(ArrivalRaw? Arrival, DepartureRaw? Departure);
 }

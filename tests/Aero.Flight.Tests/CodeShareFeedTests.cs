@@ -137,4 +137,29 @@ public class CodeShareFeedTests
         Assert.Null(departureRow.ArrivalCodeShares);
         Assert.Empty(result.Items.Single(r => r.ArrivalId is not null).ArrivalCodeShares!);
     }
+
+    [Fact]
+    public async Task The_movements_list_gives_each_counter_with_its_check_in_class()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var context = CreateContext(nameof(The_movements_list_gives_each_counter_with_its_check_in_class));
+        var departure = DepartureFlight.Create("TK", "300", _time, "LHR", "D");
+        departure.AddCounter("C1").UpdateCheckin("BUSINESS");
+        departure.AddCounter("C2");
+        departure.AddCounter();
+        context.AddRange(departure, ArrivalFlight.Create("TK", "301", _time, "LHR", "D"));
+        await context.SaveChangesAsync(ct);
+
+        var day = DateOnly.FromDateTime(_time.UtcDateTime);
+        var result = await new GetFlightsQueryHandler(context, new Tenant(), new Config(), TimeProvider.System)
+            .HandleAsync(new GetFlightsQuery(day, day, null, null, null, null, null, null, null, 1, null), ct);
+
+        var row = result.Items.Single(r => r.DepartureId == departure.Id);
+        Assert.Equal("C1-C2", row.DepartureCounters);
+        Assert.Equal([new CounterAllocation("C1", "BUSINESS"), new CounterAllocation("C2", null)], row.DepartureCounterAllocations);
+        Assert.Null(result.Items.Single(r => r.ArrivalId is not null).DepartureCounterAllocations);
+
+        var json = JsonSerializer.Serialize(row.DepartureCounterAllocations, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Assert.Equal("""[{"code":"C1","checkinClassCode":"BUSINESS"},{"code":"C2","checkinClassCode":null}]""", json);
+    }
 }

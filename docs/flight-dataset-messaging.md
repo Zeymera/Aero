@@ -135,13 +135,17 @@ The `x-` headers on the request let Flight answer even if the body cannot be rea
       "arrivalBaggageBelts": "1", "departureCounters": "1-4", "arrivalParkPositions": "P3", "departureParkPositions": "P3",
       "arrivalAirlineIataCode": "TK", "departureAirlineIataCode": "TK",
       "previousAirportCode": "ESB", "nextAirportCode": "ESB",
-      "arrivalCodeShares": [], "departureCodeShares": []
+      "arrivalCodeShares": [], "departureCodeShares": [],
+      "departureCounterAllocations": [
+        { "code": "1", "checkinClassCode": "BUSINESS" },
+        { "code": "2", "checkinClassCode": null }
+      ]
     }
   ]
 }
 ```
 
-For `flights`, `data` is a list of the same rows `GET /api/flights` returns today, so FIDS and the Scanner keep their row mapping. For `metadata`, `data` is an object with one list per requested name (`"airports": [...]`, `"airlines": [...]`), each item the same JSON as the REST list item, plus `counts` per name.
+For `flights`, `data` is a list of the same rows `GET /api/flights` returns today, so FIDS and the Scanner keep their row mapping. `departureCounters` stays the merged string (`"1-4"`). `departureCounterAllocations` is the additive per-counter list, one `{code, checkinClassCode}` per counter allocation of the departure that has a code, with the same field names as the counter resource row in the flight events. `checkinClassCode` is null when none is set (match it to the `checkinclasses` list by `code`); the list is null for an arrival-only row and when `resources` leaves out `Counter`. For `metadata`, `data` is an object with one list per requested name (`"airports": [...]`, `"airlines": [...]`), each item the same JSON as the REST list item, plus `counts` per name.
 
 `status: "completed"` is the completed marker: this one message is the whole answer. `tenantTimeZone` replaces the time zone the login returned.
 
