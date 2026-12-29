@@ -1,4 +1,4 @@
-using Aero.Flight.Application.SmallAirport;
+using Aero.Flight.Application.AutoSet;
 using Aero.Flight.Infrastructure.Persistence;
 using Aero.Shared.Application.Tenancy;
 using Aero.Shared.Domain;
@@ -28,7 +28,7 @@ internal sealed partial class AeroConfigSeeder(AeroFlightDbContext db, ITenantCo
         await EnsureAsync("Display.DateFormat", "dd/MM/yyyy", "string", ct);
         await EnsureAsync("Display.TimeFormat", "HH:mm", "string", ct);
 
-        await SeedSmallAirportAsync(ct);
+        await SeedAutoSetAsync(ct);
 
         // Plan/Actual columns in the flight detail Resources grids (Gates/Belts/Counters/Park
         // Position) are dense and don't need the year — a shorter, dedicated format from Display.DateFormat.
@@ -103,36 +103,34 @@ internal sealed partial class AeroConfigSeeder(AeroFlightDbContext db, ITenantCo
         LogTimeZone(logger, timeZone);
     }
 
-    // Small airport mode, per tenant, two independent switches, both off by default. See docs/small-airport-mode.md.
-    // A tenant that had the old single SmallAirport.Enabled on gets both switches on; a new key that already exists is never changed.
-    internal async Task SeedSmallAirportAsync(CancellationToken ct)
+    // Auto set, per tenant, two independent switches, both off by default. See docs/auto-set.md.
+    // It replaces the earlier SmallAirport.* settings: a tenant that had SmallAirport.Enabled on gets both switches on, a minute
+    // setting the tenant had changed is carried to its new key, a new key that already exists is never changed, and then every
+    // SmallAirport.* row is deleted.
+    private const string _legacyPrefix = "SmallAirport.";
+
+    internal async Task SeedAutoSetAsync(CancellationToken ct)
     {
-        var legacy = await db.AeroConfigurationSet.FirstOrDefaultAsync(c => c.ConfigurationName == SmallAirportSettings.LegacyEnabledName, ct);
-        var carried = SmallAirportSettings.CarriedOverValue(legacy?.Value);
+        var legacy = await db.AeroConfigurationSet.Where(c => c.ConfigurationName.StartsWith(_legacyPrefix)).ToListAsync(ct);
+        string? Old(params string[] names) => names.Select(n => legacy.FirstOrDefault(c => c.ConfigurationName == _legacyPrefix + n)?.Value).FirstOrDefault(v => v is not null);
+        var carried = AutoSetSettings.CarriedOverValue(Old("Enabled"));
 
-        await EnsureAsync(SmallAirportSettings.AutoTouchdownName, carried, "bool", ct,
-            "Auto touchdown (arrivals): when on, an arrival with on block and no touchdown gets touchdown = on block minus the setting below, when it is saved, when a message arrives and by the job; the job also moves the status to LND, ONB and COM (on block plus the complete setting).");
-        await EnsureAsync(SmallAirportSettings.AutoTakeOffName, carried, "bool", ct,
-            "Auto take-off (departures): when on, the job sets take-off = off block plus the setting below once that time has passed, moves the status to AIR and then to COM (take-off plus the complete setting).");
-        await EnsureAsync(SmallAirportSettings.ArrivalTouchdownBeforeOnBlockName, "10", "int", ct,
-            "Auto touchdown: touchdown is on block minus this many minutes.");
-        await EnsureAsync(SmallAirportSettings.DepartureTakeOffAfterOffBlockName, "10", "int", ct,
-            "Auto take-off: take-off is off block plus this many minutes, once that time has passed.");
-        await EnsureAsync(SmallAirportSettings.CompleteArrivalAfterOnBlockName, "10", "int", ct,
-            "Auto touchdown: an arrival becomes COM this many minutes after on block.");
-        await EnsureAsync(SmallAirportSettings.CompleteDepartureAfterTakeOffName, "10", "int", ct,
-            "Auto take-off: a departure becomes COM this many minutes after take-off.");
+        await EnsureAsync(AutoSetSettings.AutoTouchdownName, carried, "bool", ct,
+            "Arrivals: when on, an arrival with on block and no touchdown gets touchdown = on block minus the minutes below, when it is saved, when a message arrives and by the job. The job also moves the status to LND, ONB and COM (on block plus the complete minutes).");
+        await EnsureAsync(AutoSetSettings.AutoTakeOffName, carried, "bool", ct,
+            "Departures: when on, the job sets take-off = off block plus the minutes below once that time has passed, moves the status to AIR and then to COM (take-off plus the complete minutes).");
+        await EnsureAsync(AutoSetSettings.ArrivalTouchdownBeforeOnBlockName, Old("ArrivalTouchdownBeforeOnBlockMinutes") ?? "10", "int", ct,
+            "Touchdown is on block minus this many minutes.");
+        await EnsureAsync(AutoSetSettings.DepartureTakeOffAfterOffBlockName, Old("DepartureTakeOffAfterOffBlockMinutes", "DepartureAtdAfterOffBlockMinutes") ?? "10", "int", ct,
+            "Take-off is off block plus this many minutes, once that time has passed.");
+        await EnsureAsync(AutoSetSettings.CompleteArrivalAfterOnBlockName, Old("CompleteArrivalAfterOnBlockMinutes") ?? "10", "int", ct,
+            "An arrival becomes COM this many minutes after on block.");
+        await EnsureAsync(AutoSetSettings.CompleteDepartureAfterTakeOffName, Old("CompleteDepartureAfterTakeOffMinutes", "CompleteDepartureAfterAtdMinutes") ?? "10", "int", ct,
+            "A departure becomes COM this many minutes after take-off.");
 
-        // The single switch and the ATD settings are gone; their rows are dropped.
-        await RemoveAsync([SmallAirportSettings.LegacyEnabledName, "SmallAirport.DepartureAtdAfterOffBlockMinutes", "SmallAirport.CompleteDepartureAfterAtdMinutes"], ct);
-    }
+        if (legacy.Count == 0) return;
 
-    private async Task RemoveAsync(string[] configurationNames, CancellationToken ct)
-    {
-        var old = await db.AeroConfigurationSet.Where(c => configurationNames.Contains(c.ConfigurationName)).ToListAsync(ct);
-        if (old.Count == 0) return;
-
-        db.AeroConfigurationSet.RemoveRange(old);
+        db.AeroConfigurationSet.RemoveRange(legacy);
         await db.SaveChangesAsync(ct);
     }
 

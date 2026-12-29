@@ -3,7 +3,7 @@ using Aero.Flight.Application.OpsFlights.InboundProcessors;
 using Aero.Flight.Application.OpsFlights.Queries;
 using Aero.Flight.Application.OpsFlights.Resources;
 using Aero.Flight.Application.Rules;
-using Aero.Flight.Application.SmallAirport;
+using Aero.Flight.Application.AutoSet;
 using Aero.Shared.Application.Managers;
 using Aero.Flight.Contracts.Inbound;
 using Aero.Flight.Contracts.Requests.Flights;
@@ -72,7 +72,7 @@ public sealed class FlightUpdateService(
         flight.UpdateEta(r.Eta);
         if (r.TouchDown is { } touchDown) flight.RecordTouchDown(touchDown);
         if (r.OnBlock is { } onBlock) flight.RecordOnBlock(onBlock);
-        SmallAirportRules.FillTouchdown(flight, await SmallAirportSettings.LoadAsync(config, ct));
+        AutoSetRules.FillTouchdown(flight, await AutoSetSettings.LoadAsync(config, ct));
 
         if (!await FinalizeArrivalAsync(flight, previousAircraftCode, IsTaken, ct))
             return new UpdateFlightResult(UpdateFlightOutcome.DuplicateFlight, null);
@@ -132,7 +132,7 @@ public sealed class FlightUpdateService(
     {
         var previousAircraftCode = flight.AircraftCode;
         flight.ApplyUpdate(KeepValidTimes(flight, message with { StatusCode = KeepAllowedStatus(flight, message.StatusCode) }));
-        SmallAirportRules.FillTouchdown(flight, await SmallAirportSettings.LoadAsync(config, ct));
+        AutoSetRules.FillTouchdown(flight, await AutoSetSettings.LoadAsync(config, ct));
         // A patch changes neither the number nor the scheduled time.
         await FinalizeArrivalAsync(flight, previousAircraftCode, () => Task.FromResult(false), ct);
     }
