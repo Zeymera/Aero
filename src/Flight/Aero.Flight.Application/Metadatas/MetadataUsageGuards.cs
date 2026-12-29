@@ -223,18 +223,6 @@ public sealed class DepartureBeltUsageGuard(IFlightDbContext db) : IMetadataUsag
     }
 }
 
-public sealed class CheckinClassUsageGuard(IFlightDbContext db) : IMetadataUsageGuard<CheckinClass>
-{
-    public async Task<string?> GetBlockReasonAsync(CheckinClass entity, CancellationToken ct)
-    {
-        var code = entity.Id;
-
-        var inUse = await db.Query<OpsCounter>().AnyAsync(c => c.CheckinClassCode == code, ct);
-
-        return inUse ? $"Check-in class '{code}' is in use and cannot be deleted." : null;
-    }
-}
-
 public sealed class DelayReasonUsageGuard(IFlightDbContext db) : IMetadataUsageGuard<DelayReason>
 {
     public async Task<string?> GetBlockReasonAsync(DelayReason entity, CancellationToken ct)

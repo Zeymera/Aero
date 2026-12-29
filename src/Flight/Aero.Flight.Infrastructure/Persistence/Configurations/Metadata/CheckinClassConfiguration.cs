@@ -15,6 +15,10 @@ internal sealed class CheckinClassConfiguration : IEntityTypeConfiguration<Check
         builder.HasKey(c => c.Id);
         builder.Property(c => c.Id).IsRequired().HasMaxLength(10).HasColumnType("citext").HasColumnName("Code");
         builder.Property(c => c.Description).IsRequired().HasMaxLength(50);
+        builder.Property(c => c.SortOrder).HasDefaultValue(0);
+        builder.Property(c => c.IsActive).HasDefaultValue(true);
+        builder.Property(c => c.IsDefault).HasDefaultValue(false);
+        builder.HasIndex(c => c.IsDefault).IsUnique().HasFilter("\"IsDefault\"");
 
         AuditConfiguration.Apply<CheckinClass, string>(builder);
         builder.HasAuditType<CheckinClass, CheckinClassAudit>();

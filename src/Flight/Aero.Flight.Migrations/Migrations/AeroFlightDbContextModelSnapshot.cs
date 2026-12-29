@@ -16,7 +16,7 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228092740_FlightTypeCategory";
+    public override string LastMigrationId => "20261229112458_CheckinClassReference";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1689,6 +1689,21 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(50)
                     .HasColumnType("character varying(50)");
 
+                b.Property<bool>("IsActive")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(true);
+
+                b.Property<bool>("IsDefault")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false);
+
+                b.Property<int>("SortOrder")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0);
+
                 b.Property<DateTimeOffset?>("UpdatedAt")
                     .HasColumnType("timestamp with time zone");
 
@@ -1697,6 +1712,10 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(100)");
 
                 b.HasKey("Id");
+
+                b.HasIndex("IsDefault")
+                    .IsUnique()
+                    .HasFilter("\"IsDefault\"");
 
                 b.ToTable("CheckinClass", "metadata");
             });
@@ -4000,7 +4019,9 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("CheckinClassCode")
                     .HasMaxLength(10)
-                    .HasColumnType("character varying(10)");
+                    .HasColumnType("citext");
+
+                b.HasIndex("CheckinClassCode");
 
                 b.HasIndex("FlightId");
 
@@ -4665,6 +4686,10 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Aero.Flight.Domain.Ops.Resources.OpsCounter", b =>
             {
+                b.HasOne("Aero.Flight.Domain.Metadatas.CheckinClass", null)
+                    .WithMany()
+                    .HasForeignKey("CheckinClassCode");
+
                 b.HasOne("Aero.Flight.Domain.Ops.DepartureFlight", null)
                     .WithMany("OpsCounters")
                     .HasForeignKey("FlightId")

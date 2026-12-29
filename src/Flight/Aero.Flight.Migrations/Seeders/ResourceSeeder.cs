@@ -31,6 +31,7 @@ internal sealed class ResourceSeeder(AeroFlightDbContext db, ILogger<ResourceSee
         await SeedDeBoardingStatusesAsync(ct);
         await SeedFlightStatusesAsync(ct);
         await SeedFlightTypesAsync(ct);
+        await SeedCheckinClassesAsync(ct);
         await SeedArrivalBeltStatusesAsync(ct);
         await SeedDepartureBeltStatusesAsync(ct);
         await SeedRegionsAsync(ct);
@@ -87,6 +88,11 @@ internal sealed class ResourceSeeder(AeroFlightDbContext db, ILogger<ResourceSee
         SeedEntitiesAsync("company_types", db.CompanyTypeSet, db.CompanyTypeSet.Select(a => a.Id),
             (r, code) => CompanyType.Create(code, r["description"] ?? code),
             "company types", ct);
+
+    private Task SeedCheckinClassesAsync(CancellationToken ct) =>
+        SeedEntitiesAsync("checkin_classes", db.CheckinClassSet, db.CheckinClassSet.Select(c => c.Id),
+            (r, code) => CheckinClass.Create(code, r["description"] ?? code, ParseInt(r["sort_order"]) ?? 0, ParseBool(r["is_default"])),
+            "check-in classes", ct);
 
     private Task SeedAircraftSizeCategoriesAsync(CancellationToken ct) =>
         SeedEntitiesAsync("aircraft_size_categories", db.AircraftSizeCategorySet, db.AircraftSizeCategorySet.Select(a => a.Id),

@@ -1,0 +1,5 @@
+code,description,sort_order,is_default
+NORMAL,Normal,10,true
+BUSINESS,Business,20,false
+FIRST,First Class,30,false
+PRIORITY,Priority,40,false

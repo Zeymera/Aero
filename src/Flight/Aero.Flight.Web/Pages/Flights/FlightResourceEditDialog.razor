@@ -149,6 +149,8 @@
         else
         {
             _model.StatusCode = StatusOptions.FirstOrDefault(s => s.IsDefault)?.Code ?? StatusOptions.FirstOrDefault()?.Code ?? "";
+            if (CheckinClassOptions is not null)
+                _model.CheckinClassCode = CheckinClassOptions.FirstOrDefault(c => c.IsDefault)?.Code ?? "";
             var nowLocal = TimeZoneManager.ToLocal(DateTimeOffset.UtcNow, _TimeZoneManager);
             var endLocal = nowLocal.AddMinutes(DefaultDurationMinutes);
             _beginDate = nowLocal.Date;

@@ -16,7 +16,6 @@ public static class MetadataEndpointRegistration
         app.MapMetadataCrudEndpoints<Airline, AirlineRequest, AirlineResponse>("/api/metadata/airlines", "Metadata: Airlines", r => r.Code);
         app.MapMetadataCrudEndpoints<Company, CompanyRequest, CompanyResponse>("/api/metadata/companies", "Metadata: Companies", r => r.Code);
         app.MapMetadataCrudEndpoints<CompanyType, CompanyTypeRequest, CompanyTypeResponse>("/api/metadata/companytypes", "Metadata: Company Types", r => r.Code);
-        app.MapMetadataCrudEndpoints<CheckinClass, CheckinClassRequest, CheckinClassResponse>("/api/metadata/checkinclasses", "Metadata: Check-in Classes", r => r.Code);
         app.MapMetadataCrudEndpoints<ArrivalBelt, ArrivalBeltRequest, ArrivalBeltResponse>("/api/metadata/arrivalbelts", "Metadata: Arrival Belts", r => r.Code);
         app.MapMetadataCrudEndpoints<Counter, CounterRequest, CounterResponse>("/api/metadata/counters", "Metadata: Counters", r => r.Code);
         app.MapMetadataCrudEndpoints<Country, CountryRequest, CountryResponse>("/api/metadata/countries", "Metadata: Countries", r => r.Code);
@@ -38,6 +37,7 @@ public static class MetadataEndpointRegistration
         app.MapMetadataLookupEndpoints<DeBoardingStatus, DeBoardingStatusResponse>("/api/metadata/deboardingstatuses", "Metadata: DeBoarding Statuses");
         app.MapMetadataLookupEndpoints<FlightStatus, FlightStatusResponse>("/api/metadata/flightstatuses", "Metadata: Flight Statuses");
         app.MapMetadataLookupEndpoints<FlightType, FlightTypeResponse>("/api/metadata/flighttypes", "Metadata: Flight Types");
+        app.MapMetadataLookupEndpoints<CheckinClass, CheckinClassResponse>("/api/metadata/checkinclasses", "Metadata: Check-in Classes");
         app.MapMetadataLookupEndpoints<GateStatus, GateStatusResponse>("/api/metadata/gatestatuses", "Metadata: Gate Statuses");
         app.MapMetadataLookupEndpoints<GateType, GateTypeResponse>("/api/metadata/gatetypes", "Metadata: Gate Types");
         app.MapMetadataLookupEndpoints<ParkPositionType, ParkPositionTypeResponse>("/api/metadata/parkpositiontypes", "Metadata: Park Position Types");

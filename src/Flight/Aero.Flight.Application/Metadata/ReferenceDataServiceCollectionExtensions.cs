@@ -25,7 +25,6 @@ public static class MetadataDataServiceCollectionExtensions
         services.AddMetadataCrud<Airline, AirlineRequest, AirlineResponse, AirlineMetadataMap, AirlineAudit>();
         services.AddMetadataCrud<Company, CompanyRequest, CompanyResponse, CompanyMetadataMap, CompanyAudit>();
         services.AddMetadataCrud<CompanyType, CompanyTypeRequest, CompanyTypeResponse, CompanyTypeMetadataMap, CompanyTypeAudit>();
-        services.AddMetadataCrud<CheckinClass, CheckinClassRequest, CheckinClassResponse, CheckinClassMetadataMap, CheckinClassAudit>();
         services.AddMetadataCrud<ArrivalBelt, ArrivalBeltRequest, ArrivalBeltResponse, ArrivalBeltMetadataMap, ArrivalBeltAudit>();
         services.AddMetadataCrud<Counter, CounterRequest, CounterResponse, CounterMetadataMap, CounterAudit>();
         services.AddMetadataCrud<Country, CountryRequest, CountryResponse, CountryMetadataMap, CountryAudit>();
@@ -51,6 +50,7 @@ public static class MetadataDataServiceCollectionExtensions
         services.AddCachedMetadataLookup<DeBoardingStatus, DeBoardingStatusResponse, DeBoardingStatusReader>();
         services.AddCachedMetadataLookup<FlightStatus, FlightStatusResponse, FlightStatusReader>();
         services.AddCachedMetadataLookup<FlightType, FlightTypeResponse, FlightTypeReader>();
+        services.AddCachedMetadataLookup<CheckinClass, CheckinClassResponse, CheckinClassReader>();
         services.AddCachedMetadataLookup<GateStatus, GateStatusResponse, GateStatusReader>();
         services.AddCachedMetadataLookup<GateType, GateTypeResponse, GateTypeReader>();
         services.AddCachedMetadataLookup<ParkPositionType, ParkPositionTypeResponse, ParkPositionTypeReader>();
@@ -77,7 +77,6 @@ public static class MetadataDataServiceCollectionExtensions
         services.AddScoped<IMetadataUsageGuard<HandlingService>, HandlingServiceUsageGuard>();
         services.AddScoped<IMetadataUsageGuard<ArrivalBelt>, ArrivalBeltUsageGuard>();
         services.AddScoped<IMetadataUsageGuard<DepartureBelt>, DepartureBeltUsageGuard>();
-        services.AddScoped<IMetadataUsageGuard<CheckinClass>, CheckinClassUsageGuard>();
         services.AddScoped<IMetadataUsageGuard<DelayReason>, DelayReasonUsageGuard>();
         services.AddScoped<IMetadataUsageGuard<Company>, CompanyUsageGuard>();
 

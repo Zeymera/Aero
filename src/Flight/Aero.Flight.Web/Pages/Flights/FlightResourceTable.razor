@@ -231,6 +231,10 @@
                 if (string.IsNullOrWhiteSpace(code))
                     continue;
 
+                // Reference lists that carry an isActive flag (check-in classes) offer only the active rows.
+                if (row.TryGetValue("isActive", out var activeElement) && activeElement.ValueKind == JsonValueKind.False)
+                    continue;
+
                 var label = code;
                 if (row.TryGetValue("description", out var descriptionElement) && descriptionElement.ValueKind == JsonValueKind.String)
                 {

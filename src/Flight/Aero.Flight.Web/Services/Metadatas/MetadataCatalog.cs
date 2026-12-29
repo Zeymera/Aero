@@ -75,9 +75,7 @@ public static class MetadataCatalog
             [T("code", "Code", true, 10), S("terminalCode", "Terminal", "/api/metadata/terminals"),
              T("description", "Description", false, 200), N("capacity", "Capacity")]),
 
-        new("checkinclasses", "Check-in Classes", _baggageGroup, Icons.Material.Filled.Category, "/api/metadata/checkinclasses", false,
-            [C("code", "Code"), C("description", "Description")],
-            [T("code", "Code", true, 10), T("description", "Description", true, 50)]),
+        Lookup("checkinclasses", "Check-in Classes", "/api/metadata/checkinclasses", Icons.Material.Filled.Category, _baggageGroup),
 
 
         // ── Airlines & Aircraft ─────────────────────────────────────────
