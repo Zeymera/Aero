@@ -1,4 +1,5 @@
 using Aero.Fids.Application;
+using Aero.Fids.Application.AirlineLogos;
 using Aero.Fids.Application.FieldMappings;
 using Aero.Fids.Application.FlightTypeMappings;
 using Aero.Fids.Application.Flights;
@@ -19,7 +20,8 @@ namespace Aero.Fids.Web.BackgroundServices;
 internal sealed class FlightUpdatesConsumer(
     IConnection connection, IFlightBoardStore store, IFieldMappingRegistry fieldMappings,
     IStatusMappingRegistry statusMappings, IFlightTypeMappingRegistry flightTypeMappings, IReferenceDataStore referenceData,
-    IHubContext<BoardHub> hub, ITenantTimeZones timeZones, BoardPublisher publisher, ILogger<FlightUpdatesConsumer> logger)
+    IHubContext<BoardHub> hub, ITenantTimeZones timeZones, BoardPublisher publisher, ILogger<FlightUpdatesConsumer> logger,
+    IAirlineLogoDirectory? airlineLogos = null)
     : RabbitMqConsumer(new QueueBinding(QueueNames.AeroFidsFlightUpdates, ExchangeNames.Events, "#"), logger)
 {
     protected override Task<IConnection?> ConnectAsync(CancellationToken ct) => Task.FromResult<IConnection?>(connection);
@@ -114,12 +116,13 @@ internal sealed class FlightUpdatesConsumer(
             return;
 
         bool IsShown(string flightType, string? externalStatus) => mapper.IsResourceShown(kind, flightType, externalStatus);
+        var logos = kind is ResourceKinds.Counter or ResourceKinds.Gate && airlineLogos is not null ? await airlineLogos.GetAsync(tenantId, ct) : null;
         var displayType = BoardPublisher.DisplayTypeFor(kind, entry.FlightType);
 
         foreach (var code in codes)
         {
-            var previousItem = ResourceDatasetProjector.ProjectOne(previous, kind, code, IsShown);
-            var currentItem = ResourceDatasetProjector.ProjectOne(entry, kind, code, IsShown);
+            var previousItem = ResourceDatasetProjector.ProjectOne(previous, kind, code, IsShown, logos);
+            var currentItem = ResourceDatasetProjector.ProjectOne(entry, kind, code, IsShown, logos);
             if (Equals(previousItem, currentItem))
                 continue;
 

@@ -102,7 +102,7 @@
             var name = designatorOf(f).airlineName;
             return ltr(flightNumberOf(f)) + (name ? ' <span class="desk__airline-name">' + bdi(name) + '</span>' : '');
         },
-        logo: function (f) { return logoImg(designatorOf(f).airlineCode); }
+        logo: function (f) { return logoFor(f, designatorOf(f)); }
     };
 
     function shareHtml(f, part, tag, cls) {
@@ -326,9 +326,23 @@
         if (label) el('foot').innerHTML += '<span class="screen-foot__page">' + esc(label) + '</span>';
     }
 
-    function logoImg(airline) {
+    function logoImg(airline, size, purpose) {
         if (!airline) return '';
-        return '<img class="desk__logo" alt="" src="/images/airlines/' + encodeURIComponent(airline) + '/lg" onerror="this.remove()" />';
+        var query = purpose ? '?purpose=' + encodeURIComponent(purpose) : '';
+        return '<img class="desk__logo" alt="" src="/images/airlines/' + encodeURIComponent(airline) + '/' + (size || 'lg') + query + '" onerror="this.remove()" />';
+    }
+
+    // The logo of a designator. A counter data set may carry a logo of its own for the counter's check-in class, a gate data set one for the
+    // gate code (the operating airline's): logoText, a text shown instead of the image, or logoPurpose, the purpose an image is uploaded for
+    // (size counter or gate). Without either, and for every other screen, it is the airline's lg logo as before.
+    function logoFor(f, designator) {
+        var operating = FidsClient.designators(f)[0];
+        if (operating.airlineCode === designator.airlineCode) {
+            var text = FidsClient.logoText(f, info);
+            if (text) return '<div class="desk__logo-text">' + bdi(text) + '</div>';
+            if (f.logoPurpose) return logoImg(designator.airlineCode, info.type === 'Gate' ? 'gate' : 'counter', f.logoPurpose);
+        }
+        return logoImg(designator.airlineCode);
     }
 
     function nextList(title, flights) {

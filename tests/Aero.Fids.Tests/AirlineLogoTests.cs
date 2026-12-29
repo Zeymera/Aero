@@ -229,7 +229,7 @@ public class AirlineLogoTests
         var factory = new InMemoryTenantFactory();
         var png = Png(300, 100);
 
-        var result = await Service(factory).UploadAsync("klm", "Gate", png, "admin", TestContext.Current.CancellationToken);
+        var result = await Service(factory).UploadAsync("klm", "Gate", null, png, "admin", TestContext.Current.CancellationToken);
 
         Assert.False(result.Replaced);
         Assert.Equal(("KLM", "gate", "image/png", 300, 100, "admin"), (result.Logo.AirlineCode, result.Logo.SizeName, result.Logo.ContentType, result.Logo.Width, result.Logo.Height, result.Logo.UploadedBy));
@@ -244,9 +244,9 @@ public class AirlineLogoTests
     {
         var factory = new InMemoryTenantFactory();
         var ct = TestContext.Current.CancellationToken;
-        await Service(factory).UploadAsync("KLM", "gate", Png(10, 10), "first", ct);
+        await Service(factory).UploadAsync("KLM", "gate", null, Png(10, 10), "first", ct);
 
-        var again = await Service(factory).UploadAsync("klm", "GATE", Png(20, 20), "second", ct);
+        var again = await Service(factory).UploadAsync("klm", "GATE", null, Png(20, 20), "second", ct);
 
         Assert.True(again.Replaced);
         var all = await Service(factory).ListAsync(ct);
@@ -260,9 +260,9 @@ public class AirlineLogoTests
         var factory = new InMemoryTenantFactory();
         var ct = TestContext.Current.CancellationToken;
         var service = Service(factory);
-        await service.UploadAsync("TK", "list", Png(10, 10), "a", ct);
-        await service.UploadAsync("KLM", "gate", Png(10, 10), "a", ct);
-        await service.UploadAsync("KLM", "my-custom", Png(10, 10), "a", ct);
+        await service.UploadAsync("TK", "list", null, Png(10, 10), "a", ct);
+        await service.UploadAsync("KLM", "gate", null, Png(10, 10), "a", ct);
+        await service.UploadAsync("KLM", "my-custom", null, Png(10, 10), "a", ct);
 
         var list = await service.ListAsync(ct);
 
@@ -280,7 +280,7 @@ public class AirlineLogoTests
         var index = Assert.Single(entity.GetIndexes());
 
         Assert.True(index.IsUnique);
-        Assert.Equal(["AirlineCode", "SizeName"], index.Properties.Select(p => p.Name));
+        Assert.Equal(["AirlineCode", "SizeName", "Purpose"], index.Properties.Select(p => p.Name));
     }
 
     [Fact]
@@ -290,10 +290,10 @@ public class AirlineLogoTests
         var ct = TestContext.Current.CancellationToken;
         var service = Service(factory);
 
-        await Assert.ThrowsAsync<FidsValidationException>(() => service.UploadAsync("KLM", "gate", Svg("<script/>"), "a", ct));
-        await Assert.ThrowsAsync<FidsValidationException>(() => service.UploadAsync("KLM", "gate", Png(3000, 10), "a", ct));
-        await Assert.ThrowsAsync<FidsValidationException>(() => service.UploadAsync("K L M", "gate", Png(10, 10), "a", ct));
-        await Assert.ThrowsAsync<FidsValidationException>(() => service.UploadAsync("KLM", "no/slash", Png(10, 10), "a", ct));
+        await Assert.ThrowsAsync<FidsValidationException>(() => service.UploadAsync("KLM", "gate", null, Svg("<script/>"), "a", ct));
+        await Assert.ThrowsAsync<FidsValidationException>(() => service.UploadAsync("KLM", "gate", null, Png(3000, 10), "a", ct));
+        await Assert.ThrowsAsync<FidsValidationException>(() => service.UploadAsync("K L M", "gate", null, Png(10, 10), "a", ct));
+        await Assert.ThrowsAsync<FidsValidationException>(() => service.UploadAsync("KLM", "no/slash", null, Png(10, 10), "a", ct));
 
         Assert.Empty(await service.ListAsync(ct));
     }
@@ -304,11 +304,11 @@ public class AirlineLogoTests
         var factory = new InMemoryTenantFactory();
         var ct = TestContext.Current.CancellationToken;
         var service = Service(factory);
-        await service.UploadAsync("KLM", "gate", Png(10, 10), "a", ct);
-        await service.UploadAsync("KLM", "list", Png(10, 10), "a", ct);
+        await service.UploadAsync("KLM", "gate", null, Png(10, 10), "a", ct);
+        await service.UploadAsync("KLM", "list", null, Png(10, 10), "a", ct);
 
-        Assert.True(await service.DeleteAsync("klm", "GATE", ct));
-        Assert.False(await service.DeleteAsync("KLM", "gate", ct));
+        Assert.True(await service.DeleteAsync("klm", "GATE", null, ct));
+        Assert.False(await service.DeleteAsync("KLM", "gate", null, ct));
 
         Assert.Equal("list", Assert.Single(await service.ListAsync(ct)).SizeName);
     }
@@ -320,11 +320,11 @@ public class AirlineLogoTests
     {
         var factory = new InMemoryTenantFactory();
         var ct = TestContext.Current.CancellationToken;
-        await Service(factory, _tenantA).UploadAsync("KLM", "gate", Png(10, 10), "a", ct);
+        await Service(factory, _tenantA).UploadAsync("KLM", "gate", null, Png(10, 10), "a", ct);
         var reader = new AirlineLogoReader(factory, new TwoTenantStore());
 
-        Assert.NotNull(await reader.FindAsync(_tenantA, "KLM", "gate", ct));
-        Assert.Null(await reader.FindAsync(_tenantB, "KLM", "gate", ct));
+        Assert.NotNull(await reader.FindAsync(_tenantA, "KLM", "gate", null, ct));
+        Assert.Null(await reader.FindAsync(_tenantB, "KLM", "gate", null, ct));
         Assert.Empty(await Service(factory, _tenantB).ListAsync(ct));
     }
 
@@ -333,14 +333,14 @@ public class AirlineLogoTests
     {
         var factory = new InMemoryTenantFactory();
         var ct = TestContext.Current.CancellationToken;
-        await Service(factory).UploadAsync("KLM", "arrival-belt", Png(40, 20), "a", ct);
+        await Service(factory).UploadAsync("KLM", "arrival-belt", null, Png(40, 20), "a", ct);
         var reader = new AirlineLogoReader(factory, new TwoTenantStore());
 
-        var found = await reader.FindAsync(_tenantA, "klm", "ARRIVAL-BELT", ct);
+        var found = await reader.FindAsync(_tenantA, "klm", "ARRIVAL-BELT", null, ct);
 
         Assert.Equal("image/png", found!.ContentType);
-        Assert.Null(await reader.FindAsync("nope", "KLM", "arrival-belt", ct));
-        Assert.Null(await reader.FindAsync(_tenantA, "KLM", "gate", ct));
+        Assert.Null(await reader.FindAsync("nope", "KLM", "arrival-belt", null, ct));
+        Assert.Null(await reader.FindAsync(_tenantA, "KLM", "gate", null, ct));
     }
 
     // ---- serving: database, then disk, then 404 ----
@@ -388,7 +388,7 @@ public class AirlineLogoTests
     {
         var factory = new InMemoryTenantFactory();
         var png = Png(30, 10);
-        await Service(factory).UploadAsync("KLM", "gate", png, "a", TestContext.Current.CancellationToken);
+        await Service(factory).UploadAsync("KLM", "gate", null, png, "a", TestContext.Current.CancellationToken);
 
         var served = await ServeAsync(factory, "klm", "Gate", query: "?tenant=LTBA");
 
@@ -405,11 +405,11 @@ public class AirlineLogoTests
     {
         var factory = new InMemoryTenantFactory();
         var ct = TestContext.Current.CancellationToken;
-        await Service(factory).UploadAsync("KLM", "gate", Png(30, 10), "a", ct);
+        await Service(factory).UploadAsync("KLM", "gate", null, Png(30, 10), "a", ct);
         var first = await ServeAsync(factory, "KLM", "gate", query: "?tenant=LTBA");
 
         var notModified = await ServeAsync(factory, "KLM", "gate", query: "?tenant=LTBA", ifNoneMatch: first.Headers.ETag.ToString());
-        await Service(factory).UploadAsync("KLM", "gate", Png(31, 10), "a", ct);
+        await Service(factory).UploadAsync("KLM", "gate", null, Png(31, 10), "a", ct);
         var replaced = await ServeAsync(factory, "KLM", "gate", query: "?tenant=LTBA", ifNoneMatch: first.Headers.ETag.ToString());
 
         Assert.Equal(304, notModified.Status);
@@ -423,7 +423,7 @@ public class AirlineLogoTests
     {
         var factory = new InMemoryTenantFactory();
         var fromDb = Png(30, 10);
-        await Service(factory).UploadAsync("KLM", "lg", fromDb, "a", TestContext.Current.CancellationToken);
+        await Service(factory).UploadAsync("KLM", "lg", null, fromDb, "a", TestContext.Current.CancellationToken);
         var root = DiskWith("KLM", "lg.png", Png(99, 99));
         try
         {
@@ -438,7 +438,7 @@ public class AirlineLogoTests
     public async Task Without_an_exact_size_in_the_database_the_old_disk_folder_is_used()
     {
         var factory = new InMemoryTenantFactory();
-        await Service(factory).UploadAsync("KLM", "gate", Png(30, 10), "a", TestContext.Current.CancellationToken);
+        await Service(factory).UploadAsync("KLM", "gate", null, Png(30, 10), "a", TestContext.Current.CancellationToken);
         var onDisk = Png(77, 77);
         var root = DiskWith("KLM", "lg.png", onDisk);
         try
@@ -470,7 +470,7 @@ public class AirlineLogoTests
     public async Task A_logo_of_another_tenant_is_not_served()
     {
         var factory = new InMemoryTenantFactory();
-        await Service(factory, _tenantA).UploadAsync("KLM", "gate", Png(30, 10), "a", TestContext.Current.CancellationToken);
+        await Service(factory, _tenantA).UploadAsync("KLM", "gate", null, Png(30, 10), "a", TestContext.Current.CancellationToken);
 
         Assert.Equal(200, (await ServeAsync(factory, "KLM", "gate", query: "?tenant=LTBA")).Status);
         Assert.Equal(404, (await ServeAsync(factory, "KLM", "gate", query: "?tenant=ZZZZ")).Status);

@@ -229,6 +229,21 @@ html, body {
     object-position: left center;
 }
 
+/* The text a counter shows instead of its airline's logo (logoText of the data set, e.g. "Business Class Check-in"). */
+.desk__logo-text {
+    height: calc(var(--u) * 9);
+    max-width: 70%;
+    display: flex;
+    align-items: center;
+    font-size: calc(var(--u) * 5);
+    font-weight: 700;
+    line-height: 1;
+    color: var(--navy);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .desk__airline {
     font-size: calc(var(--u) * 6);
     font-weight: 800;

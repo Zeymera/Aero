@@ -180,12 +180,27 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
             entity.HasKey(l => l.Id);
             entity.Property(l => l.AirlineCode).IsRequired().HasMaxLength(AirlineLogo.MaxCodeLength);
             entity.Property(l => l.SizeName).IsRequired().HasMaxLength(AirlineLogo.MaxSizeNameLength);
+            // Empty for the normal logo. Existing rows are the normal logo.
+            entity.Property(l => l.Purpose).IsRequired().HasMaxLength(AirlineLogo.MaxPurposeLength).HasDefaultValue(string.Empty);
+            // Image (0) or Text (1). A text entry has empty image columns and its text in DefaultText and AirlineLogoText.
+            entity.Property(l => l.Kind).IsRequired().HasDefaultValue(AirlineLogoKind.Image);
             entity.Property(l => l.ContentType).IsRequired().HasMaxLength(50);
             entity.Property(l => l.ImageData).IsRequired();
             entity.Property(l => l.Checksum).IsRequired().HasMaxLength(64);
+            entity.Property(l => l.DefaultText).HasMaxLength(AirlineLogo.MaxTextLength);
             entity.Property(l => l.UploadedBy).IsRequired().HasMaxLength(200);
-            // The tenant is the database. The service stores the code upper case and the size name lower case, so this key is case-insensitive.
-            entity.HasIndex(l => new { l.AirlineCode, l.SizeName }).IsUnique();
+            // The tenant is the database. The service stores the code and purpose upper case and the size name lower case, so this key is case-insensitive.
+            entity.HasIndex(l => new { l.AirlineCode, l.SizeName, l.Purpose }).IsUnique();
+            entity.HasMany(l => l.Texts).WithOne().HasForeignKey(t => t.AirlineLogoId).OnDelete(DeleteBehavior.Cascade);
+            entity.Navigation(l => l.Texts).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        modelBuilder.Entity<AirlineLogoText>(entity =>
+        {
+            entity.ToTable("AirlineLogoText");
+            entity.HasKey(t => new { t.AirlineLogoId, t.LanguageCode });
+            entity.Property(t => t.LanguageCode).IsRequired().HasMaxLength(AirlineLogoText.MaxLanguageCodeLength);
+            entity.Property(t => t.Text).IsRequired().HasMaxLength(AirlineLogo.MaxTextLength);
         });
 
         modelBuilder.Entity<FidsSetting>(entity =>

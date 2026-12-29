@@ -105,7 +105,7 @@ public static class ScreenDesignEndpoints
             string clientName, string? lang, ITenantContext tenant, IDisplayClientRegistry displayClients,
             IFlightBoardStore store, IFlightBoardBootstrapper bootstrapper, IFieldMappingRegistry fieldMappings,
             IReferenceDataStore referenceData, ITenantTimeZones timeZones, ITenantTimeZoneLoader timeZoneLoader, IRemarkStyleReader remarkColors, TimeProvider clock,
-            IScreenLanguageRegistry screenLanguages, CancellationToken ct) =>
+            IScreenLanguageRegistry screenLanguages, Aero.Fids.Application.AirlineLogos.IAirlineLogoDirectory airlineLogos, CancellationToken ct) =>
         {
             var display = await displayClients.FindByNameAsync(tenant.TenantId, clientName, ct);
             if (display is null)
@@ -117,7 +117,7 @@ public static class ScreenDesignEndpoints
             var info = await DisplayInfoBuilder.BuildAsync(
                 tenant.TenantId, display, display.IsBank ? 1 : null, null, language, referenceData, timeZones, remarkColors, clock, ct);
             var items = await BoardEndpoints.BuildBoardAsync(
-                tenant.TenantId, display.Type, display.ResourceCode, store, bootstrapper, fieldMappings, ct);
+                tenant.TenantId, display.Type, display.ResourceCode, store, bootstrapper, fieldMappings, ct, airlineLogos);
             var json = JsonSerializer.Serialize(new { displayInfo = info, items }, _sampleJson);
             return Results.File(Encoding.UTF8.GetBytes(json), "application/json", $"{display.Name}.json");
         });

@@ -8,6 +8,7 @@
 @inject ITenantContext Tenant
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
+@inject Aero.Fids.Web.Boards.BoardPublisher Publisher
 
 <PageTitle>Airline Logos — Aero.Fids</PageTitle>
 
@@ -15,8 +16,9 @@
     <div>
         <MudText Typo="Typo.h5">Airline Logos</MudText>
         <MudText Typo="Typo.body2" Color="Color.Secondary">
-            One image per airline for each place a screen shows it. A screen asks for a size name, such as <code>list</code> or <code>gate</code>,
-            at <code>/images/airlines/{code}/{size}</code>. PNG, JPEG, WebP or SVG, up to @(AirlineLogoRules.MaxFileBytes / 1024 / 1024) MB and
+            One image, or a short text, per airline for each place a screen shows it and each purpose. A screen asks for a size name, such as <code>list</code> or <code>counter</code>,
+            at <code>/images/airlines/{code}/{size}</code>, and for a purpose, such as the check-in class of a counter, with <code>?purpose=BUSINESS</code>;
+            an airline without an entry for the purpose gets its normal logo. PNG, JPEG, WebP or SVG, up to @(AirlineLogoRules.MaxFileBytes / 1024 / 1024) MB and
             @(AirlineLogoRules.MaxDimension) × @(AirlineLogoRules.MaxDimension) px. Images are stored as uploaded.
         </MudText>
     </div>
@@ -44,13 +46,33 @@
                     @foreach (var logo in context.Item.Logos)
                     {
                         <div class="d-flex align-center pa-1" style="gap:8px; border:1px solid var(--mud-palette-lines-default); border-radius:4px">
-                            <img src="@PreviewUrl(logo)" alt="@logo.AirlineCode @logo.SizeName" style="max-height:32px; max-width:96px; background:#eee" />
+                            @if (logo.Kind == "text")
+                            {
+                                <div class="pa-1" style="max-width:160px; background:#eee; font-weight:600">@logo.DefaultText</div>
+                            }
+                            else
+                            {
+                                <img src="@PreviewUrl(logo)" alt="@logo.AirlineCode @logo.SizeName" style="max-height:32px; max-width:96px; background:#eee" />
+                            }
                             <div>
-                                <MudText Typo="Typo.caption"><b>@logo.SizeName</b></MudText>
-                                <MudText Typo="Typo.caption" Color="Color.Secondary">@logo.Width×@logo.Height · @FormatBytes(logo.ImageSizeBytes)</MudText>
+                                <MudText Typo="Typo.caption">
+                                    <b>@logo.SizeName</b>
+                                    @if (logo.Purpose.Length > 0)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Primary" Class="ma-0 ml-1">@logo.Purpose</MudChip>
+                                    }
+                                </MudText>
+                                @if (logo.Kind == "text")
+                                {
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">Text · @(1 + (logo.Texts?.Count ?? 0)) @((1 + (logo.Texts?.Count ?? 0)) == 1 ? "value" : "values")</MudText>
+                                }
+                                else
+                                {
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">Image · @logo.Width×@logo.Height · @FormatBytes(logo.ImageSizeBytes)</MudText>
+                                }
                             </div>
                             <MudTooltip Text="Replace">
-                                <MudIconButton Icon="@Icons.Material.Filled.Autorenew" Size="Size.Small" OnClick="@(() => OpenUploadAsync(context.Item, logo.SizeName))" />
+                                <MudIconButton Icon="@Icons.Material.Filled.Autorenew" Size="Size.Small" OnClick="@(() => OpenUploadAsync(context.Item, logo.SizeName, logo.Purpose, logo.Kind))" />
                             </MudTooltip>
                             <MudTooltip Text="Delete">
                                 <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(logo))" />
@@ -66,7 +88,8 @@
         </TemplateColumn>
         <TemplateColumn Title="" Sortable="false" CellStyle="text-align:right; white-space:nowrap">
             <CellTemplate>
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.Upload" OnClick="@(() => OpenUploadAsync(context.Item, null))">Upload</MudButton>
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.Upload" OnClick="@(() => OpenUploadAsync(context.Item, null, "", "image"))">Upload</MudButton>
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.TextFields" OnClick="@(() => OpenUploadAsync(context.Item, null, "", "text"))">Add text</MudButton>
             </CellTemplate>
         </TemplateColumn>
     </Columns>
@@ -137,13 +160,27 @@
         }
     }
 
-    // The checksum in the address makes the browser fetch a replaced image.
+    // The checksum in the address makes the browser fetch a replaced image; the purpose is part of the address, so each purpose is cached on its own.
     private static string PreviewUrl(AirlineLogoResponse logo) =>
-        $"/images/airlines/{Uri.EscapeDataString(logo.AirlineCode)}/{Uri.EscapeDataString(logo.SizeName)}?v={logo.Checksum[..12]}";
+        $"/images/airlines/{Uri.EscapeDataString(logo.AirlineCode)}/{Uri.EscapeDataString(logo.SizeName)}?{(logo.Purpose.Length > 0 ? $"purpose={Uri.EscapeDataString(logo.Purpose)}&" : "")}v={logo.Checksum[..12]}";
 
     private static string FormatBytes(int bytes) => bytes < 1024 ? $"{bytes} B" : $"{bytes / 1024.0:0.#} KB";
 
-    private async Task OpenUploadAsync(AirlineRow row, string? sizeName)
+    // The counter screens show the logo of the counter's class; tell them now instead of at the next flight change.
+    private async Task ChangedAsync()
+    {
+        await LoadAsync();
+        try
+        {
+            await Publisher.PublishAllAsync(Tenant.TenantId, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Saved, but the screens could not be refreshed: {ex.Message}", Severity.Warning);
+        }
+    }
+
+    private async Task OpenUploadAsync(AirlineRow row, string? sizeName, string purpose, string kind)
     {
         var parameters = new DialogParameters<AirlineLogoUploadDialog>
         {
@@ -151,26 +188,30 @@
             { x => x.AirlineName, row.Name },
             { x => x.UserName, _currentUsername },
             { x => x.SizeName, sizeName },
-            { x => x.ExistingSizeNames, row.Logos.Select(l => l.SizeName).ToList() },
+            { x => x.Purpose, purpose },
+            { x => x.Existing, row.Logos },
+            { x => x.InitialKind, kind },
         };
-        var title = sizeName is null ? $"Upload a logo for {row.Code}" : $"Replace {row.Code} / {sizeName}";
+        var title = sizeName is null
+            ? (kind == "text" ? $"Add a text for {row.Code}" : $"Upload a logo for {row.Code}")
+            : $"Replace {row.Code} / {sizeName}{(purpose.Length > 0 ? " / " + purpose : "")}";
         var dialog = await DialogService.ShowAsync<AirlineLogoUploadDialog>(title, parameters, _dialogOptions);
         var result = await dialog.Result;
         if (result is { Canceled: false })
-            await LoadAsync();
+            await ChangedAsync();
     }
 
     private async Task DeleteAsync(AirlineLogoResponse logo)
     {
-        var confirmed = await DialogService.ShowMessageBoxAsync("Delete logo", $"Remove the '{logo.SizeName}' logo of {logo.AirlineCode}? Screens fall back to the old image folder, or hide the logo.", yesText: "Delete", cancelText: "Cancel");
+        var confirmed = await DialogService.ShowMessageBoxAsync("Delete logo", $"Remove the '{logo.SizeName}'{(logo.Purpose.Length > 0 ? $" ({logo.Purpose})" : "")} {(logo.Kind == "text" ? "text" : "logo")} of {logo.AirlineCode}? Screens fall back to the normal logo, then to the old image folder, or hide the logo.", yesText: "Delete", cancelText: "Cancel");
         if (confirmed != true)
             return;
 
         try
         {
-            await Logos.DeleteAsync(logo.AirlineCode, logo.SizeName, CancellationToken.None);
-            Snackbar.Add($"{logo.AirlineCode} / {logo.SizeName} deleted.", Severity.Success);
-            await LoadAsync();
+            await Logos.DeleteAsync(logo.AirlineCode, logo.SizeName, logo.Purpose, CancellationToken.None);
+            Snackbar.Add($"{logo.AirlineCode} / {logo.SizeName}{(logo.Purpose.Length > 0 ? " / " + logo.Purpose : "")} deleted.", Severity.Success);
+            await ChangedAsync();
         }
         catch (Exception ex)
         {

@@ -1,7 +1,15 @@
 @using Aero.Fids.Application.AirlineLogos
+@using Aero.Fids.Application.Languages
+@using Aero.Fids.Application.ReferenceData
+@using Aero.Fids.Contracts.Responses
 @using Aero.Fids.Domain
 @using Aero.Fids.Domain.AirlineLogos
+@using Aero.Fids.Domain.ReferenceData
+@using Aero.Shared.Application.Tenancy
 @inject IAirlineLogoService Logos
+@inject IScreenLanguageService Languages
+@inject IReferenceDataStore ReferenceDataStore
+@inject ITenantContext Tenant
 @inject ISnackbar Snackbar
 
 <MudDialog>
@@ -13,36 +21,81 @@
 
         <MudText Typo="Typo.body2" Class="mb-3">@AirlineCode@(string.IsNullOrWhiteSpace(AirlineName) ? "" : " — " + AirlineName)</MudText>
 
-        @if (SizeName is null)
+        @if (!Replacing)
         {
-            <MudSelect T="string" @bind-Value="_picked" Label="Size name (where the screen shows it)" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3">
+            <MudSelect T="string" @bind-Value="_pickedSize" Label="Size name (where the screen shows it)" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3">
                 @foreach (var name in AirlineLogoRules.ResourceSizeNames)
                 {
-                    <MudSelectItem Value="@name">@name@(ExistingSizeNames.Contains(name) ? " (has a logo, will be replaced)" : "")</MudSelectItem>
+                    <MudSelectItem Value="@name">@name</MudSelectItem>
                 }
                 <MudSelectItem Value="@_customKey">Custom size name…</MudSelectItem>
             </MudSelect>
-            @if (_picked == _customKey)
+            @if (_pickedSize == _customKey)
             {
-                <MudTextField T="string" @bind-Value="_custom" Label="Custom size name" MaxLength="@AirlineLogo.MaxSizeNameLength" Variant="Variant.Outlined"
-                              Margin="Margin.Dense" Immediate="true" Class="mb-1"
+                <MudTextField T="string" @bind-Value="_customSize" Label="Custom size name" MaxLength="@AirlineLogo.MaxSizeNameLength" Variant="Variant.Outlined"
+                              Margin="Margin.Dense" Immediate="true" Class="mb-3"
                               HelperText="Letters, digits, '-' and '_'. Older designs ask for sm, md or lg." />
+            }
+
+            <MudSelect T="string" @bind-Value="_pickedPurpose" Label="Purpose" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3"
+                       HelperText="The normal logo is used for every purpose that has none of its own. Counter screens ask for the purpose of the counter's check-in class (size counter), gate screens for the gate code (size gate).">
+                <MudSelectItem Value="@string.Empty">Normal (no purpose)</MudSelectItem>
+                @foreach (var checkinClass in ClassOptions)
+                {
+                    <MudSelectItem Value="@checkinClass.Code.Trim().ToUpperInvariant()">@checkinClass.Code@(string.IsNullOrWhiteSpace(checkinClass.Description) ? "" : " — " + checkinClass.Description)</MudSelectItem>
+                }
+                @foreach (var gate in GateOptions)
+                {
+                    <MudSelectItem Value="@gate.Code.Trim().ToUpperInvariant()">Gate @gate.Code@(string.IsNullOrWhiteSpace(gate.Description) ? "" : " — " + gate.Description)</MudSelectItem>
+                }
+                <MudSelectItem Value="@_customKey">Custom purpose…</MudSelectItem>
+            </MudSelect>
+            @if (_pickedPurpose == _customKey)
+            {
+                <MudTextField T="string" @bind-Value="_customPurpose" Label="Custom purpose" MaxLength="@AirlineLogo.MaxPurposeLength" Variant="Variant.Outlined"
+                              Margin="Margin.Dense" Immediate="true" Class="mb-3" HelperText="Letters, digits, '-' and '_'. Stored in upper case." />
+            }
+
+            @if (ReplacesExisting)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">This airline already has an entry for this size name and purpose; saving replaces it.</MudAlert>
             }
         }
         else
         {
-            <MudText Typo="Typo.body2" Class="mb-3">Size name: <b>@SizeName</b> (replaced)</MudText>
+            <MudText Typo="Typo.body2" Class="mb-3">
+                Size name: <b>@SizeName</b>, purpose: <b>@(string.IsNullOrEmpty(Purpose) ? "normal" : Purpose)</b> (replaced)
+            </MudText>
         }
 
-        <MudFileUpload T="IBrowserFile" FilesChanged="OnFileSelectedAsync" Accept=".png,.jpg,.jpeg,.webp,.svg">
-            <CustomContent Context="fileUpload">
-                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Upload" OnClick="@fileUpload.OpenFilePickerAsync">@(_fileName ?? "Choose image file")</MudButton>
-            </CustomContent>
-        </MudFileUpload>
-        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2" Style="display:block">
-            PNG, JPEG, WebP or SVG, up to @(AirlineLogoRules.MaxFileBytes / 1024 / 1024) MB and @(AirlineLogoRules.MaxDimension) × @(AirlineLogoRules.MaxDimension) px.
-            An SVG with a script, event handler or a link outside the file is refused.
-        </MudText>
+        <MudToggleGroup T="string" @bind-Value="_kind" Color="Color.Primary" CheckMark="true" Class="mb-3">
+            <MudToggleItem Value="@("image")" Text="Image" />
+            <MudToggleItem Value="@("text")" Text="Text" />
+        </MudToggleGroup>
+
+        @if (_kind == "image")
+        {
+            <MudFileUpload T="IBrowserFile" FilesChanged="OnFileSelectedAsync" Accept=".png,.jpg,.jpeg,.webp,.svg">
+                <CustomContent Context="fileUpload">
+                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Upload" OnClick="@fileUpload.OpenFilePickerAsync">@(_fileName ?? "Choose image file")</MudButton>
+                </CustomContent>
+            </MudFileUpload>
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2" Style="display:block">
+                PNG, JPEG, WebP or SVG, up to @(AirlineLogoRules.MaxFileBytes / 1024 / 1024) MB and @(AirlineLogoRules.MaxDimension) × @(AirlineLogoRules.MaxDimension) px.
+                An SVG with a script, event handler or a link outside the file is refused.
+            </MudText>
+        }
+        else
+        {
+            <MudTextField T="string" @bind-Value="_defaultText" Label="Default text" MaxLength="@AirlineLogo.MaxTextLength" Variant="Variant.Outlined" Margin="Margin.Dense"
+                          Immediate="true" Class="mb-2" HelperText="@($"Shown instead of the logo, for a language without a text of its own. At most {AirlineLogo.MaxTextLength} characters.")" />
+            @foreach (var language in _languages)
+            {
+                var code = language.Code;
+                <MudTextField T="string" Value="@TextOf(code)" ValueChanged="@(v => _texts[code] = v ?? "")" Label="@($"{language.Name} ({code})")" MaxLength="@AirlineLogo.MaxTextLength"
+                              Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" Class="mb-2" Clearable="true" HelperText="Leave empty to show the default text." />
+            }
+        }
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="Cancel" Disabled="_saving">Cancel</MudButton>
@@ -51,7 +104,7 @@
             {
                 <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
             }
-            @(SizeName is null ? "Upload" : "Replace")
+            @(Replacing ? "Replace" : "Save")
         </MudButton>
     </DialogActions>
 </MudDialog>
@@ -71,19 +124,80 @@
     [Parameter]
     public string UserName { get; set; } = "unknown";
 
-    /// <summary>Set to replace the logo of this size name; null to pick one.</summary>
+    /// <summary>Set (with <see cref="Purpose"/>) to replace that entry; null to pick the size name and purpose.</summary>
     [Parameter]
     public string? SizeName { get; set; }
 
     [Parameter]
-    public IReadOnlyList<string> ExistingSizeNames { get; set; } = [];
+    public string Purpose { get; set; } = "";
 
-    private string? _picked = AirlineLogoRules.List;
-    private string? _custom;
+    /// <summary>The airline's entries, to warn when the picked size name and purpose replace one, and to start a replaced text entry with its texts.</summary>
+    [Parameter]
+    public IReadOnlyList<AirlineLogoResponse> Existing { get; set; } = [];
+
+    /// <summary>"image" or "text": what the dialog starts with.</summary>
+    [Parameter]
+    public string InitialKind { get; set; } = "image";
+
+    private string? _pickedSize = AirlineLogoRules.List;
+    private string? _customSize;
+    private string? _pickedPurpose = string.Empty;
+    private string? _customPurpose;
+    private string _kind = "image";
     private string? _fileName;
     private byte[]? _fileData;
+    private string _defaultText = "";
+    private readonly Dictionary<string, string> _texts = new(StringComparer.Ordinal);
+    private IReadOnlyList<ScreenLanguageSummary> _languages = [];
     private bool _saving;
     private string? _error;
+
+    private bool Replacing => SizeName is not null;
+
+    // The default class is the normal logo, so it is not offered as a purpose of its own.
+    private IEnumerable<CheckinClassInfo> ClassOptions =>
+        ReferenceDataStore.Get(Tenant.TenantId).CheckinClasses.Where(c => !c.IsDefault && !string.IsNullOrWhiteSpace(c.Code));
+
+    // Gate screens look up the gate code as the purpose (size gate).
+    private IEnumerable<ResourceInfo> GateOptions =>
+        ReferenceDataStore.Get(Tenant.TenantId).ResourcesOf(Aero.Fids.Domain.Boards.DisplayClientTypes.Gate).Where(g => !string.IsNullOrWhiteSpace(g.Code));
+
+    private string? SelectedSize => SizeName ?? (_pickedSize == _customKey ? _customSize : _pickedSize);
+
+    private string? SelectedPurpose => Replacing ? Purpose : _pickedPurpose == _customKey ? _customPurpose : _pickedPurpose;
+
+    private bool ReplacesExisting
+    {
+        get
+        {
+            var size = AirlineLogoRules.NormalizeSize(SelectedSize);
+            var purpose = AirlineLogoRules.NormalizePurpose(SelectedPurpose);
+            return size is not null && purpose is not null && Existing.Any(e => e.SizeName == size && e.Purpose == purpose);
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _kind = InitialKind == "text" ? "text" : "image";
+        try
+        {
+            _languages = await Languages.ListAsync(CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            _languages = [];
+        }
+
+        var entry = Replacing ? Existing.FirstOrDefault(e => e.SizeName == SizeName && e.Purpose == Purpose && e.Kind == "text") : null;
+        if (entry is not null)
+        {
+            _defaultText = entry.DefaultText ?? "";
+            foreach (var (language, text) in entry.Texts ?? new Dictionary<string, string>())
+                _texts[language] = text;
+        }
+    }
+
+    private string TextOf(string code) => _texts.GetValueOrDefault(code, "");
 
     private async Task OnFileSelectedAsync(IBrowserFile file)
     {
@@ -104,13 +218,18 @@
 
     private async Task SubmitAsync()
     {
-        var size = SizeName ?? (_picked == _customKey ? _custom : _picked);
+        var size = SelectedSize;
         if (string.IsNullOrWhiteSpace(size))
         {
             _error = "Choose or type a size name.";
             return;
         }
-        if (_fileData is null)
+        if (!Replacing && _pickedPurpose == _customKey && string.IsNullOrWhiteSpace(_customPurpose))
+        {
+            _error = "Type the custom purpose, or pick another.";
+            return;
+        }
+        if (_kind == "image" && _fileData is null)
         {
             _error ??= "Choose an image file.";
             return;
@@ -120,8 +239,12 @@
         _error = null;
         try
         {
-            var result = await Logos.UploadAsync(AirlineCode, size, _fileData, UserName, CancellationToken.None);
-            Snackbar.Add($"{result.Logo.AirlineCode} / {result.Logo.SizeName} {(result.Replaced ? "replaced" : "uploaded")} ({result.Logo.Width}×{result.Logo.Height}).", Severity.Success);
+            var purpose = SelectedPurpose;
+            var result = _kind == "image"
+                ? await Logos.UploadAsync(AirlineCode, size, purpose, _fileData!, UserName, CancellationToken.None)
+                : await Logos.SaveTextAsync(AirlineCode, size, purpose, _defaultText, _texts, UserName, CancellationToken.None);
+            var what = result.Logo.Kind == "text" ? "text" : $"logo ({result.Logo.Width}×{result.Logo.Height})";
+            Snackbar.Add($"{result.Logo.AirlineCode} / {result.Logo.SizeName}{(result.Logo.Purpose.Length > 0 ? " / " + result.Logo.Purpose : "")} {what} {(result.Replaced ? "replaced" : "saved")}.", Severity.Success);
             MudDialog.Close(DialogResult.Ok(true));
         }
         catch (FidsValidationException ex)

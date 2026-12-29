@@ -1,3 +1,4 @@
+using Aero.Fids.Application.AirlineLogos;
 using Aero.Fids.Application.FieldMappings;
 using Aero.Fids.Application.Flights;
 using Aero.Fids.Application.ReferenceData;
@@ -15,7 +16,7 @@ namespace Aero.Fids.Web.Boards;
 /// </summary>
 internal sealed class BoardPublisher(
     IHubContext<BoardHub> hub, IFlightBoardStore store, IFieldMappingRegistry fieldMappings, IReferenceDataStore referenceData,
-    ILogger<BoardPublisher> logger)
+    ILogger<BoardPublisher> logger, IAirlineLogoDirectory? airlineLogos = null)
 {
     /// <summary>
     /// Puts the current reference names on every stored flight of the tenant and, when any changed, sends every
@@ -58,6 +59,8 @@ internal sealed class BoardPublisher(
             (DisplayClientTypes.DepartureBelt, ResourceKinds.Belt, departures, beforeDepartures),
         ];
 
+        // The counter logo entries; the data sets of counters carry the logo of the counter's check-in class.
+        var logos = airlineLogos is null ? null : await airlineLogos.GetAsync(tenantId, ct);
         foreach (var (displayType, kind, flights, held) in boards)
         {
             bool isShown(string type, string? status) => mapper.IsResourceShown(kind, type, status);
@@ -68,7 +71,7 @@ internal sealed class BoardPublisher(
             foreach (var code in codes)
             {
                 await hub.Clients.Group(BoardGroups.NameForResource(tenantId, displayType, code))
-                    .SendAsync("boardSnapshot", ResourceDatasetProjector.ProjectForCode(kind, code, flights, isShown), ct);
+                    .SendAsync("boardSnapshot", ResourceDatasetProjector.ProjectForCode(kind, code, flights, isShown, kind is ResourceKinds.Counter or ResourceKinds.Gate ? logos : null), ct);
             }
 
             await hub.Clients.Group(BoardGroups.NameForResourceOverview(tenantId, displayType))

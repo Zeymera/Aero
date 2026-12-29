@@ -1,4 +1,5 @@
 using Aero.Fids.Application;
+using Aero.Fids.Application.AirlineLogos;
 using Aero.Fids.Application.Clients;
 using Aero.Fids.Application.DisplayClients;
 using Aero.Fids.Application.FieldMappings;
@@ -25,7 +26,7 @@ public sealed class BoardHub(
     IFlightBoardStore store, IFlightBoardBootstrapper bootstrapper, IFieldMappingRegistry fieldMappings,
     IReferenceDataStore referenceData, ITenantTimeZones timeZones, ITenantTimeZoneLoader timeZoneLoader,
     IScreenDesignResolver screenDesigns, IRemarkStyleReader remarkColors, IScreenLanguageRegistry screenLanguages,
-    LanguageRotator rotator, TimeProvider clock,
+    LanguageRotator rotator, TimeProvider clock, IAirlineLogoDirectory airlineLogos,
     ILogger<BoardHub> logger) : Hub
 {
     private const string _tenantItem = "tenant";
@@ -103,7 +104,7 @@ public sealed class BoardHub(
             await PublishBankSlotsAsync(tenantId, display.Name);
 
         var snapshot = await BoardEndpoints.BuildBoardAsync(
-            tenantId, display.Type, display.ResourceCode, store, bootstrapper, fieldMappings, Context.ConnectionAborted);
+            tenantId, display.Type, display.ResourceCode, store, bootstrapper, fieldMappings, Context.ConnectionAborted, airlineLogos);
         await Clients.Caller.SendAsync("boardSnapshot", snapshot, Context.ConnectionAborted);
 
         await base.OnConnectedAsync();

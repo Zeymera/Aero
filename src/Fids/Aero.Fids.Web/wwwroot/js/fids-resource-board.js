@@ -28,8 +28,9 @@ window.FidsResourceBoard = (function () {
     // URL templating only — whether a logo exists at that path/size is up to whatever files were
     // copied onto the FIDS server (see AirlineImageEndpoints); the browser's own <img onerror> is
     // the right place to hide a missing logo, not a check here.
-    function airlineLogoUrl(baseUrl, airlineCode, size) {
-        return (baseUrl || '').replace(/\/$/, '') + '/images/airlines/' + encodeURIComponent(airlineCode) + '/' + encodeURIComponent(size || 'sm');
+    function airlineLogoUrl(baseUrl, airlineCode, size, purpose) {
+        return (baseUrl || '').replace(/\/$/, '') + '/images/airlines/' + encodeURIComponent(airlineCode) + '/' + encodeURIComponent(size || 'sm') +
+            (purpose ? '?purpose=' + encodeURIComponent(purpose) : '');
     }
 
     return { fmtDesignators: fmtDesignators, fmtTime: fmtTime, statusClass: statusClass, airlineLogoUrl: airlineLogoUrl };

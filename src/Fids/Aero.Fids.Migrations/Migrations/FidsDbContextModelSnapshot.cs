@@ -16,7 +16,7 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229111414_DisplayClientGroups";
+    public override string LastMigrationId => "20261229120922_AirlineLogoPurpose";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -50,12 +50,28 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(50)
                     .HasColumnType("character varying(50)");
 
+                b.Property<string>("DefaultText")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
                 b.Property<int>("Height")
                     .HasColumnType("integer");
 
                 b.Property<byte[]>("ImageData")
                     .IsRequired()
                     .HasColumnType("bytea");
+
+                b.Property<int>("Kind")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0);
+
+                b.Property<string>("Purpose")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasDefaultValue("");
 
                 b.Property<string>("SizeName")
                     .IsRequired()
@@ -75,10 +91,29 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.HasIndex("AirlineCode", "SizeName")
+                b.HasIndex("AirlineCode", "SizeName", "Purpose")
                     .IsUnique();
 
                 b.ToTable("AirlineLogo");
+            });
+
+        modelBuilder.Entity("Aero.Fids.Domain.AirlineLogos.AirlineLogoText", b =>
+            {
+                b.Property<long>("AirlineLogoId")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("LanguageCode")
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.HasKey("AirlineLogoId", "LanguageCode");
+
+                b.ToTable("AirlineLogoText");
             });
 
         modelBuilder.Entity("Aero.Fids.Domain.Boards.DisplayClient", b =>
@@ -715,6 +750,15 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("UserRole");
             });
 
+        modelBuilder.Entity("Aero.Fids.Domain.AirlineLogos.AirlineLogoText", b =>
+            {
+                b.HasOne("Aero.Fids.Domain.AirlineLogos.AirlineLogo", null)
+                    .WithMany("Texts")
+                    .HasForeignKey("AirlineLogoId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Aero.Fids.Domain.Boards.DisplayClient", b =>
             {
                 b.HasOne("Aero.Fids.Domain.Boards.DisplayClientGroup", null)
@@ -792,6 +836,11 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Role");
 
                 b.Navigation("User");
+            });
+
+        modelBuilder.Entity("Aero.Fids.Domain.AirlineLogos.AirlineLogo", b =>
+            {
+                b.Navigation("Texts");
             });
 
         modelBuilder.Entity("Aero.Fids.Domain.ScreenDesigns.ScreenDesign", b =>

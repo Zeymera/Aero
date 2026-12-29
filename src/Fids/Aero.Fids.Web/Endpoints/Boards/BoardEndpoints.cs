@@ -1,3 +1,4 @@
+using Aero.Fids.Application.AirlineLogos;
 using Aero.Fids.Application.FieldMappings;
 using Aero.Fids.Application.Flights;
 using Aero.Fids.Domain.Boards;
@@ -18,8 +19,11 @@ public static class BoardEndpoints
 
     internal static async Task<object> BuildBoardAsync(
         string tenant, string type, string? resourceCode, IFlightBoardStore store, IFlightBoardBootstrapper bootstrapper,
-        IFieldMappingRegistry fieldMappings, CancellationToken ct)
+        IFieldMappingRegistry fieldMappings, CancellationToken ct, IAirlineLogoDirectory? airlineLogos = null)
     {
+        // The counter and gate logo entries, read once for the whole data set.
+        var logos = airlineLogos is null || type is not (DisplayClientTypes.Counter or DisplayClientTypes.Gate) ? null : await airlineLogos.GetAsync(tenant, ct);
+
         switch (type)
         {
             case DisplayClientTypes.DepartureFlightList:
@@ -43,7 +47,7 @@ public static class BoardEndpoints
                     bool isShown(string t, string? s) => mapper.IsResourceShown(ResourceKinds.Gate, t, s);
                     return resourceCode is null
                         ? ResourceDatasetProjector.ProjectOverview(ResourceKinds.Gate, store.GetAll(tenant), isShown)
-                        : ResourceDatasetProjector.ProjectForCode(ResourceKinds.Gate, resourceCode, store.GetAll(tenant), isShown);
+                        : ResourceDatasetProjector.ProjectForCode(ResourceKinds.Gate, resourceCode, store.GetAll(tenant), isShown, logos);
                 }
 
             case DisplayClientTypes.Spot:
@@ -66,7 +70,7 @@ public static class BoardEndpoints
                     var flights = store.GetBoard(tenant, FlightTypes.Departure);
                     return resourceCode is null
                         ? ResourceDatasetProjector.ProjectOverview(ResourceKinds.Counter, flights, isShown)
-                        : ResourceDatasetProjector.ProjectForCode(ResourceKinds.Counter, resourceCode, flights, isShown);
+                        : ResourceDatasetProjector.ProjectForCode(ResourceKinds.Counter, resourceCode, flights, isShown, logos);
                 }
 
             case DisplayClientTypes.ArrivalBelt:

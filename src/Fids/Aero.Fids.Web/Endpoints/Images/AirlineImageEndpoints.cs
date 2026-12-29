@@ -21,7 +21,7 @@ public static class AirlineImageEndpoints
     }
 
     /// <summary>
-    /// The logo of an airline for a size name: the exact size in the FIDS database of the tenant, then the old disk folder
+    /// The logo of an airline for a size name and an optional <c>?purpose=</c>: the exact (code, size, purpose) in the FIDS database of the tenant, then (code, size) without purpose, then the old disk folder
     /// (<c>Fids:AirlineImagesPath</c>), then 404 (the screens hide the image on a 404).
     /// </summary>
     internal static async Task<IResult> ServeAsync(
@@ -31,11 +31,12 @@ public static class AirlineImageEndpoints
             return Results.NotFound();
 
         var tenantId = await ResolveTenantAsync(ctx, tenantStore, ct);
-        if (tenantId is not null && await reader.FindAsync(tenantId, code, size, ct) is { } logo)
+        if (tenantId is not null && await reader.FindAsync(tenantId, code, size, ctx.Request.Query["purpose"].ToString(), ct) is { } logo)
         {
             SetImageHeaders(ctx, logo.ContentType, 3600);
-            // The ETag is the checksum of the bytes, so a replaced logo is fetched again as soon as the cache revalidates.
-            return Results.File(logo.Data, logo.ContentType, lastModified: logo.UploadedAt, entityTag: new EntityTagHeaderValue($"\"{logo.Checksum}\""));
+            // The ETag is the checksum of the bytes (and the purpose of the row), so a replaced logo is fetched again as soon as the cache revalidates.
+            // The purpose is in the URL, so every purpose is its own cache entry.
+            return Results.File(logo.Data, logo.ContentType, lastModified: logo.UploadedAt, entityTag: new EntityTagHeaderValue($"\"{logo.ETag}\""));
         }
 
         return FromDisk(code, size, ctx, options);

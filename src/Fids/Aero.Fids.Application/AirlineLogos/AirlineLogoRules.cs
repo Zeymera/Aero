@@ -24,6 +24,31 @@ public static partial class AirlineLogoRules
     [GeneratedRegex("^[A-Z0-9_-]{1,20}$")]
     private static partial Regex CodePattern();
 
+    [GeneratedRegex("^[A-Z0-9_-]{1,20}$")]
+    private static partial Regex PurposePattern();
+
+    /// <summary>
+    /// The stored purpose: empty for no purpose (the normal logo), otherwise upper case and trimmed like an airline code, so a check-in class code
+    /// is a purpose as it is. Null when it is not usable.
+    /// </summary>
+    public static string? NormalizePurpose(string? purpose)
+    {
+        var value = purpose?.Trim().ToUpperInvariant();
+        if (string.IsNullOrEmpty(value))
+            return string.Empty;
+        return PurposePattern().IsMatch(value) ? value : null;
+    }
+
+    public static string RequirePurpose(string? purpose) =>
+        NormalizePurpose(purpose) ?? throw new FidsValidationException("The purpose may only have letters, digits, '-' and '_' (at most 20).");
+
+    /// <summary>The trimmed text, or null when it is empty, longer than <see cref="Aero.Fids.Domain.AirlineLogos.AirlineLogo.MaxTextLength"/> or has control characters.</summary>
+    public static string? NormalizeText(string? text)
+    {
+        var value = text?.Trim();
+        return value is { Length: > 0 and <= Aero.Fids.Domain.AirlineLogos.AirlineLogo.MaxTextLength } && !value.Any(char.IsControl) ? value : null;
+    }
+
     [GeneratedRegex("^[a-z0-9][a-z0-9_-]{0,19}$")]
     private static partial Regex SizePattern();
 

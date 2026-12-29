@@ -144,6 +144,7 @@ builder.Services.AddSingleton<IRemarkStyleReader, RemarkStyleReader>();
 builder.Services.AddScoped<ISignageService, SignageService>();
 builder.Services.AddScoped<IAirlineLogoService, AirlineLogoService>();
 builder.Services.AddSingleton<IAirlineLogoReader, AirlineLogoReader>();
+builder.Services.AddSingleton<IAirlineLogoDirectory, AirlineLogoDirectory>();
 builder.Services.AddScoped<IScreenDesignService, ScreenDesignService>();
 builder.Services.AddSingleton<IScreenLanguageRegistry, ScreenLanguageRegistry>();
 builder.Services.AddScoped<IScreenLanguageService, ScreenLanguageService>();

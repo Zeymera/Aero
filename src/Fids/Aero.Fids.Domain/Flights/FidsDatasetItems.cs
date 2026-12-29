@@ -4,13 +4,15 @@ public sealed record GateDataSetItem(
     long FlightId, string FlightType, IReadOnlyList<FidsFlightDesignator> Designators, string Status,
     DateTimeOffset ScheduledTime, string ScheduledTimeLocal, DateTimeOffset? EstimatedTime, string? EstimatedTimeLocal,
     string GateCode, string? GateStatus, string RouteAirportCode, string? RouteAirportName, string? RouteCountryName, string? AirlineName,
-    FlightRemark? Remark = null, IReadOnlyList<FidsRouteAirport>? RouteAirports = null);
+    FlightRemark? Remark = null, IReadOnlyList<FidsRouteAirport>? RouteAirports = null,
+    string? LogoPurpose = null, string? LogoText = null, IReadOnlyDictionary<string, string>? LogoTexts = null);
 
 public sealed record CounterDataSetItem(
     long FlightId, string FlightType, IReadOnlyList<FidsFlightDesignator> Designators, string Status,
     DateTimeOffset ScheduledTime, string ScheduledTimeLocal, DateTimeOffset? EstimatedTime, string? EstimatedTimeLocal,
     string CounterCode, string? CounterStatus, string? CounterDisplayCode, string RouteAirportCode, string? RouteAirportName, string? RouteCountryName, string? AirlineName,
-    IReadOnlyList<FidsRouteAirport>? RouteAirports = null, string? CheckinClassCode = null, string? CheckinClassDescription = null);
+    IReadOnlyList<FidsRouteAirport>? RouteAirports = null, string? CheckinClassCode = null, string? CheckinClassDescription = null,
+    string? LogoPurpose = null, string? LogoText = null, IReadOnlyDictionary<string, string>? LogoTexts = null);
 
 public sealed record BeltDataSetItem(
     long FlightId, string FlightType, IReadOnlyList<FidsFlightDesignator> Designators, string Status,

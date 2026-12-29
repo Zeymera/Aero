@@ -269,3 +269,64 @@ test('the lists of later flights and a closed counter show code shares too', () 
     counter.step(1);
     assert.match(counter.body.innerHTML, /Next .*DL 9431.* to .*Barcelona/);
 });
+
+// ---- the logo of a counter: a text or an image for the check-in class, else the old logo ----
+
+const openCounter = (extra = {}) => rowOf('LHR', 'London Heathrow', 3, { counterStatus: 'OPEN', counterCode: '11', ...extra });
+
+test('a counter without logoPurpose or logoText shows the airline lg logo as before', () => {
+    const s = screen('Counter', [openCounter({ checkinClassCode: 'BUSINESS' })]);
+
+    assert.match(s.body.innerHTML, /<img class="desk__logo" alt="" src="\/images\/airlines\/KL\/lg" onerror/);
+    assert.doesNotMatch(s.body.innerHTML, /desk__logo-text|purpose=/);
+});
+
+test('a counter with logoPurpose asks for the counter size of that purpose', () => {
+    const s = screen('Counter', [openCounter({ checkinClassCode: 'BUSINESS', logoPurpose: 'BUSINESS' })]);
+
+    assert.match(s.body.innerHTML, /src="\/images\/airlines\/KL\/counter\?purpose=BUSINESS" onerror/);
+});
+
+test('a counter with a logo text shows it instead of the image, in the language of the screen when it has one', () => {
+    const item = openCounter({ logoPurpose: 'BUSINESS', logoText: 'Business Class Check-in', logoTexts: { tr: 'Business Sınıfı Check-in' } });
+
+    const en = screen('Counter', [item]);
+    const tr = screen('Counter', [item], { language: 'tr' });
+    const nl = screen('Counter', [item], { language: 'nl' });
+
+    assert.match(en.body.innerHTML, /<div class="desk__logo-text"><bdi>Business Class Check-in<\/bdi><\/div>/);
+    assert.match(tr.body.innerHTML, /<div class="desk__logo-text"><bdi>Business Sınıfı Check-in<\/bdi><\/div>/);
+    assert.match(nl.body.innerHTML, /<bdi>Business Class Check-in<\/bdi>/, 'a language without a text gets the default');
+    assert.doesNotMatch(en.body.innerHTML, /<img/);
+});
+
+test('a code share keeps its own airline lg logo; the counter logo is the operating airline\'s', () => {
+    const s = screen('Counter', [openCounter(shared({ logoPurpose: 'BUSINESS', logoText: 'Business Class Check-in' }))]);
+
+    assert.match(s.body.innerHTML, /data-share="logo" data-flight="3"><div class="desk__logo-text"><bdi>Business Class Check-in<\/bdi>/);
+    s.step(1);
+    assert.match(s.body.innerHTML, /data-share="logo" data-flight="3"><img class="desk__logo" alt="" src="\/images\/airlines\/DL\/lg"/);
+    s.step(1);
+    assert.match(s.body.innerHTML, /desk__logo-text/);
+});
+
+test('logoText of the SDK picks the language, then the default, then nothing', () => {
+    const { FidsClient } = load();
+    const item = { logoText: 'Default', logoTexts: { tr: 'Türkçe' } };
+
+    assert.strictEqual(FidsClient.logoText(item, { language: 'tr' }), 'Türkçe');
+    assert.strictEqual(FidsClient.logoText(item, { language: 'en' }), 'Default');
+    assert.strictEqual(FidsClient.logoText(item, null), 'Default');
+    assert.strictEqual(FidsClient.logoText({}, { language: 'tr' }), '');
+    assert.strictEqual(FidsClient.logoText(null, {}), '');
+});
+
+test('a gate with logoPurpose asks for the gate size of that purpose and a gate text replaces the image', () => {
+    const image = screen('Gate', [rowOf('LHR', 'London Heathrow', 3, { gateCode: 'D5', logoPurpose: 'D5' })], { type: 'Gate' });
+    const text = screen('Gate', [rowOf('LHR', 'London Heathrow', 3, { gateCode: 'D5', logoPurpose: 'D5', logoText: 'Pier D', logoTexts: { tr: 'D İskelesi' } })], { language: 'tr' });
+    const none = screen('Gate', [rowOf('LHR', 'London Heathrow', 3, { gateCode: 'D5' })]);
+
+    assert.match(image.body.innerHTML, /src="\/images\/airlines\/KL\/gate\?purpose=D5" onerror/);
+    assert.match(text.body.innerHTML, /<div class="desk__logo-text"><bdi>D İskelesi<\/bdi><\/div>/);
+    assert.match(none.body.innerHTML, /src="\/images\/airlines\/KL\/lg"/);
+});

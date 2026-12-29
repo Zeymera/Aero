@@ -8,6 +8,7 @@
       "flightId": 1001, "flightType": "Departure", "designators": [ { "airlineCode": "KL", "flightNumber": "1001", "airlineName": "KLM" }, { "airlineCode": "DL", "flightNumber": "9431", "airlineName": "Delta Air Lines" }, { "airlineCode": "VS", "flightNumber": "6001", "airlineName": "Virgin Atlantic" } ],
       "status": "BOARDING", "scheduledTime": "2026-12-05T07:10:00+00:00", "scheduledTimeLocal": "08:10",
       "gateCode": "D5", "gateStatus": "OPEN",
+      "logoPurpose": "D5", "logoText": "Boarding at the Pier D gate", "logoTexts": { "en": "Boarding at the Pier D gate", "tr": "D İskelesi kapısında biniş" },
       "routeAirportCode": "LHR", "routeAirportName": "London Heathrow", "routeCountryName": "United Kingdom",
       "routeAirports": [ { "code": "DUB", "name": "Dublin", "countryName": "Ireland" }, { "code": "LHR", "name": "London Heathrow", "countryName": "United Kingdom" } ], "airlineName": "KLM"
     },

@@ -575,9 +575,18 @@ window.FidsClient = (function () {
         return list[((n % list.length) + list.length) % list.length];
     }
 
+    // The text a counter shows instead of its airline's logo, or '' when there is none: the text for the screen's language (info.language) from
+    // item.logoTexts, else item.logoText, the default text. Counter data sets only; other items have neither.
+    function logoText(item, info) {
+        if (!item) return '';
+        var language = info && info.language;
+        var texts = item.logoTexts;
+        return (language && texts && texts[language]) || item.logoText || '';
+    }
+
     return {
         version: '1', connect: connect, params: params, clock: clock, locale: locale, bankSlice: bankSlice,
         routeAirports: routeAirports, routeAirportAt: routeAirportAt, routeRotation: routeRotation,
-        designators: designators, designatorAt: designatorAt
+        designators: designators, designatorAt: designatorAt, logoText: logoText
     };
 })();
