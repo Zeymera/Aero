@@ -22,6 +22,8 @@
         <MudDatePicker Date="_date" DateChanged="OnDateChangedAsync" Label="Date" DateFormat="@_dateFormat"
                        Variant="Variant.Outlined" Margin="Margin.Dense" />
     </div>
+    <CodeMultiSelect Options="_directionOptions" SelectedValues="AllSelection.From(FilterState.Current.Directions)" SelectedValuesChanged="OnDirectionsChangedAsync"
+                     Label="Direction" Variant="Variant.Outlined" Margin="Margin.Dense" Style="width:180px; flex:0 0 auto" />
     <CodeMultiSelect Options="_terminalOptions" SelectedValues="AllSelection.From(FilterState.Current.TerminalCodes)" SelectedValuesChanged="OnTerminalsChangedAsync"
                      Label="Terminal" Variant="Variant.Outlined" Margin="Margin.Dense" Style="width:220px; flex:0 0 auto" />
     <CodeMultiSelect Options="_countryTypeOptions" SelectedValues="AllSelection.From(FilterState.Current.CountryTypes)" SelectedValuesChanged="OnCountryTypesChangedAsync"
@@ -114,6 +116,7 @@
     private int _defaultDurationMinutes = ResourceDefaultsConstants.FallbackDurationMinutes;
     private DotNetObjectReference<ResourceGantt>? _dotNetRef;
 
+    private static readonly List<CodeSelectOption> _directionOptions = [new(AllSelection.All, AllSelection.All), new("Arrival", "Arrival"), new("Departure", "Departure")];
     private List<CodeSelectOption> _terminalOptions = [new(AllSelection.All, AllSelection.All)];
     private List<CodeSelectOption> _countryTypeOptions = [new(AllSelection.All, AllSelection.All)];
 
@@ -158,6 +161,12 @@
     }
 
     // The filters are the Movements ones, so a change here shows there too.
+    private Task OnDirectionsChangedAsync(IReadOnlyCollection<string> values)
+    {
+        var selection = AllSelection.Normalize(AllSelection.From(FilterState.Current.Directions), values);
+        return FilterState.SetAsync(FilterState.Current with { Directions = AllSelection.ToFilter(selection) });
+    }
+
     private Task OnTerminalsChangedAsync(IReadOnlyCollection<string> values)
     {
         var selection = AllSelection.Normalize(AllSelection.From(FilterState.Current.TerminalCodes), values);

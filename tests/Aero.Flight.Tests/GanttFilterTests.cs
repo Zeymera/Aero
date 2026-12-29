@@ -47,6 +47,46 @@ public class GanttFilterTests
     }
 
     [Fact]
+    public async Task Direction_narrows_gate_bars_and_the_unassigned_list_and_combines_with_terminal()
+    {
+        var options = new DbContextOptionsBuilder<AeroFlightDbContext>()
+            .UseInMemoryDatabase(nameof(Direction_narrows_gate_bars_and_the_unassigned_list_and_combines_with_terminal))
+            .Options;
+        await using var context = new AeroFlightDbContext(options);
+        var arrivals = new[] { ("100", "T1"), ("101", "T2"), ("200", "T1") }.Select(f =>
+        {
+            var flight = ArrivalFlight.Create("TK", f.Item1, _noon, "LHR", "D");
+            flight.UpdateTerminal(f.Item2);
+            return flight;
+        }).ToList();
+        var departures = new[] { ("300", "T1"), ("400", "T1") }.Select(f =>
+        {
+            var flight = DepartureFlight.Create("TK", f.Item1, _noon, "LHR", "D");
+            flight.UpdateTerminal(f.Item2);
+            return flight;
+        }).ToList();
+        context.AddRange(arrivals);
+        context.AddRange(departures);
+        await context.SaveChangesAsync(Ct);
+        arrivals[2].AddGate("G1").SetPlan(_noon, _noon.AddHours(1));
+        departures[1].AddGate("G2").SetPlan(_noon, _noon.AddHours(1));
+        await context.SaveChangesAsync(Ct);
+        var day = DateOnly.FromDateTime(_noon.UtcDateTime);
+
+        async Task<string> RunAsync(FlightFilter filter)
+        {
+            var pool = await new GetUnassignedFlightsQueryHandler(context).HandleAsync(new GetUnassignedFlightsQuery("Gate", day, day, filter), Ct);
+            var bars = await new GetGanttItemsQueryHandler(context, new GanttResourceColorTests.NoConfig()).HandleAsync(new GetGanttItemsQuery("Gate", day, day, filter), Ct);
+            return $"{string.Join(",", pool.Select(i => i.FlightCode).Order())}|{string.Join(",", bars.Select(b => b.ResourceCode).Order())}";
+        }
+
+        Assert.Equal("100,101,300|G1,G2", await RunAsync(FlightFilter.None));
+        Assert.Equal("100,101|G1", await RunAsync(new FlightFilter(Directions: ["Arrival"])));
+        Assert.Equal("300|G2", await RunAsync(new FlightFilter(Directions: ["Departure"])));
+        Assert.Equal("100|G1", await RunAsync(new FlightFilter(Directions: ["Arrival"], TerminalCodes: ["T1"])));
+    }
+
+    [Fact]
     public void A_terminal_filter_drops_the_rows_of_other_terminals_only()
     {
         var resources = JsonSerializer.Deserialize<List<Dictionary<string, JsonElement>>>(
