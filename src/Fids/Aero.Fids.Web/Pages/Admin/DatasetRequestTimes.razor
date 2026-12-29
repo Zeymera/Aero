@@ -1,0 +1,52 @@
+@using Aero.Shared.Application.Tenancy
+@using Aero.Fids.Application
+@using Aero.Fids.Application.Datasets
+@inject IDatasetRequestLog RequestLog
+@inject ITenantTimeZones TimeZones
+@inject ITenantContext Tenant
+
+@* The last request per dataset type, in the tenant time zone. It is kept in memory (see IDatasetRequestLog), so after a restart it shows the start-up load. *@
+<MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block mb-1">
+    Last request to Aero Flight (time zone @TimeZones.Get(Tenant.TenantId))
+</MudText>
+<div class="d-flex" style="gap:4px 24px; flex-wrap:wrap">
+    @foreach (var dataset in Datasets)
+    {
+        var record = RequestLog.Get(Tenant.TenantId, dataset);
+        <MudText Typo="Typo.caption">
+            <b>@Label(dataset)</b>:
+            @if (record is null)
+            {
+                <span>not requested since start</span>
+            }
+            else if (record.Succeeded)
+            {
+                <span>@Format(record.At), loaded, @record.Count rows</span>
+            }
+            else
+            {
+                <span style="color:var(--mud-palette-error)">@Format(record.At), failed: @record.Error</span>
+                @if (record.LoadedAt is { } loadedAt)
+                {
+                    <span> (data from @Format(loadedAt))</span>
+                }
+            }
+        </MudText>
+    }
+</div>
+
+@code {
+    /// <summary>The dataset types to show, see <see cref="TrackedDatasets"/>.</summary>
+    [Parameter] public IReadOnlyList<string> Datasets { get; set; } = TrackedDatasets.All;
+
+    private string Format(DateTimeOffset at) => TenantLocalTime.FormatDateTime(at, TimeZones.Get(Tenant.TenantId));
+
+    public static string Label(string dataset) => dataset switch
+    {
+        "arrivalbelts" => "Arrival belts",
+        "departurebelts" => "Departure belts",
+        "parkpositions" => "Park positions",
+        "flighttypes" => "Flight types",
+        _ => char.ToUpperInvariant(dataset[0]) + dataset[1..],
+    };
+}

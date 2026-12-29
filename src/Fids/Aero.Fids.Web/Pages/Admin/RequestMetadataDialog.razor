@@ -1,0 +1,51 @@
+@using Aero.Flight.Contracts.Datasets
+
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.body2" Class="mb-2">Choose the lists to request from Aero Flight. A list that fails keeps its old data.</MudText>
+        <MudCheckBox T="bool" Value="_all" ValueChanged="SetAll" Label="All" Color="Color.Primary" />
+        <div class="d-flex flex-wrap ml-4">
+            @foreach (var name in MetadataDatasetNames.All)
+            {
+                var list = name;
+                <div style="width:50%">
+                    <MudCheckBox T="bool" Value="_selected.Contains(list)" ValueChanged="@(v => Set(list, v))"
+                                 Label="@DatasetRequestTimes.Label(list)" Color="Color.Primary" />
+                </div>
+            }
+        </div>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="_selected.Count == 0" OnClick="Submit">Request</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    private bool _all = true;
+    private readonly HashSet<string> _selected = [.. MetadataDatasetNames.All];
+
+    private void SetAll(bool value)
+    {
+        _all = value;
+        _selected.Clear();
+        if (value)
+            _selected.UnionWith(MetadataDatasetNames.All);
+    }
+
+    private void Set(string name, bool value)
+    {
+        if (value)
+            _selected.Add(name);
+        else
+            _selected.Remove(name);
+        _all = _selected.Count == MetadataDatasetNames.All.Count;
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    // In the order of the lists, so that the request and the result read the same.
+    private void Submit() => MudDialog.Close(DialogResult.Ok(MetadataDatasetNames.All.Where(_selected.Contains).ToList()));
+}

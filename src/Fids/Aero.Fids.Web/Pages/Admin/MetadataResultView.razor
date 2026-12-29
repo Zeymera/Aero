@@ -1,0 +1,33 @@
+@using Aero.Fids.Application.ReferenceData
+
+@* The outcome of a metadata request: Flight's rejection (when the whole request failed) and one line per requested list. *@
+@if (Result.Failure is { } failure)
+{
+    <div>
+        Aero Flight did not give the metadata, so every requested list keeps its old data. @failure.Message
+        Code: <b>@failure.Code</b>
+    </div>
+    @foreach (var reason in failure.Reasons)
+    {
+        <div>• @reason</div>
+    }
+}
+
+@foreach (var list in Result.Lists ?? [])
+{
+    <div>
+        @DatasetRequestTimes.Label(list.Name):
+        @if (list.Loaded)
+        {
+            <span>loaded, @list.Count rows</span>
+        }
+        else
+        {
+            <span>failed, kept @list.Count old rows. @list.Error</span>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public ReferenceLoadResult Result { get; set; } = default!;
+}

@@ -1,0 +1,125 @@
+@using Aero.Fids.Application.ReferenceData
+@using Aero.Fids.Domain.Boards
+@using Aero.Shared.Application.Tenancy
+@page "/admin/reference-data"
+@attribute [Authorize(Roles = "Admin")]
+@using Aero.Fids.Application.Datasets
+@using Aero.Fids.Domain.ReferenceData
+@using Aero.Flight.Contracts.Datasets
+@inject IReferenceDataStore ReferenceDataStore
+@inject ITenantContext Tenant
+
+<PageTitle>Reference Data — Aero.Fids</PageTitle>
+
+<div class="d-flex justify-space-between align-center mb-3" style="gap:16px; flex-wrap:wrap">
+    <div>
+        <MudText Typo="Typo.h5">Reference Data</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">
+            The lists FIDS holds from Aero Flight (read only). The page reads what FIDS already loaded; it does not call Flight when it opens.
+        </MudText>
+    </div>
+    <MudTooltip Text="Show what FIDS holds now">
+        <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="@(() => StateHasChanged())" />
+    </MudTooltip>
+</div>
+
+<DataRequestPanel Datasets="MetadataDatasetNames.All" OnCompleted="@(() => InvokeAsync(StateHasChanged))" />
+
+@if (!ReferenceDataStore.IsLoaded(Tenant.TenantId))
+{
+    <MudAlert Severity="Severity.Warning" Class="mb-3">The reference data is not loaded yet. Use Request metadata.</MudAlert>
+}
+
+<MudTextField T="string" @bind-Value="_search" Immediate="true" Placeholder="Search the list shown below" Adornment="Adornment.Start"
+              AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Class="mb-2" Style="max-width:420px" />
+
+@{ var data = ReferenceDataStore.Get(Tenant.TenantId); }
+<MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pt-3">
+    <MudTabPanel Text="@($"Airports ({data.Airports.Count})")">
+        <MudDataGrid T="AirportInfo" Items="data.Airports" QuickFilter="@(x => Match(x.Code, x.IataCode, x.IcaoCode, x.Name, x.DisplayName, x.CountryCode))"
+                     SortMode="SortMode.Multiple" Filterable="false" Dense="true" Hover="true" Striped="true" Elevation="1" RowsPerPage="@RowsPerPage">
+            <Columns>
+                <PropertyColumn Property="x => x.Code" Title="Code" />
+                <PropertyColumn Property="x => x.IataCode" Title="IATA" />
+                <PropertyColumn Property="x => x.IcaoCode" Title="ICAO" />
+                <PropertyColumn Property="x => x.Name" Title="Name" />
+                <PropertyColumn Property="x => x.DisplayName" Title="Display name" />
+                <PropertyColumn Property="x => x.CountryCode" Title="Country" />
+            </Columns>
+            <PagerContent><MudDataGridPager T="AirportInfo" PageSizeOptions="PageSizes" /></PagerContent>
+        </MudDataGrid>
+    </MudTabPanel>
+    <MudTabPanel Text="@($"Airlines ({data.Airlines.Count})")">
+        @* The logo column is a later piece. *@
+        <MudDataGrid T="AirlineInfo" Items="data.Airlines" QuickFilter="@(x => Match(x.Code, x.IataCode, x.IcaoCode, x.Name, x.DisplayName))"
+                     SortMode="SortMode.Multiple" Filterable="false" Dense="true" Hover="true" Striped="true" Elevation="1" RowsPerPage="@RowsPerPage">
+            <Columns>
+                <PropertyColumn Property="x => x.Code" Title="Code" />
+                <PropertyColumn Property="x => x.IataCode" Title="IATA" />
+                <PropertyColumn Property="x => x.IcaoCode" Title="ICAO" />
+                <PropertyColumn Property="x => x.Name" Title="Name" />
+                <PropertyColumn Property="x => x.DisplayName" Title="Display name" />
+            </Columns>
+            <PagerContent><MudDataGridPager T="AirlineInfo" PageSizeOptions="PageSizes" /></PagerContent>
+        </MudDataGrid>
+    </MudTabPanel>
+    <MudTabPanel Text="@($"Countries ({data.Countries.Count})")">
+        <MudDataGrid T="CountryInfo" Items="data.Countries" QuickFilter="@(x => Match(x.Code, x.Name))"
+                     SortMode="SortMode.Multiple" Filterable="false" Dense="true" Hover="true" Striped="true" Elevation="1" RowsPerPage="@RowsPerPage">
+            <Columns>
+                <PropertyColumn Property="x => x.Code" Title="Code" />
+                <PropertyColumn Property="x => x.Name" Title="Name" />
+            </Columns>
+            <PagerContent><MudDataGridPager T="CountryInfo" PageSizeOptions="PageSizes" /></PagerContent>
+        </MudDataGrid>
+    </MudTabPanel>
+    <MudTabPanel Text="@($"Terminals ({data.Terminals.Count})")">
+        <MudDataGrid T="TerminalInfo" Items="data.Terminals" QuickFilter="@(x => Match(x.Code, x.Description))"
+                     SortMode="SortMode.Multiple" Filterable="false" Dense="true" Hover="true" Striped="true" Elevation="1" RowsPerPage="@RowsPerPage">
+            <Columns>
+                <PropertyColumn Property="x => x.Code" Title="Code" />
+                <PropertyColumn Property="x => x.Description" Title="Description" />
+            </Columns>
+            <PagerContent><MudDataGridPager T="TerminalInfo" PageSizeOptions="PageSizes" /></PagerContent>
+        </MudDataGrid>
+    </MudTabPanel>
+    <MudTabPanel Text="@($"Gates ({data.ResourcesOf(DisplayClientTypes.Gate).Count})")">@ResourceGrid(data.ResourcesOf(DisplayClientTypes.Gate))</MudTabPanel>
+    <MudTabPanel Text="@($"Counters ({data.ResourcesOf(DisplayClientTypes.Counter).Count})")">@ResourceGrid(data.ResourcesOf(DisplayClientTypes.Counter))</MudTabPanel>
+    <MudTabPanel Text="@($"Arrival belts ({data.ResourcesOf(DisplayClientTypes.ArrivalBelt).Count})")">@ResourceGrid(data.ResourcesOf(DisplayClientTypes.ArrivalBelt))</MudTabPanel>
+    <MudTabPanel Text="@($"Departure belts ({data.ResourcesOf(DisplayClientTypes.DepartureBelt).Count})")">@ResourceGrid(data.ResourcesOf(DisplayClientTypes.DepartureBelt))</MudTabPanel>
+    <MudTabPanel Text="@($"Park positions ({data.ResourcesOf(DisplayClientTypes.Spot).Count})")">@ResourceGrid(data.ResourcesOf(DisplayClientTypes.Spot))</MudTabPanel>
+    <MudTabPanel Text="@($"Flight types ({data.FlightTypes.Count})")">
+        <MudDataGrid T="FlightTypeInfo" Items="data.FlightTypes" QuickFilter="@(x => Match(x.Code, x.DisplayCode, x.Description, x.Category))"
+                     SortMode="SortMode.Multiple" Filterable="false" Dense="true" Hover="true" Striped="true" Elevation="1" RowsPerPage="@RowsPerPage">
+            <Columns>
+                <PropertyColumn Property="x => x.Code" Title="Code" />
+                <PropertyColumn Property="x => x.DisplayCode" Title="Display code" />
+                <PropertyColumn Property="x => x.Description" Title="Description" />
+                <PropertyColumn Property="x => x.Category" Title="Category" />
+            </Columns>
+            <PagerContent><MudDataGridPager T="FlightTypeInfo" PageSizeOptions="PageSizes" /></PagerContent>
+        </MudDataGrid>
+    </MudTabPanel>
+</MudTabs>
+
+@code {
+    private static readonly int[] PageSizes = [25, 50, 100, 200];
+    private static int RowsPerPage => Aero.Shared.Contracts.GridDefaults.RowsPerPage;
+
+    private string? _search;
+
+    private bool Match(params string?[] fields) =>
+        string.IsNullOrWhiteSpace(_search) || fields.Any(f => f?.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase) == true);
+
+    private RenderFragment ResourceGrid(IReadOnlyList<ResourceInfo> items) => @<text>
+        <MudDataGrid T="ResourceInfo" Items="items" QuickFilter="@(x => Match(x.Code, x.TerminalCode, x.Description))"
+                     SortMode="SortMode.Multiple" Filterable="false" Dense="true" Hover="true" Striped="true" Elevation="1" RowsPerPage="@RowsPerPage">
+            <Columns>
+                <PropertyColumn Property="x => x.Code" Title="Code" />
+                <PropertyColumn Property="x => x.TerminalCode" Title="Terminal" />
+                <PropertyColumn Property="x => x.Description" Title="Description" />
+            </Columns>
+            <PagerContent><MudDataGridPager T="ResourceInfo" PageSizeOptions="PageSizes" /></PagerContent>
+        </MudDataGrid>
+    </text>;
+}

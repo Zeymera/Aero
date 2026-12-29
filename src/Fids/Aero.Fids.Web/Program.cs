@@ -3,13 +3,13 @@ using Aero.Fids.Application.Clients;
 using Aero.Fids.Application.Datasets;
 using Aero.Fids.Application.DisplayClients;
 using Aero.Fids.Application.FieldMappings;
-using Aero.Fids.Application.FlightTypeMappings;
 using Aero.Fids.Application.Flights;
+using Aero.Fids.Application.FlightTypeMappings;
 using Aero.Fids.Application.Languages;
 using Aero.Fids.Application.ReferenceData;
 using Aero.Fids.Application.ScreenDesigns;
-using Aero.Fids.Application.Signages;
 using Aero.Fids.Application.Settings;
+using Aero.Fids.Application.Signages;
 using Aero.Fids.Application.Statuses;
 using Aero.Fids.Application.Users;
 using Aero.Fids.Domain.Contracts;
@@ -22,11 +22,11 @@ using Aero.Fids.Web.Endpoints.Boards;
 using Aero.Fids.Web.Endpoints.ConnectedClients;
 using Aero.Fids.Web.Endpoints.DisplayClients;
 using Aero.Fids.Web.Endpoints.FieldMappings;
+using Aero.Fids.Web.Endpoints.FlightTypeMappings;
 using Aero.Fids.Web.Endpoints.Identities;
 using Aero.Fids.Web.Endpoints.Images;
 using Aero.Fids.Web.Endpoints.ScreenDesigns;
 using Aero.Fids.Web.Endpoints.Signage;
-using Aero.Fids.Web.Endpoints.FlightTypeMappings;
 using Aero.Fids.Web.Endpoints.StatusMappings;
 using Aero.Fids.Web.ScreenDesigns;
 using Aero.ServiceDefaults;
@@ -152,11 +152,12 @@ builder.Services.AddSingleton(new FidsImageOptions(builder.Configuration["Fids:A
 // Flights and reference data are requested from Flight over RabbitMQ (dataset requests), not over HTTP: no login, no client secret.
 // The client keeps the requests that wait for a reply, so it is one instance for the transport side and the reply consumer.
 builder.Services.AddSingleton<IDatasetTransport, RabbitMqDatasetTransport>();
-builder.Services.AddSingleton<DatasetClient>(sp => new DatasetClient(
+builder.Services.AddSingleton(sp => new DatasetClient(
     sp.GetRequiredService<IDatasetTransport>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<DatasetClient>>()));
 builder.Services.AddSingleton<IDatasetClient>(sp => sp.GetRequiredService<DatasetClient>());
 builder.Services.AddSingleton<IDatasetReplySink>(sp => sp.GetRequiredService<DatasetClient>());
 builder.Services.AddHostedService<DatasetReplyConsumer>();
+builder.Services.AddSingleton<IDatasetRequestLog, DatasetRequestLog>();
 builder.Services.AddSingleton<IReferenceDataStore, ReferenceDataStore>();
 builder.Services.AddSingleton<IFlightBoardBootstrapper, FlightBoardBootstrapper>();
 builder.Services.AddHostedService<EagerBoardBootstrapper>();

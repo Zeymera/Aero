@@ -20,7 +20,7 @@ namespace Aero.Fids.Application.Flights;
 public sealed class FlightBoardBootstrapper(
     IDatasetClient datasets, IReferenceDataStore referenceData, IFlightBoardStore store, IStatusMappingRegistry statusMappings,
     IFlightTypeMappingRegistry flightTypeMappings,
-    ITenantTimeZones timeZones, TimeProvider clock, ILogger<FlightBoardBootstrapper> logger)
+    ITenantTimeZones timeZones, IDatasetRequestLog requestLog, TimeProvider clock, ILogger<FlightBoardBootstrapper> logger)
     : IFlightBoardBootstrapper, IDisposable
 {
     private static readonly TimeSpan _retryCooldown = TimeSpan.FromSeconds(10);
@@ -31,10 +31,12 @@ public sealed class FlightBoardBootstrapper(
 
     private readonly ConcurrentDictionary<string, Lazy<Task<BoardReloadResult>>> _reloads = new(StringComparer.OrdinalIgnoreCase);
 
-    // Clicks while a reload of the tenant is running share it.
-    public async Task<BoardReloadResult> ReloadAsync(string tenantId, CancellationToken ct)
+    public Task<BoardReloadResult> ReloadAsync(string tenantId, CancellationToken ct) => ReloadAsync(tenantId, true, ct);
+
+    // Clicks while a reload of the tenant is running share it (and its choice about the metadata).
+    public async Task<BoardReloadResult> ReloadAsync(string tenantId, bool reloadMetadata, CancellationToken ct)
     {
-        var lazy = _reloads.GetOrAdd(tenantId, static (id, self) => new Lazy<Task<BoardReloadResult>>(() => self.ReloadBoardsAsync(id)), this);
+        var lazy = _reloads.GetOrAdd(tenantId, id => new Lazy<Task<BoardReloadResult>>(() => ReloadBoardsAsync(id, reloadMetadata)));
         return await lazy.Value.WaitAsync(ct);
     }
 
@@ -117,8 +119,17 @@ public sealed class FlightBoardBootstrapper(
             }
         }
 
+        var direction = flightType == FlightTypes.Arrival ? TrackedDatasets.Arrivals : TrackedDatasets.Departures;
+        if (result.Data is { } rows)
+            requestLog.RecordSuccess(tenantId, direction, rows.Count(r => (flightType == FlightTypes.Arrival ? r.ArrivalId : r.DepartureId) is not null));
+        else
+            requestLog.RecordFailure(tenantId, direction, DescribeFailure(result.Failure!));
+
         return (result, today);
     }
+
+    internal static string DescribeFailure(DatasetFailure failure) =>
+        failure.Reasons.Count > 0 ? $"{failure.Message} {string.Join("; ", failure.Reasons)}" : failure.Message;
 
     // Rows counts the flights of that direction, Incomplete those no board can show.
     private static (int Rows, int Incomplete) Convert(
@@ -142,7 +153,7 @@ public sealed class FlightBoardBootstrapper(
         return (count, incomplete);
     }
 
-    private async Task<BoardReloadResult> ReloadBoardsAsync(string tenantId)
+    private async Task<BoardReloadResult> ReloadBoardsAsync(string tenantId, bool reloadMetadata)
     {
         using var tenantScope = logger.BeginTenantScope(tenantId);
         var referenceRefreshed = false;
@@ -161,8 +172,10 @@ public sealed class FlightBoardBootstrapper(
             // Tracking starts before the requests: what a live update touches while Flight answers is not overwritten by the answer.
             using var changes = store.TrackLiveChanges(tenantId);
 
-            var metadataTask = referenceData.ReloadAsync(tenantId, ct);
-            // The days of the window are the tenant's local days. The time zone comes with the reference data when FIDS does not know it yet.
+            // The days of the window are the tenant's local days. The time zone comes with the reference data when FIDS does not know it yet, so then the
+            // metadata is requested and awaited even when the caller did not ask for it.
+            var metadataRequested = reloadMetadata || !timeZones.IsKnown(tenantId);
+            var metadataTask = metadataRequested ? ReloadReference(tenantId, ct) : Task.FromResult<ReferenceLoadResult?>(null);
             if (!timeZones.IsKnown(tenantId))
                 await metadataTask;
 
@@ -170,7 +183,7 @@ public sealed class FlightBoardBootstrapper(
             var arrivalsTask = RequestFlightsAsync(tenantId, FlightTypes.Arrival, flightTypeCodes, ct);
             var departuresTask = RequestFlightsAsync(tenantId, FlightTypes.Departure, flightTypeCodes, ct);
             var referenceResult = await metadataTask;
-            referenceRefreshed = referenceResult.Loaded;
+            referenceRefreshed = referenceResult?.Loaded == true;
             var (arrivalsResult, today) = await arrivalsTask;
             var (departuresResult, _) = await departuresTask;
 
@@ -178,7 +191,7 @@ public sealed class FlightBoardBootstrapper(
             if (failure is not null)
             {
                 logger.LogWarning("Reload of the boards of tenant {TenantId} failed: {Code}. The boards stay as they were.", tenantId, failure.Code);
-                return Failed(referenceRefreshed, failure, flightTypeCodes);
+                return Failed(referenceRefreshed, failure, flightTypeCodes, metadataRequested, referenceResult?.Lists);
             }
 
             var tenantTimeZone = timeZones.Get(tenantId);
@@ -206,7 +219,7 @@ public sealed class FlightBoardBootstrapper(
             var result = new BoardReloadResult(
                 referenceRefreshed, null, today.AddDays(-1), today.AddDays(1),
                 Counts(FlightTypes.Arrival, arrivals), Counts(FlightTypes.Departure, departures), merge.Previous,
-                FlightTypeCodes: flightTypeCodes);
+                FlightTypeCodes: flightTypeCodes, MetadataRequested: metadataRequested, MetadataLists: referenceResult?.Lists);
             logger.LogInformation(
                 "Reloaded the boards of tenant {TenantId}: arrivals {Arrivals}, departures {Departures}.",
                 tenantId, result.Arrivals, result.Departures);
@@ -223,8 +236,12 @@ public sealed class FlightBoardBootstrapper(
             _reloads.TryRemove(tenantId, out _);
         }
 
-        static BoardReloadResult Failed(bool referenceRefreshed, DatasetFailure failure, IReadOnlyList<string> flightTypeCodes) =>
-            new(referenceRefreshed, failure.Message, ErrorCode: failure.Code, Reasons: failure.Reasons, FlightTypeCodes: flightTypeCodes);
+        static BoardReloadResult Failed(
+            bool referenceRefreshed, DatasetFailure failure, IReadOnlyList<string> flightTypeCodes, bool metadataRequested, IReadOnlyList<ReferenceListResult>? lists) =>
+            new(referenceRefreshed, failure.Message, ErrorCode: failure.Code, Reasons: failure.Reasons, FlightTypeCodes: flightTypeCodes,
+                MetadataRequested: metadataRequested, MetadataLists: lists);
+
+        async Task<ReferenceLoadResult?> ReloadReference(string id, CancellationToken token) => await referenceData.ReloadAsync(id, token);
     }
 
     private static FidsFlight? ToFidsFlight(

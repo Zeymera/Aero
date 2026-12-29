@@ -22,15 +22,17 @@ public class FlightBoardBootstrapperTests
         public FakeDatasets Api { get; } = new();
         public TenantTimeZones Zones { get; } = new();
         public FlightBoardStore Store { get; }
+        public DatasetRequestLog Log { get; }
         public ReferenceDataStore Reference { get; }
         public FlightBoardBootstrapper Bootstrapper { get; }
 
         public Fixture()
         {
             Store = new FlightBoardStore(Clock, Zones);
-            Reference = new ReferenceDataStore(Api, Zones, Clock, NullLogger<ReferenceDataStore>.Instance);
+            Log = new DatasetRequestLog(Clock);
+            Reference = new ReferenceDataStore(Api, Zones, Log, Clock, NullLogger<ReferenceDataStore>.Instance);
             Bootstrapper = new FlightBoardBootstrapper(
-                Api, Reference, Store, new FakeStatusMappings(), new FakeFlightTypeMappings("C", "J"), Zones, Clock, NullLogger<FlightBoardBootstrapper>.Instance);
+                Api, Reference, Store, new FakeStatusMappings(), new FakeFlightTypeMappings("C", "J"), Zones, Log, Clock, NullLogger<FlightBoardBootstrapper>.Instance);
         }
     }
 
@@ -361,11 +363,84 @@ public class FlightBoardBootstrapperTests
         Assert.Equal("Africa/Nairobi", f.Zones.Get(_tenantId));
     }
 
+    [Fact]
+    public async Task A_reload_without_metadata_asks_only_for_flights_once_the_time_zone_is_known()
+    {
+        var f = await Loaded(Arrival(100));
+        Assert.Equal(1, f.Api.MetadataRequests);
+
+        var result = await f.Bootstrapper.ReloadAsync(_tenantId, reloadMetadata: false, TestContext.Current.CancellationToken);
+
+        Assert.Null(result.Error);
+        Assert.False(result.MetadataRequested);
+        Assert.False(result.ReferenceRefreshed);
+        Assert.Equal(1, f.Api.MetadataRequests);
+        Assert.Equal(3, f.Api.FlightRequests); // the start-up load plus one per direction
+    }
+
+    [Fact]
+    public async Task A_reload_without_metadata_still_loads_it_first_while_the_time_zone_is_not_known()
+    {
+        var f = new Fixture();
+
+        var result = await f.Bootstrapper.ReloadAsync(_tenantId, reloadMetadata: false, TestContext.Current.CancellationToken);
+
+        Assert.Null(result.Error);
+        Assert.True(result.MetadataRequested);
+        Assert.True(result.ReferenceRefreshed);
+        Assert.Equal(1, f.Api.MetadataRequests);
+    }
+
+    [Fact]
+    public async Task A_reload_with_metadata_asks_for_every_list()
+    {
+        var f = await Loaded(Arrival(100));
+
+        await f.Bootstrapper.ReloadAsync(_tenantId, reloadMetadata: true, TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, f.Api.MetadataRequests);
+        Assert.Equal(MetadataDatasetNames.All, f.Api.MetadataFilters[^1].Names);
+    }
+
+    [Fact]
+    public async Task The_last_request_of_each_direction_is_kept_with_its_time_and_row_count()
+    {
+        var f = new Fixture();
+        f.Api.Rows = type => type == FlightTypes.Arrival ? [Arrival(100), Arrival(101)] : [];
+
+        await Reload(f);
+
+        var arrivals = f.Log.Get(_tenantId, TrackedDatasets.Arrivals)!;
+        Assert.True(arrivals.Succeeded);
+        Assert.Equal(2, arrivals.Count);
+        Assert.Equal(_now, arrivals.At);
+        Assert.Equal(0, f.Log.Get(_tenantId, TrackedDatasets.Departures)!.Count);
+        Assert.Equal(MetadataDatasetNames.All.Count, MetadataDatasetNames.All.Count(n => f.Log.Get(_tenantId, n) is { Succeeded: true }));
+    }
+
+    [Fact]
+    public async Task A_failed_flight_request_is_recorded_with_its_reason_and_keeps_the_time_of_the_last_success()
+    {
+        var f = await Loaded(Arrival(100));
+        var loadedAt = f.Log.Get(_tenantId, TrackedDatasets.Arrivals)!.At;
+        f.Clock.Advance(TimeSpan.FromMinutes(5));
+        f.Api.FlightFailure = new DatasetFailure(DatasetFailureCodes.Timeout, "No answer from Flight within 30 seconds.", true, []);
+
+        await Reload(f);
+
+        var arrivals = f.Log.Get(_tenantId, TrackedDatasets.Arrivals)!;
+        Assert.False(arrivals.Succeeded);
+        Assert.Equal("No answer from Flight within 30 seconds.", arrivals.Error);
+        Assert.Equal(_now.AddMinutes(5), arrivals.At);
+        Assert.Equal(loadedAt, arrivals.LoadedAt);
+    }
+
     private sealed class FakeDatasets : IDatasetClient
     {
         private int _flightRequests;
         private int _metadataRequests;
         private readonly List<DatasetFilters> _filters = [];
+        private readonly List<DatasetFilters> _metadataFilters = [];
 
         public DatasetFailure? FlightFailure { get; set; }
         public DatasetFailure? MetadataFailure { get; set; }
@@ -376,6 +451,7 @@ public class FlightBoardBootstrapperTests
         public TaskCompletionSource? Gate { get; set; }
         public int FlightRequests => _flightRequests;
         public int MetadataRequests => _metadataRequests;
+        public IReadOnlyList<DatasetFilters> MetadataFilters { get { lock (_metadataFilters) return [.. _metadataFilters]; } }
         public IReadOnlyList<DatasetFilters> FlightFilters { get { lock (_filters) return [.. _filters]; } }
 
         public async Task<DatasetResult<T>> RequestAsync<T>(string tenantId, string dataset, DatasetFilters filters, CancellationToken ct)
@@ -383,6 +459,7 @@ public class FlightBoardBootstrapperTests
             if (dataset == DatasetNames.Metadata)
             {
                 Interlocked.Increment(ref _metadataRequests);
+                lock (_metadataFilters) _metadataFilters.Add(filters);
                 return Result<T>(MetadataFailure, new ReferenceDatasetData(
                     [new AirportInfo("ZME", "ZME", "ZZME", "Zeta East", "Zeta East", "ZZ")],
                     [new AirlineInfo("ZA", "ZA", "ZTA", "ZETA AIR", "Zeta Air")],

@@ -29,7 +29,9 @@ public static class FlightDatasetRequests
         Statuses: [], // all: the live path takes every status, and a restart must not lose boarding or delayed flights
         Resources: []); // all
 
-    public static DatasetFilters Metadata() => new(Names: [.. MetadataDatasetNames.All]);
+    /// <summary>The lists to request; without names, all of them.</summary>
+    public static DatasetFilters Metadata(IReadOnlyCollection<string>? names = null) =>
+        new(Names: [.. names is { Count: > 0 } ? names : MetadataDatasetNames.All]);
 
     public static Task<DatasetResult<List<MergedFlightRow>>> RequestFlightsAsync(
         this IDatasetClient client, string tenantId, string flightType, DateOnly today, IReadOnlyList<string> flightTypeCodes, CancellationToken ct) =>
@@ -37,5 +39,9 @@ public static class FlightDatasetRequests
 
     public static Task<DatasetResult<ReferenceDatasetData>> RequestMetadataAsync(
         this IDatasetClient client, string tenantId, CancellationToken ct) =>
-        client.RequestAsync<ReferenceDatasetData>(tenantId, DatasetNames.Metadata, Metadata(), ct);
+        client.RequestMetadataAsync(tenantId, null, ct);
+
+    public static Task<DatasetResult<ReferenceDatasetData>> RequestMetadataAsync(
+        this IDatasetClient client, string tenantId, IReadOnlyCollection<string>? names, CancellationToken ct) =>
+        client.RequestAsync<ReferenceDatasetData>(tenantId, DatasetNames.Metadata, Metadata(names), ct);
 }

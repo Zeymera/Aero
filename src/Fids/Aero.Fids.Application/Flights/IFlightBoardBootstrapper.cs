@@ -1,3 +1,4 @@
+using Aero.Fids.Application.ReferenceData;
 using Aero.Fids.Domain.Flights;
 
 namespace Aero.Fids.Application.Flights;
@@ -11,6 +12,9 @@ public interface IFlightBoardBootstrapper
     /// boards stay as they are and the result says why.
     /// </summary>
     Task<BoardReloadResult> ReloadAsync(string tenantId, CancellationToken ct);
+
+    /// <summary>The same, but the metadata is requested again only with <paramref name="reloadMetadata"/> (or when the tenant time zone is not known yet).</summary>
+    Task<BoardReloadResult> ReloadAsync(string tenantId, bool reloadMetadata, CancellationToken ct);
 }
 
 /// <summary>
@@ -28,5 +32,6 @@ public sealed record BoardReloadCounts(int RowsReceived, int OnBoard, int Settle
 public sealed record BoardReloadResult(
     bool ReferenceRefreshed, string? Error, DateOnly From = default, DateOnly To = default,
     BoardReloadCounts? Arrivals = null, BoardReloadCounts? Departures = null, IReadOnlyList<FidsFlight>? Previous = null,
-    string? ErrorCode = null, IReadOnlyList<string>? Reasons = null, IReadOnlyList<string>? FlightTypeCodes = null);
+    string? ErrorCode = null, IReadOnlyList<string>? Reasons = null, IReadOnlyList<string>? FlightTypeCodes = null,
+    bool MetadataRequested = true, IReadOnlyList<ReferenceListResult>? MetadataLists = null);
 

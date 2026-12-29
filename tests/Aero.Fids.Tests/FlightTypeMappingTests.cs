@@ -222,6 +222,7 @@ public class FlightTypeMappingTests
     {
         public Task<bool> EnsureLoadedAsync(string tenantId, CancellationToken ct) => Task.FromResult(true);
         public Task<ReferenceLoadResult> ReloadAsync(string tenantId, CancellationToken ct) => Task.FromResult(new ReferenceLoadResult(true, null));
+        public Task<ReferenceLoadResult> ReloadAsync(string tenantId, IReadOnlyCollection<string> names, CancellationToken ct) => Task.FromResult(new ReferenceLoadResult(true, null));
         public bool IsLoaded(string tenantId) => true;
         public IReadOnlyCollection<string> LoadedTenants => [];
         public TenantReferenceData Get(string tenantId) => TenantReferenceData.Empty;
