@@ -301,7 +301,7 @@ public sealed class FlightCsvImportService(
     private async Task<Lookups> LoadLookupsAsync(List<RowState> states, CancellationToken ct)
     {
         var rows = states.Where(s => s.Row is not null).Select(s => s.Row!).ToList();
-        List<string> Codes(IEnumerable<string?> values) =>
+        static List<string> Codes(IEnumerable<string?> values) =>
             [.. values.Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v!.Trim().ToUpperInvariant()).Distinct()];
 
         var airlineCodes = Codes(rows.Select(r => r.Airline));
