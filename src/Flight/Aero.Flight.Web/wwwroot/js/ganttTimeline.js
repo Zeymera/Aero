@@ -446,10 +446,11 @@ window.ganttTimeline = (function () {
 
         const minHeight = 320;
         const bottomGap = 12;
+        const scrollBar = () => document.getElementById('resource-gantt-hscroll')?.offsetHeight ?? 0;
         let applied = 0;
         const fit = () => {
             const top = container.getBoundingClientRect().top + window.scrollY;
-            const height = Math.max(minHeight, Math.floor(window.innerHeight - top - bottomGap));
+            const height = Math.max(minHeight, Math.floor(window.innerHeight - top - bottomGap - scrollBar() - 2));
             if (height === applied) return;
             applied = height;
             instance.timeline.setOptions({ height: height + 'px' });
@@ -467,11 +468,77 @@ window.ganttTimeline = (function () {
         fit();
     }
 
+    // vis-timeline has no horizontal scroll of its own (it pans by drag and zooms by wheel), so a real scroll bar under the
+    // chart is kept in step with the visible window. It only moves the window, so item, drop and paste coordinates stay vis's own.
+    function setBounds(timeline, instance, dayStart) {
+        const start = new Date(dayStart).getTime() - 6 * 60 * 60 * 1000;
+        instance.bounds = { start, end: start + 36 * 60 * 60 * 1000 };
+        timeline.setOptions({ min: new Date(instance.bounds.start), max: new Date(instance.bounds.end) });
+    }
+
+    function enableHScroll(elementId, scrollElementId, dayStart) {
+        const instance = instances[elementId];
+        const scroller = document.getElementById(scrollElementId);
+        if (!instance || !scroller) return;
+
+        const timeline = instance.timeline;
+        const spacer = scroller.firstElementChild;
+        setBounds(timeline, instance, dayStart);
+
+        let lastLeft = -1;
+        const sync = () => {
+            const { start, end } = timeline.getWindow();
+            const total = instance.bounds.end - instance.bounds.start;
+            const win = end.getTime() - start.getTime();
+            if (win <= 0) return;
+            const width = Math.max(scroller.clientWidth, Math.round(scroller.clientWidth * total / win));
+            if (spacer.style.width !== width + 'px') spacer.style.width = width + 'px';
+            const left = Math.round((start.getTime() - instance.bounds.start) / total * width);
+            if (Math.abs(scroller.scrollLeft - left) > 1) {
+                scroller.scrollLeft = left;
+                lastLeft = scroller.scrollLeft;
+            }
+        };
+        const onScroll = () => {
+            if (Math.abs(scroller.scrollLeft - lastLeft) <= 1) return;
+            lastLeft = scroller.scrollLeft;
+            const { start, end } = timeline.getWindow();
+            const total = instance.bounds.end - instance.bounds.start;
+            const from = instance.bounds.start + scroller.scrollLeft / spacer.offsetWidth * total;
+            timeline.setWindow(new Date(from), new Date(from + (end.getTime() - start.getTime())), { animation: false });
+        };
+
+        scroller.addEventListener('scroll', onScroll);
+        timeline.on('rangechange', sync);
+        timeline.on('rangechanged', sync);
+        window.addEventListener('resize', sync);
+        instance.hscroll = { scroller, onScroll, sync };
+        sync();
+    }
+
+    // A new day: move the bounds and show it (from now for today, from midnight otherwise), keeping the zoom.
+    function setDay(elementId, dayStart, focus) {
+        const instance = instances[elementId];
+        if (!instance?.hscroll) return;
+
+        const { start, end } = instance.timeline.getWindow();
+        const win = end.getTime() - start.getTime();
+        setBounds(instance.timeline, instance, dayStart);
+        const from = new Date(focus).getTime();
+        instance.timeline.setWindow(new Date(from), new Date(from + win), { animation: false });
+    }
+
     function dispose(elementId) {
         const instance = instances[elementId];
         if (!instance) return;
 
         instance.stopFilling?.();
+
+        if (instance.hscroll) {
+            const { scroller, onScroll, sync } = instance.hscroll;
+            scroller.removeEventListener('scroll', onScroll);
+            window.removeEventListener('resize', sync);
+        }
 
         if (instance.dropHandlers) {
             const { dropTarget, onDragOver, onDragLeave, onDrop } = instance.dropHandlers;
@@ -492,6 +559,6 @@ window.ganttTimeline = (function () {
 
     return {
         init, updateItems, updateGroups, enablePoolDragSource, enableExternalDrop, enableItemMove,
-        enableContextMenu, fillWindow, dispose,
+        enableContextMenu, fillWindow, enableHScroll, setDay, dispose,
     };
 })();

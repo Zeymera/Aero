@@ -81,6 +81,7 @@
 
 <div class="gantt-chart-area">
     <div id="@ContainerId" class="gantt-timeline-container"></div>
+    <div id="@ScrollBarId" class="gantt-hscroll"><div></div></div>
 </div>
 </div>
 
@@ -93,6 +94,7 @@
     private Task<AuthenticationState>? AuthState { get; set; }
 
     private const string ContainerId = "resource-gantt-timeline";
+    private const string ScrollBarId = "resource-gantt-hscroll";
 
     private static readonly ResourceTypeOption[] _resourceTypes =
     [
@@ -197,6 +199,7 @@
             _dotNetRef = DotNetObjectReference.Create(this);
             await JsRuntime.InvokeVoidAsync("ganttTimeline.init", ContainerId, _groups, _items, BuildInitialWindowOptions());
             _initialized = true;
+            await JsRuntime.InvokeVoidAsync("ganttTimeline.enableHScroll", ContainerId, ScrollBarId, SelectedDayStart().ToString("yyyy-MM-ddTHH:mm:ss"));
             await JsRuntime.InvokeVoidAsync("ganttTimeline.fillWindow", ContainerId, "resource-gantt");
 
             // The first load can finish while init is still running; it then skipped the update, so push what it loaded.
@@ -244,6 +247,8 @@
     private async Task OnDateChangedAsync(DateTime? value)
     {
         _date = value;
+        if (_initialized)
+            await TryInvokeAsync("ganttTimeline.setDay", ContainerId, SelectedDayStart().ToString("yyyy-MM-ddTHH:mm:ss"), InitialWindowStart().ToString("yyyy-MM-ddTHH:mm:ss"));
         await LoadAsync();
     }
 
@@ -756,9 +761,7 @@
     // immediately; drag left/right within the chart (vis-timeline's native pan) to see more.
     private object BuildInitialWindowOptions()
     {
-        var nowLocal = TimeZoneManager.ToLocal(DateTimeOffset.UtcNow, _timeZoneManager);
-        var selectedDay = _date is { } d ? DateOnly.FromDateTime(d) : DateOnly.FromDateTime(DateTime.Today);
-        var start = selectedDay == DateOnly.FromDateTime(nowLocal.Date) ? nowLocal : selectedDay.ToDateTime(TimeOnly.MinValue);
+        var start = InitialWindowStart();
 
         return new
         {
@@ -767,6 +770,15 @@
         };
     }
 
+
+    private DateTime SelectedDayStart() => (_date ?? DateTime.Today).Date;
+
+    // Today opens at the current time, any other day at midnight.
+    private DateTime InitialWindowStart()
+    {
+        var nowLocal = TimeZoneManager.ToLocal(DateTimeOffset.UtcNow, _timeZoneManager);
+        return SelectedDayStart() == nowLocal.Date ? nowLocal.DateTime : SelectedDayStart();
+    }
 
     private string FormatLocal(DateTimeOffset value) =>
         TimeZoneManager.ToLocal(value, _timeZoneManager).ToString(_timeFormat);

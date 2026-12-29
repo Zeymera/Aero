@@ -253,6 +253,19 @@ a, .btn-link {
     border: 1px solid var(--color-divider);
 }
 
+/* Scroll bar for the time axis; ganttTimeline.js keeps it in step with the chart's visible window. */
+.gantt-hscroll {
+    overflow-x: scroll;
+    overflow-y: hidden;
+    height: 18px;
+    margin-top: 2px;
+}
+.gantt-hscroll > div { height: 1px; }
+.gantt-hscroll::-webkit-scrollbar { height: 14px; }
+.gantt-hscroll::-webkit-scrollbar-track { background: #e8edf3; border-radius: 7px; }
+.gantt-hscroll::-webkit-scrollbar-thumb { background: #8a98ab; border-radius: 7px; border: 2px solid #e8edf3; }
+.gantt-hscroll::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
 /* Applied by ganttTimeline.js while a flight from the unassigned pool is dragged over a valid drop target. */
 .gantt-timeline-container.gantt-drop-active {
     outline-color: #1d6fe0;
