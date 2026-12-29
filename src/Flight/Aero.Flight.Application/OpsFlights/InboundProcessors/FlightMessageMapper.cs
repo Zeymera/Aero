@@ -11,7 +11,7 @@ internal static class FlightMessageMapper
     {
         Apply(m.StatusCode, v => ApplyStatus(f, v));
         Apply(m.Eta, v => f.UpdateEta(v));
-        Apply(m.Ata, v => f.RecordAta(v));
+        Apply(m.TouchDown, v => f.RecordTouchDown(v));
         Apply(m.OnBlock, v => f.RecordOnBlock(v));
         Apply(m.TerminalCode, v => f.UpdateTerminal(v));
         Apply(m.ParkPositionCode, v => f.UpdateParkPosition(v));

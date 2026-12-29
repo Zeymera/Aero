@@ -102,7 +102,6 @@ public partial class FlightEditPanel : IAsyncDisposable
     private bool _refreshing;
     private bool _notFound;
     private bool _saving;
-    private bool _saveAttempted;
     private bool _deleting;
 
     private string? _loadedDirection;
@@ -113,6 +112,7 @@ public partial class FlightEditPanel : IAsyncDisposable
 
     private string? _title;
     private DateOnly _flightDate;
+    private string _actualArrival = "";
     private long? _linkedFlightId;
     private string _storedStatus = "";
     private List<MetadataOption> _countryTypes = [];

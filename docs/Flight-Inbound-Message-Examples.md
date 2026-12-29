@@ -213,7 +213,7 @@ passenger)
   "flightNumber": "BA 001",
   "sta": "2026-08-30T11:30:00Z",
   "eta": "2026-08-30T11:45:00Z",
-  "ata": "2026-08-30T11:42:00Z",
+  "touchDown": "2026-08-30T11:42:00Z",
   "statusCode": "LND",
   "belts": "B3",
   "terminalCode": "A",

@@ -18,7 +18,7 @@ A missing or negative minutes value counts as 10. Values are read through `IAero
 
 ## Arrival: touchdown from on block
 
-When an arrival is saved with an on block time and no touchdown, touchdown is set to on block minus N. This holds for the API and screens (`FlightUpdateService.ReplaceArrivalAsync`) and for inbound messages (`PatchArrivalAsync`). A touchdown that is already set is never changed. ATA is not part of this.
+When an arrival is saved with an on block time and no touchdown, touchdown is set to on block minus N. This holds for the API and screens (`FlightUpdateService.ReplaceArrivalAsync`) and for inbound messages (`PatchArrivalAsync`). A touchdown that is already set is never changed. There is no ATA; the arrival actual time is calculated (see `docs/flight-status-rules.md`).
 
 ## Departure and status: the job
 

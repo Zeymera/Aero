@@ -42,7 +42,7 @@ public sealed record FlightResourceMessage(
 // Consolidated update: any non-null field is applied; identifies the flight by id if set, else by number + scheduled time.
 public sealed record ArrivalFlightUpdated(
     string FlightNumber, DateTimeOffset Sta, long? Id = null,
-    DateTimeOffset? Eta = null, DateTimeOffset? Ata = null, DateTimeOffset? OnBlock = null,
+    DateTimeOffset? Eta = null, DateTimeOffset? TouchDown = null, DateTimeOffset? OnBlock = null,
     string? StatusCode = null,
     string? TerminalCode = null, string? ParkPositionCode = null,
     int? PaxTotal = null);

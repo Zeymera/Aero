@@ -103,7 +103,8 @@ public partial class FlightEditPanel
         _model.DivertAirportCode = d.DivertAirportCode ?? "";
 
         (_model.EtaDate, _model.EtaTime) = ToLocalPair(d.Eta);
-        (_model.AtaDate, _model.AtaTime) = ToLocalPair(d.Ata);
+        var (actualDate, actualTime) = ToLocalPair(d.ActualArrival);
+        _actualArrival = actualDate is { } day ? $"{day.ToString(_dateFormat)} {actualTime:hh\\:mm}" : "";
         (_model.OnBlockDate, _model.OnBlockTime) = ToLocalPair(d.OnBlock);
 
         _model.PaxTransit = d.LoadInfo.PaxTransit;
@@ -171,23 +172,11 @@ public partial class FlightEditPanel
         _model.CabinLuggage = d.LoadInfo.CabinLuggage;
     }
 
-    private string? AtaError =>
-        _saveAttempted && _isArrival && _model.OnBlockDate is not null && _model.OnBlockTime is not null
-            && (_model.AtaDate is null || _model.AtaTime is null)
-            ? "Actual arrival time is required when on block is set."
-            : null;
-
     private async Task SaveAsync()
     {
-        _saveAttempted = true;
         await _form.ValidateAsync();
         if (Id is null)
             return;
-        if (AtaError is not null)
-        {
-            Snackbar.Add(AtaError, Severity.Warning);
-            return;
-        }
         if (!_form.IsValid)
         {
             Snackbar.Add("Fix the highlighted fields before saving.", Severity.Warning);
@@ -227,7 +216,6 @@ public partial class FlightEditPanel
                     _model.CodeshareNumber,
                     Blank(_model.DivertAirportCode),
                     ToUtcOffsetOrNull(_model.EtaDate, _model.EtaTime),
-                    ToUtcOffsetOrNull(_model.AtaDate, _model.AtaTime),
                     null, // TouchDown — not yet editable from this screen
                     ToUtcOffsetOrNull(_model.OnBlockDate, _model.OnBlockTime),
                     _model.PaxTransit,
@@ -484,7 +472,7 @@ public partial class FlightEditPanel
     }
 
     // Requires both date and time — a date with no time was silently defaulting to midnight local,
-    // which for a real timestamp (ETA/ATA/on-block/...) is materially wrong, not a reasonable default.
+    // which for a real timestamp (ETA/on-block/...) is materially wrong, not a reasonable default.
     private DateTimeOffset? ToUtcOffsetOrNull(DateTime? date, TimeSpan? time)
     {
         if (date is not { } d || time is not { } t)

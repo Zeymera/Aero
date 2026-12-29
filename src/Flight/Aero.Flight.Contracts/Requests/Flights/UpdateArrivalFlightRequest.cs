@@ -17,7 +17,6 @@ public sealed record UpdateArrivalFlightRequest(
     int? CodeshareNumber = null,
     string? DivertAirportCode = null,
     DateTimeOffset? Eta = null,
-    DateTimeOffset? Ata = null,
     DateTimeOffset? TouchDown = null,
     DateTimeOffset? OnBlock = null,
     int? PaxTransit = null,

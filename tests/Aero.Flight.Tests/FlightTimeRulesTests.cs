@@ -16,11 +16,7 @@ public class FlightTimeRulesTests
 
     [Fact]
     public void Arrival_on_block_before_touchdown_is_refused()
-        => Assert.Single(FlightTimeRules.Arrival(_past.AddMinutes(10), _past.AddMinutes(-5), _past, _now));
-
-    [Fact]
-    public void Arrival_on_block_before_ata_is_refused()
-        => Assert.Single(FlightTimeRules.Arrival(null, _past.AddMinutes(10), _past, _now));
+        => Assert.Single(FlightTimeRules.Arrival(_past.AddMinutes(10), _past, _now));
 
     [Fact]
     public void Departure_times_must_follow_off_block_atd_take_off()
@@ -33,18 +29,18 @@ public class FlightTimeRulesTests
     [Fact]
     public void Actual_times_in_the_future_are_refused_with_a_small_tolerance()
     {
-        Assert.Empty(FlightTimeRules.Arrival(null, _now.AddMinutes(4), null, _now));
-        Assert.Single(FlightTimeRules.Arrival(null, _now.AddMinutes(6), null, _now));
+        Assert.Empty(FlightTimeRules.Arrival(_now.AddMinutes(4), null, _now));
+        Assert.Single(FlightTimeRules.Arrival(_now.AddMinutes(6), null, _now));
         Assert.Single(FlightTimeRules.Departure(null, _now.AddHours(1), null, _now));
     }
 
     [Fact]
-    public void Arrival_on_block_or_touchdown_does_not_need_the_actual_arrival_time()
+    public void Arrival_on_block_or_touchdown_stand_alone()
     {
-        Assert.Empty(FlightTimeRules.Arrival(null, null, _past, _now));
-        Assert.Empty(FlightTimeRules.Arrival(_past, null, null, _now));
-        Assert.Empty(FlightTimeRules.Arrival(null, null, null, _now));
-        Assert.Empty(FlightTimeRules.Arrival(_past, _past, _past.AddMinutes(5), _now));
+        Assert.Empty(FlightTimeRules.Arrival(null, _past, _now));
+        Assert.Empty(FlightTimeRules.Arrival(_past, null, _now));
+        Assert.Empty(FlightTimeRules.Arrival(null, null, _now));
+        Assert.Empty(FlightTimeRules.Arrival(_past, _past.AddMinutes(5), _now));
     }
 
     [Fact]
@@ -77,9 +73,26 @@ public class FlightTimeRulesTests
     [Fact]
     public void Rotation_needs_the_departure_after_the_arrival()
     {
-        Assert.Null(FlightTimeRules.Rotation(_past, _past.AddMinutes(3), _past.AddHours(1), _past.AddHours(1)));
-        Assert.NotNull(FlightTimeRules.Rotation(_past, null, _past, null));
-        Assert.NotNull(FlightTimeRules.Rotation(_past, _past.AddHours(2), _past.AddHours(3), _past.AddHours(1)));
+        Assert.Null(FlightTimeRules.Rotation(_past, _past.AddMinutes(3), _past.AddHours(1), _past.AddHours(1), null));
+        Assert.NotNull(FlightTimeRules.Rotation(_past, null, _past, null, null));
+        Assert.NotNull(FlightTimeRules.Rotation(_past, _past.AddHours(2), _past.AddHours(3), _past.AddHours(1), null));
+        Assert.NotNull(FlightTimeRules.Rotation(_past, _past.AddHours(2), _past.AddHours(3), null, _past.AddHours(1)));
+        Assert.Null(FlightTimeRules.Rotation(_past, null, _past.AddHours(1), _past.AddMinutes(-30), null));
+    }
+
+    [Fact]
+    public void The_arrival_actual_is_on_block_else_touchdown_else_eta_else_sta()
+    {
+        var sta = _past;
+        var eta = _past.AddMinutes(5);
+        var touchDown = _past.AddMinutes(8);
+        var onBlock = _past.AddMinutes(15);
+
+        Assert.Equal(onBlock, FlightTimeRules.ArrivalActual(sta, eta, touchDown, onBlock));
+        Assert.Equal(touchDown, FlightTimeRules.ArrivalActual(sta, eta, touchDown, null));
+        Assert.Equal(eta, FlightTimeRules.ArrivalActual(sta, eta, null, null));
+        Assert.Equal(sta, FlightTimeRules.ArrivalActual(sta, null, null, null));
+        Assert.Equal(onBlock, FlightTimeRules.ArrivalActual(sta, null, null, onBlock));
     }
 
     [Fact]

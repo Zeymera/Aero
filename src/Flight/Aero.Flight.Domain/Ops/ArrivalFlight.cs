@@ -17,7 +17,6 @@ public sealed class ArrivalFlight : OpsFlight
     public long? DepartureFlightId { get; private set; }
     public DateTimeOffset Sta { get; private set; }
     public DateTimeOffset? Eta { get; private set; }
-    public DateTimeOffset? Ata { get; private set; }
     public DateTimeOffset? TouchDown { get; private set; }
     public DateTimeOffset? OnBlock { get; private set; }
     public string OriginAirportCode { get; private set; } = string.Empty;
@@ -74,11 +73,6 @@ public sealed class ArrivalFlight : OpsFlight
     {
         if (TouchDown == touchDown) return;
         TouchDown = touchDown;
-    }
-    public void RecordAta(DateTimeOffset ata)
-    {
-        if (Ata == ata) return;
-        Ata = ata;
     }
     public void RecordOnBlock(DateTimeOffset onBlock)
     {

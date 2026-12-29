@@ -29,8 +29,6 @@ public partial class FlightEditPanel
 
         public DateTime? EtaDate { get; set; }
         public TimeSpan? EtaTime { get; set; }
-        public DateTime? AtaDate { get; set; }
-        public TimeSpan? AtaTime { get; set; }
         public DateTime? OnBlockDate { get; set; }
         public TimeSpan? OnBlockTime { get; set; }
 

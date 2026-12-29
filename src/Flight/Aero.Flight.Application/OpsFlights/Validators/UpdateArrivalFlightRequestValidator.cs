@@ -10,7 +10,7 @@ public sealed class UpdateArrivalFlightRequestValidator : AbstractValidator<Upda
         clock ??= TimeProvider.System;
         RuleFor(x => x).Custom((x, context) =>
         {
-            foreach (var error in FlightTimeRules.Arrival(x.TouchDown, x.Ata, x.OnBlock, clock.GetUtcNow()))
+            foreach (var error in FlightTimeRules.Arrival(x.TouchDown, x.OnBlock, clock.GetUtcNow()))
                 context.AddFailure(nameof(x.OnBlock), error);
         });
         RuleFor(x => x.OriginAirportCode).NotEmpty().When(x => string.IsNullOrWhiteSpace(x.PreviousAirportCode))

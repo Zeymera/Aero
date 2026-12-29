@@ -118,7 +118,7 @@ public class FlightDayTests
         var nextDay = _early.AddDays(1);
 
         var edited = await FlightServices.Update(db).ReplaceArrivalAsync(flight!.Id,
-            Edit("TK 100", _early) with { Eta = nextDay, Ata = nextDay, OnBlock = nextDay }, Ct);
+            Edit("TK 100", _early) with { Eta = nextDay, OnBlock = nextDay }, Ct);
         var (another, _) = await creation.CreateArrivalAsync(Arrival("TK 100", nextDay), Ct);
 
         Assert.Equal(UpdateFlightOutcome.Updated, edited.Outcome);

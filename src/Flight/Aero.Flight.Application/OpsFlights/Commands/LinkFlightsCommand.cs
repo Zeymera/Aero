@@ -31,7 +31,7 @@ public sealed class LinkFlightsCommandHandler(IFlightDbContext db) : ICommandHan
         if (departure.ArrivalFlightId is not null)
             return LinkFlightsResult.DepartureAlreadyLinked;
 
-        if (FlightTimeRules.Rotation(arrival.Sta, arrival.Ata, departure.Std, departure.Atd) is not null)
+        if (FlightTimeRules.Rotation(arrival.Sta, FlightTimeRules.ArrivalRecorded(arrival.TouchDown, arrival.OnBlock), departure.Std, departure.Atd, departure.TakeOff) is not null)
             return LinkFlightsResult.DepartureNotAfterArrival;
 
         arrival.LinkDepartureFlight(departure.Id);

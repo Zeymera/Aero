@@ -229,7 +229,7 @@ ON CONFLICT ("Code") DO NOTHING;
 CREATE TEMP TABLE sample_arrival (
     flight_number text, airline text, origin text, previous_airport text, aircraft_type text, registration text,
     terminal text, stand text, status text,
-    sta int, eta int, touch_down int, ata int, on_block int,
+    sta int, eta int, touch_down int, on_block int,
     divert_airport text, cancelled int, comment text,
     pax1 int, pax2 int, pax3 int, pax_transit int, pax_assist int, crew int, cockpit int,
     baggage_kg numeric, baggage_pcs numeric, cargo_kg numeric, mail_kg numeric
@@ -237,31 +237,31 @@ CREATE TEMP TABLE sample_arrival (
 
 INSERT INTO sample_arrival VALUES
  -- on time / arrived
- ('TK 9101','THY','IST','IST','A320','QXA641','B','P01','ONB',  -180,-185,-187,-187,-176, NULL,NULL,'Sample data: arrived 5 min early, on block',
+ ('TK 9101','THY','IST','IST','A320','QXA641','B','P01','ONB',  -180,-185,-187,-176, NULL,NULL,'Sample data: arrived 5 min early, on block',
     150,14,4,   6,3, 6,2, 2150,190, 800,120),
- ('BA 9102','BAW','LHR','LHR','B734','QXA123','B','P02','LND',    -20, -12, -12,NULL,NULL, NULL,NULL,'Sample data: landed 8 min late, taxiing in',
+ ('BA 9102','BAW','LHR','LHR','B734','QXA123','B','P02','LND',    -20, -12, -12,NULL, NULL,NULL,'Sample data: landed 8 min late, taxiing in',
     140,12,3,   0,2, 5,2, 1800,160, 300, 40),
  -- scheduled, on time and delayed
- ('LH 9103','DLH','FRA','FRA','B738','QXA145','B','P03','SKD',   45,  45,NULL,NULL,NULL, NULL,NULL,'Sample data: scheduled, on time',
+ ('LH 9103','DLH','FRA','FRA','B738','QXA145','B','P03','SKD',   45,  45,NULL,NULL, NULL,NULL,'Sample data: scheduled, on time',
     160,15,4,   8,1, 6,2, 2000,180, 500, 60),
- ('KL 9104','KLM','AMS','AMS','B738','QXA174','B','P04','SKD',   95, 140,NULL,NULL,NULL, NULL,NULL,'Sample data: delayed 45 min (weather at the origin)',
+ ('KL 9104','KLM','AMS','AMS','B738','QXA174','B','P04','SKD',   95, 140,NULL,NULL, NULL,NULL,'Sample data: delayed 45 min (weather at the origin)',
     155,10,2,   4,0, 6,2, 1900,170, 250, 30),
  -- a flight with a stop: DXB -> IST -> ZMA, so the previous airport (IST) differs from the origin (DXB)
- ('EK 9106','UAE','DXB','IST','B738','QXA291','B','P05','SKD',  150, 150,NULL,NULL,NULL, NULL,NULL,'Sample data: via IST, the previous airport differs from the origin',
+ ('EK 9106','UAE','DXB','IST','B738','QXA291','B','P05','SKD',  150, 150,NULL,NULL, NULL,NULL,'Sample data: via IST, the previous airport differs from the origin',
     170,9,3,    22,4, 6,2, 2600,230, 1500,200),
  -- cancelled (CancellationDateTime is set, as the Cancel flow does)
- ('AZ 9107','AZA','FCO','FCO','A320','QXA236','B',NULL,'CNL',   210,NULL,NULL,NULL,NULL, NULL, -60,'Sample data: cancelled by the airline',
+ ('AZ 9107','AZA','FCO','FCO','A320','QXA236','B',NULL,'CNL',   210,NULL,NULL,NULL, NULL, -60,'Sample data: cancelled by the airline',
     NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL),
  -- diverted to the other Zetaland airport
- ('IB 9108','IBE','MAD','MAD','A321','QXA182','B',NULL,'DIV',   -60, -60,NULL,NULL,NULL, 'ZMB',NULL,'Sample data: diverted to ZMB because of weather',
+ ('IB 9108','IBE','MAD','MAD','A321','QXA182','B',NULL,'DIV',   -60, -60,NULL,NULL, 'ZMB',NULL,'Sample data: diverted to ZMB because of weather',
     NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL),
  -- domestic (ZMB -> ZMA): country type D, terminal A
- ('TK 9109','THY','ZMB','ZMB','A319','QXA643','A','P06','SKD',  300, 300,NULL,NULL,NULL, NULL,NULL,'Sample data: domestic flight (country type D)',
+ ('TK 9109','THY','ZMB','ZMB','A319','QXA643','A','P06','SKD',  300, 300,NULL,NULL, NULL,NULL,'Sample data: domestic flight (country type D)',
     120,8,2,    0,2, 5,2, 1200,110, 100, 20),
  -- tomorrow and yesterday
- ('LH 9110','DLH','FRA','FRA','B789','QXA147','B','P07','SKD', 1500,1500,NULL,NULL,NULL, NULL,NULL,'Sample data: tomorrow, wide-body',
+ ('LH 9110','DLH','FRA','FRA','B789','QXA147','B','P07','SKD', 1500,1500,NULL,NULL, NULL,NULL,'Sample data: tomorrow, wide-body',
     240,20,6,   30,6, 10,3, 4600,410, 4200,350),
- ('BA 9111','BAW','LHR','LHR','B734','QXA123','B','P01','ONB', -1500,-1498,-1500,-1500,-1490, NULL,NULL,'Sample data: yesterday, completed',
+ ('BA 9111','BAW','LHR','LHR','B734','QXA123','B','P01','ONB', -1500,-1498,-1500,-1490, NULL,NULL,'Sample data: yesterday, completed',
     135,11,2,   3,1, 5,2, 1700,150, 260, 35);
 
 -- The flights. FlightDate = the local day of STA. CountryType = the worst (highest severity) country type of the origin and
@@ -270,7 +270,7 @@ INSERT INTO ops."ArrivalFlight" (
     "AirlineCode", "FlightNumber", "FlightDate", "FlightTypeCode", "StatusCode", "CountryType",
     "AircraftCode", "AircraftTypeCode", "ParkPositionCode", "CurrentParkPositionCode", "TerminalCode",
     "Comment", "IsGeneralAviation", "CancellationDateTime",
-    "Sta", "Eta", "Ata", "TouchDown", "OnBlock", "OriginAirportCode", "PreviousAirportCode", "DivertAirportCode", "IsDivertedFlight",
+    "Sta", "Eta", "TouchDown", "OnBlock", "OriginAirportCode", "PreviousAirportCode", "DivertAirportCode", "IsDivertedFlight",
     "CreatedAt", "CreatedBy")
 SELECT a.airline, a.flight_number, ((cfg.t0 + a.sta * interval '1 minute') AT TIME ZONE cfg.tz)::date, 'J', a.status,
        (SELECT ct."Code" FROM metadata."Airport" ap
@@ -282,7 +282,6 @@ SELECT a.airline, a.flight_number, ((cfg.t0 + a.sta * interval '1 minute') AT TI
        a.comment, false, cfg.t0 + a.cancelled * interval '1 minute',
        cfg.t0 + a.sta * interval '1 minute',
        cfg.t0 + a.eta * interval '1 minute',
-       cfg.t0 + a.ata * interval '1 minute',
        cfg.t0 + a.touch_down * interval '1 minute',
        cfg.t0 + a.on_block * interval '1 minute',
        a.origin, a.previous_airport, a.divert_airport, a.divert_airport IS NOT NULL,

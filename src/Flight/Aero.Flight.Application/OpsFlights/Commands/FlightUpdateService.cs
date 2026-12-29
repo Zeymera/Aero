@@ -40,7 +40,7 @@ public sealed class FlightUpdateService(
         var r = request with { FlightNumber = FlightNumberFormat.Normalize(request.FlightNumber) };
         if (flight.DepartureFlightId is { } departureId
             && await db.Query<DepartureFlight>().AsNoTracking().FirstOrDefaultAsync(f => f.Id == departureId, ct) is { } linkedDeparture
-            && FlightTimeRules.Rotation(r.Sta, r.Ata ?? flight.Ata, linkedDeparture.Std, linkedDeparture.Atd) is { } arrivalError)
+            && FlightTimeRules.Rotation(r.Sta, FlightTimeRules.ArrivalRecorded(r.TouchDown ?? flight.TouchDown, r.OnBlock ?? flight.OnBlock), linkedDeparture.Std, linkedDeparture.Atd, linkedDeparture.TakeOff) is { } arrivalError)
             return new UpdateFlightResult(UpdateFlightOutcome.InvalidTimes, null, arrivalError);
 
         var day = await FlightDay.LoadAsync(db, ct);
@@ -71,7 +71,6 @@ public sealed class FlightUpdateService(
                 r.BaggageWeight, r.BaggageTotal, r.CargoWeight, r.MailWeight, r.TotalWeight, r.EquipmentWeight, r.CabinLuggage));
         flight.UpdateEta(r.Eta);
         if (r.TouchDown is { } touchDown) flight.RecordTouchDown(touchDown);
-        if (r.Ata is { } ata) flight.RecordAta(ata);
         if (r.OnBlock is { } onBlock) flight.RecordOnBlock(onBlock);
         SmallAirportRules.FillTouchdown(flight, await SmallAirportSettings.LoadAsync(config, ct));
 
@@ -90,7 +89,7 @@ public sealed class FlightUpdateService(
         var r = request with { FlightNumber = FlightNumberFormat.Normalize(request.FlightNumber) };
         if (flight.ArrivalFlightId is { } arrivalId
             && await db.Query<ArrivalFlight>().AsNoTracking().FirstOrDefaultAsync(f => f.Id == arrivalId, ct) is { } linkedArrival
-            && FlightTimeRules.Rotation(linkedArrival.Sta, linkedArrival.Ata, r.Std, r.Atd ?? flight.Atd) is { } departureError)
+            && FlightTimeRules.Rotation(linkedArrival.Sta, FlightTimeRules.ArrivalRecorded(linkedArrival.TouchDown, linkedArrival.OnBlock), r.Std, r.Atd ?? flight.Atd, r.TakeOff ?? flight.TakeOff) is { } departureError)
             return new UpdateFlightResult(UpdateFlightOutcome.InvalidTimes, null, departureError);
 
         var day = await FlightDay.LoadAsync(db, ct);
@@ -177,12 +176,12 @@ public sealed class FlightUpdateService(
     // A message whose times break a time rule loses those times; its other fields still apply.
     private ArrivalFlightUpdated KeepValidTimes(ArrivalFlight flight, ArrivalFlightUpdated m)
     {
-        var errors = FlightTimeRules.Arrival(flight.TouchDown, m.Ata ?? flight.Ata, m.OnBlock ?? flight.OnBlock, Now);
+        var errors = FlightTimeRules.Arrival(m.TouchDown ?? flight.TouchDown, m.OnBlock ?? flight.OnBlock, Now);
         if (errors.Count == 0)
             return m;
 
         logger?.LogWarning("Arrival {Flight}: times of an update ignored: {Errors}", flight.FlightNumber, string.Join(" ", errors));
-        return m with { Ata = null, OnBlock = null };
+        return m with { TouchDown = null, OnBlock = null };
     }
 
     private DepartureFlightUpdated KeepValidTimes(DepartureFlight flight, DepartureFlightUpdated m)

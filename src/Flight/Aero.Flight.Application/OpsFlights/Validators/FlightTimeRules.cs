@@ -6,14 +6,12 @@ public static class FlightTimeRules
 
     public const string AtdRequired = "Actual departure time is required when take-off is set.";
 
-    public static IReadOnlyList<string> Arrival(DateTimeOffset? touchDown, DateTimeOffset? ata, DateTimeOffset? onBlock, DateTimeOffset now)
+    public static IReadOnlyList<string> Arrival(DateTimeOffset? touchDown, DateTimeOffset? onBlock, DateTimeOffset now)
     {
         var errors = new List<string>();
         if (touchDown is { } td && onBlock is { } ob && ob < td)
             errors.Add("On block cannot be before touchdown.");
-        if (ata is { } a && onBlock is { } ob2 && ob2 < a)
-            errors.Add("On block cannot be before the actual arrival time.");
-        AddFuture(errors, now, ("Touchdown", touchDown), ("Actual arrival time", ata), ("On block", onBlock));
+        AddFuture(errors, now, ("Touchdown", touchDown), ("On block", onBlock));
         return errors;
     }
 
@@ -32,11 +30,18 @@ public static class FlightTimeRules
         return errors;
     }
 
-    public static string? Rotation(DateTimeOffset arrivalSta, DateTimeOffset? arrivalAta, DateTimeOffset departureStd, DateTimeOffset? departureAtd)
+    // The arrival actual time is calculated, never stored: on block, else touchdown, else ETA, else STA.
+    public static DateTimeOffset ArrivalActual(DateTimeOffset sta, DateTimeOffset? eta, DateTimeOffset? touchDown, DateTimeOffset? onBlock)
+        => ArrivalRecorded(touchDown, onBlock) ?? eta ?? sta;
+
+    public static DateTimeOffset? ArrivalRecorded(DateTimeOffset? touchDown, DateTimeOffset? onBlock) => onBlock ?? touchDown;
+
+    // arrivalRecorded is the arrival actual from touchdown or on block only; an arrival with neither never blocks the departure.
+    public static string? Rotation(DateTimeOffset arrivalSta, DateTimeOffset? arrivalRecorded, DateTimeOffset departureStd, DateTimeOffset? departureAtd, DateTimeOffset? departureTakeOff)
     {
         if (departureStd <= arrivalSta)
             return "The departure must be scheduled after the linked arrival.";
-        if (arrivalAta is { } ata && departureAtd is { } atd && atd <= ata)
+        if (arrivalRecorded is { } actual && (departureAtd <= actual || departureTakeOff < actual))
             return "The departure cannot leave before the linked arrival has arrived.";
         return null;
     }
