@@ -74,7 +74,7 @@ public class ClearArrivalTimesTests
         await using var _c = context;
         var validator = new UpdateArrivalFlightRequestValidator(new FixedClock(_noon.AddDays(1)));
 
-        Assert.True((await validator.ValidateAsync(Request(clearTouchDown: true, clearOnBlock: true), Ct)).IsValid);
+        Assert.True((await validator.ValidateAsync(Request(clearTouchDown: true, clearOnBlock: true) with { FlightNumber = "TK 100" }, Ct)).IsValid);
         Assert.Contains((await validator.ValidateAsync(Request(touchDown: _noon, clearTouchDown: true) with { FlightNumber = "TK 100" }, Ct)).Errors, e => e.PropertyName == "TouchDown");
         Assert.Contains((await validator.ValidateAsync(Request(onBlock: _noon, clearOnBlock: true) with { FlightNumber = "TK 100" }, Ct)).Errors, e => e.PropertyName == "OnBlock");
 
