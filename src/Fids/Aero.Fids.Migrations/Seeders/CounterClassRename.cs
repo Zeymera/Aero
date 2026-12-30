@@ -1,9 +1,10 @@
+using Aero.Fids.Application.Persistence;
 using System.Text.Json;
 using Aero.Fids.Domain.Flights;
 using Aero.Fids.Domain.Settings;
 using Microsoft.EntityFrameworkCore;
 
-namespace Aero.Fids.Application.Persistence;
+namespace Aero.Fids.Migrations.Seeders;
 
 /// <summary>
 /// Carries the data stored under the former names of the counter class feature over to the current names, so an existing database

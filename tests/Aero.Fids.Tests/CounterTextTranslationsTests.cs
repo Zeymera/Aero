@@ -1,3 +1,6 @@
+extern alias MigrationsProject;
+
+using MigrationsProject::Aero.Fids.Migrations.Seeders;
 using Aero.Fids.Application.Persistence;
 using Aero.Fids.Domain.Settings;
 using Microsoft.EntityFrameworkCore;
@@ -32,7 +35,7 @@ public class CounterTextTranslationsTests
         await CounterTextTranslations.MigrateAsync(db, _ct);
 
         var rows = await RowsAsync(db, "tr");
-        Assert.Equal(CounterTextTranslations.TurkishTexts.Count, rows.Count);
+        Assert.Equal(CounterTextTranslations.ChangedKeys.Count, rows.Count);
         Assert.Equal("Kontuar açık", rows["COUNTER_OPEN"].Text);
         Assert.Equal("Kontuar", rows["TITLE_COUNTER"].Text);
         Assert.Equal("Bagaj yalnızca kontuarda kabul edilir.", rows["BELT_FOOT_DEPARTURE"].Text);
@@ -139,5 +142,21 @@ public class CounterTextTranslationsTests
         Assert.Equal(("Kontuar", "Kontuar açık", "Kontuar"), (rows["TITLE_COUNTER"].Text, rows["COUNTER_OPEN"].Text, rows["COL_COUNTER"].Text));
         Assert.Equal(("Bagaj yalnızca kontuarda kabul edilir.", true), (rows["BELT_FOOT_DEPARTURE"].Text, rows["BELT_FOOT_DEPARTURE"].IsHidden));
         Assert.Equal((1, 4), (result.TurkishAdded, result.TurkishReplaced));
+    }
+
+    [Fact]
+    public async Task The_other_Turkish_counter_texts_with_the_earlier_wording_are_replaced_but_never_added()
+    {
+        using var db = await DatabaseAsync();
+        db.ScreenTranslationSet.Add(ScreenTranslation.Create("tr", "COUNTER_CLOSED", "Gişe kapalı"));
+        db.ScreenTranslationSet.Add(ScreenTranslation.Create("tr", "COUNTER_LATER", "Bizim yazdığımız metin"));
+        await db.SaveChangesAsync(_ct);
+
+        await CounterTextTranslations.MigrateAsync(db, _ct);
+
+        var rows = await RowsAsync(db, "tr");
+        Assert.Equal("Kontuar kapalı", rows["COUNTER_CLOSED"].Text);
+        Assert.Equal("Bizim yazdığımız metin", rows["COUNTER_LATER"].Text);
+        Assert.DoesNotContain("COUNTER_SIDE_2", rows.Keys);
     }
 }

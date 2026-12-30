@@ -282,6 +282,7 @@ as they are (list at the end of this section). Sections 1 to 8 above describe th
   from `BuiltInLanguages`. A new FIDS database now gets English (the catalog itself) and Arabic only. The mechanism is
   unchanged: an admin can still add any language. The tests that used `tr` as the second language now create French
   (`fr`) as an admin language.
+  *Update 30 Dec 2026: Turkish is a built-in language again (the owner asked for it back); the data now lives in `Aero.Fids.Migrations/Seeders` (`ScreenTextsTurkish.cs`, `ScreenTextsArabic.cs`, `BuiltInLanguages.cs`), so a new FIDS database gets English, Turkish and Arabic.*
 * The Turkish remark `RESA` ("RESA ya transfer olacak uçuşlar").
 * Turkish counter descriptions (`UZUN`, `KISA`, `CIP KONTUAR`, `1. ADA`) and Turkish country-name spelling are gone with the new `counters.csv`; `countries.csv` still has `TR` "TURKIYE" as a normal international country.
 * Flight had no other Turkish strings. Arabic stays (not Turkey-specific).

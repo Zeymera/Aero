@@ -1,8 +1,9 @@
+using Aero.Fids.Application.Persistence;
 using Aero.Fids.Domain.Flights;
 using Aero.Fids.Domain.Settings;
 using Microsoft.EntityFrameworkCore;
 
-namespace Aero.Fids.Application.Persistence;
+namespace Aero.Fids.Migrations.Seeders;
 
 /// <summary>
 /// Writes the counter wording of the screen texts that changed from the former wording into the database: the Turkish texts of an
@@ -16,17 +17,22 @@ public static class CounterTextTranslations
 
     private static readonly string _former = string.Concat("Check", "-in");
 
-    /// <summary>The Turkish wording of each changed text. Placeholders would stay exactly as in English; these texts have none.</summary>
-    public static readonly IReadOnlyDictionary<string, string> TurkishTexts = new Dictionary<string, string>
-    {
-        [RemarkCodes.CounterOpen] = "Kontuar açık",
-        ["TITLE_COUNTER"] = "Kontuar",
-        ["COL_COUNTER"] = "Kontuar",
-        ["FOOT_DEPARTURES"] = "Lütfen pasaportunuzu ve biniş kartınızı hazır bulundurun. Kontuar, kalkıştan 60 dakika önce kapanır.",
-        ["BELT_FOOT_DEPARTURE"] = "Bagaj yalnızca kontuarda kabul edilir.",
-    };
+    /// <summary>The five texts whose wording changed with the rename. A missing Turkish row of these is added.</summary>
+    public static readonly IReadOnlyList<string> ChangedKeys =
+        [RemarkCodes.CounterOpen, "TITLE_COUNTER", "COL_COUNTER", "FOOT_DEPARTURES", "BELT_FOOT_DEPARTURE"];
 
-    // The Turkish wording an earlier version of this step wrote (with the other counter word): a row that still has it is replaced.
+    /// <summary>The current Turkish wording of each text this step looks after: always the built-in Turkish language, never a second table.</summary>
+    private static IReadOnlyDictionary<string, string> TurkishTexts
+    {
+        get
+        {
+            var turkish = BuiltInLanguages.All.Single(l => l.Code == Turkish).Texts;
+            return _earlierTurkish.Keys.Concat(ChangedKeys).Distinct().ToDictionary(k => k, k => turkish[k]);
+        }
+    }
+
+    // The Turkish wording the earlier versions wrote (with the other counter word, or the former word): a row that still has exactly this is
+    // replaced. The three last texts are not in ChangedKeys: they are only replaced, never added.
     private static readonly Dictionary<string, string> _earlierTurkish = new()
     {
         [RemarkCodes.CounterOpen] = "Gişe açık",
@@ -34,6 +40,9 @@ public static class CounterTextTranslations
         ["COL_COUNTER"] = "Gişe",
         ["FOOT_DEPARTURES"] = "Lütfen pasaportunuzu ve biniş kartınızı hazır bulundurun. Gişe, kalkıştan 60 dakika önce kapanır.",
         ["BELT_FOOT_DEPARTURE"] = "Bagaj yalnızca gişede kabul edilir.",
+        ["COUNTER_CLOSED"] = "Gişe kapalı",
+        ["COUNTER_LATER"] = "Bu gişede daha sonra",
+        ["COUNTER_SIDE_2"] = string.Concat("Powerbank ve yedek piller el bagajında taşınmalı, ", "check", "-in bagajına konmamalıdır."),
     };
 
     // The former built-in Arabic wording of the two texts the rename left behind (the other three move with their keys in CounterClassRename).
@@ -98,6 +107,8 @@ public static class CounterTextTranslations
         {
             if (!rows.TryGetValue(key, out var row))
             {
+                if (!ChangedKeys.Contains(key))
+                    continue;
                 db.ScreenTranslationSet.Add(ScreenTranslation.Create(code, key, text));
                 added++;
             }
@@ -120,5 +131,5 @@ public static class CounterTextTranslations
         || text.Contains(_former.Replace("-", " "), StringComparison.OrdinalIgnoreCase)
         || text.Contains("kayıt", StringComparison.OrdinalIgnoreCase)
         || text.Contains("kayit", StringComparison.OrdinalIgnoreCase)
-        || text == _earlierTurkish[key];
+        || (_earlierTurkish.TryGetValue(key, out var earlier) && text == earlier);
 }

@@ -1,3 +1,6 @@
+extern alias MigrationsProject;
+
+using MigrationsProject::Aero.Fids.Migrations.Seeders;
 using System.Text.Json;
 using Aero.Fids.Application;
 using Aero.Fids.Application.Clients;
@@ -47,6 +50,7 @@ public class ScreenTextsTests
         => Assert.Equal(ScreenTexts.All.Count, ScreenTexts.All.Select(t => t.Key).Distinct().Count());
 
     [Theory]
+    [InlineData("tr")]
     [InlineData("ar")]
     public void A_built_in_language_has_every_text_with_the_same_placeholders(string code)
     {
@@ -240,7 +244,7 @@ public class ScreenLanguageServiceTests
         public SettingsService Settings { get; }
         public DisplayClientService DisplayClients { get; }
 
-        // The built-in languages, plus French as the admin's own second language (the airport ships English and Arabic only).
+        // The built-in languages, plus French as the admin's own second language (the airport ships English, Turkish and Arabic).
         public async Task<int> SeedAsync(bool french = true)
         {
             var added = await ScreenLanguageSeeder.SeedAsync(Db, Ct);
@@ -266,7 +270,7 @@ public class ScreenLanguageServiceTests
         new("DEP-1", DisplayClientTypes.DepartureFlightList, null, null, Language: language);
 
     [Fact]
-    public async Task A_new_database_gets_English_and_Arabic()
+    public async Task A_new_database_gets_English_Turkish_and_Arabic()
     {
         using var f = new Fixture();
         await f.SeedAsync(french: false);
@@ -274,7 +278,9 @@ public class ScreenLanguageServiceTests
         var languages = await f.Service.ListAsync(Ct);
 
         Assert.Equal("en", languages[0].Code);
-        Assert.Equal(["ar", "en"], languages.Select(l => l.Code).Order());
+        Assert.Equal(["ar", "en", "tr"], languages.Select(l => l.Code).Order());
+        Assert.False(languages.Single(l => l.Code == "tr").IsRightToLeft);
+        Assert.Equal("Gidiş", (await f.ScreensAsync()).TextsFor("tr")["TITLE_DEPARTURES"]);
         Assert.All(languages, l => Assert.Equal(0, l.Untranslated));
         Assert.True(languages.Single(l => l.Code == "ar").IsRightToLeft);
         Assert.Equal("المغادرة", (await f.ScreensAsync()).TextsFor("ar")["TITLE_DEPARTURES"]);
@@ -449,7 +455,7 @@ public class ScreenLanguageServiceTests
 
         var all = given.AllTexts.Languages;
 
-        Assert.Equal(["ar", "en", "fr"], all.Keys);
+        Assert.Equal(["ar", "en", "fr", "tr"], all.Keys);
         Assert.True(all["ar"].RightToLeft);
         Assert.False(all["fr"].RightToLeft);
         Assert.All(all.Values, language => Assert.Equal(ScreenTexts.All.Count, language.Texts.Count));

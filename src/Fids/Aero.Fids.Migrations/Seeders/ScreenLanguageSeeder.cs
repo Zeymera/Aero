@@ -3,7 +3,7 @@ using Aero.Fids.Application.Persistence;
 using Aero.Fids.Domain.Settings;
 using Microsoft.EntityFrameworkCore;
 
-namespace Aero.Fids.Application.Languages;
+namespace Aero.Fids.Migrations.Seeders;
 
 /// <summary>
 /// Puts the built-in languages and their wording in a tenant's database. It runs on every migration run, and remembers what

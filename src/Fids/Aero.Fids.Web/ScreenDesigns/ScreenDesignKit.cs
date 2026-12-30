@@ -1,6 +1,4 @@
 using Aero.Fids.Application.ScreenDesigns;
-using Aero.Fids.Domain.Settings;
-using System.Text.Json;
 using Microsoft.Extensions.FileProviders;
 
 namespace Aero.Fids.Web.ScreenDesigns;
@@ -28,30 +26,16 @@ public sealed class ScreenDesignKit
     private readonly IReadOnlyList<PackageFile> _kitFiles;
     private readonly IFileProvider _webRoot;
 
+    // The screen texts of the built-in languages ship as sample-data/texts-<lang>.json in the kit folder; a test fails when they differ from the
+    // built-in data of the migration project, which the web project cannot reference.
     public ScreenDesignKit(string root, IFileProvider webRoot)
     {
         if (!Directory.Exists(root))
             throw new InvalidOperationException($"The screen design kit folder '{root}' does not exist.");
 
         _kitFiles = [.. Directory.GetFiles(root, "*", SearchOption.AllDirectories)
-            .Select(f => new PackageFile(ScreenDesignPackage.NormalizePath(Path.GetRelativePath(root, f)), File.ReadAllBytes(f))),
-            .. SampleTexts()];
+            .Select(f => new PackageFile(ScreenDesignPackage.NormalizePath(Path.GetRelativePath(root, f)), File.ReadAllBytes(f)))];
         _webRoot = webRoot;
-    }
-
-    // sample-data/texts-<lang>.json of each built-in language, what the SDK reads in sample mode (&lang=ar). Made from
-    // the catalog here, so the kit never lags behind it.
-    private static IEnumerable<PackageFile> SampleTexts()
-    {
-        var languages = new TenantScreenLanguages(
-            BuiltInLanguages.All.Select(l => ScreenLanguage.Create(l.Code, l.Name, l.IsRightToLeft)),
-            BuiltInLanguages.All.SelectMany(l => l.Texts.Select(t => ScreenTranslation.Create(l.Code, t.Key, t.Value))),
-            null, LanguageRotation.Off);
-        return BuiltInLanguages.All.Select(l => new PackageFile(
-            $"sample-data/texts-{l.Code}.json",
-            JsonSerializer.SerializeToUtf8Bytes(
-                new { language = l.Code, rightToLeft = l.IsRightToLeft, texts = languages.TextsFor(l.Code) },
-                new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true })));
     }
 
     // The design's own files win over the kit's: a design may have a README of its own.

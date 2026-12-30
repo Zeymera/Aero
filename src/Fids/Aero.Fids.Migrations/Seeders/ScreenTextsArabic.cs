@@ -1,6 +1,6 @@
 using Aero.Fids.Domain.Flights;
 
-namespace Aero.Fids.Domain.Settings;
+namespace Aero.Fids.Migrations.Seeders;
 
 /// <summary>
 /// The Arabic wording a new airport database is seeded with, by key. See <see cref="BuiltInLanguages"/>.

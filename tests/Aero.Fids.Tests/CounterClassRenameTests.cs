@@ -1,5 +1,7 @@
+extern alias MigrationsProject;
+
+using MigrationsProject::Aero.Fids.Migrations.Seeders;
 using System.Text.Json;
-using Aero.Fids.Application.Languages;
 using Aero.Fids.Application.Persistence;
 using Aero.Fids.Domain.Flights;
 using Aero.Fids.Domain.Settings;

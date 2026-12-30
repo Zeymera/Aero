@@ -1,5 +1,4 @@
-﻿using Aero.Fids.Application.Languages;
-using Aero.Fids.Application.Persistence;
+﻿
 using Aero.Fids.Infrastructure.Persistence;
 using Aero.Fids.Migrations;
 using Aero.Fids.Migrations.Seeders;
