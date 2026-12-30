@@ -16,7 +16,7 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229120922_AirlineLogoPurpose";
+    public override string LastMigrationId => "20261230120506_FidsAuditTables";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -94,7 +94,7 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("AirlineCode", "SizeName", "Purpose")
                     .IsUnique();
 
-                b.ToTable("AirlineLogo");
+                b.ToTable("AirlineLogo", "metadata");
             });
 
         modelBuilder.Entity("Aero.Fids.Domain.AirlineLogos.AirlineLogoText", b =>
@@ -113,7 +113,511 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("AirlineLogoId", "LanguageCode");
 
-                b.ToTable("AirlineLogoText");
+                b.ToTable("AirlineLogoText", "metadata");
+            });
+
+        modelBuilder.Entity("Aero.Fids.Domain.Audit.AirlineLogoAudit", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("PrimaryKey")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Snapshot")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTime>("Timestamp")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Action", "Timestamp");
+
+                b.ToTable("AirlineLogoAudit", "audits");
+            });
+
+        modelBuilder.Entity("Aero.Fids.Domain.Audit.AirlineLogoTextAudit", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("PrimaryKey")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Snapshot")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTime>("Timestamp")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Action", "Timestamp");
+
+                b.ToTable("AirlineLogoTextAudit", "audits");
+            });
+
+        modelBuilder.Entity("Aero.Fids.Domain.Audit.DisplayClientAudit", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("PrimaryKey")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Snapshot")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTime>("Timestamp")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Action", "Timestamp");
+
+                b.ToTable("DisplayClientAudit", "audits");
+            });
+
+        modelBuilder.Entity("Aero.Fids.Domain.Audit.DisplayClientGroupAudit", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("PrimaryKey")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Snapshot")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTime>("Timestamp")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Action", "Timestamp");
+
+                b.ToTable("DisplayClientGroupAudit", "audits");
+            });
+
+        modelBuilder.Entity("Aero.Fids.Domain.Audit.FidsSettingAudit", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("PrimaryKey")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Snapshot")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTime>("Timestamp")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Action", "Timestamp");
+
+                b.ToTable("FidsSettingAudit", "audits");
+            });
+
+        modelBuilder.Entity("Aero.Fids.Domain.Audit.FieldMappingAudit", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("PrimaryKey")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Snapshot")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTime>("Timestamp")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Action", "Timestamp");
+
+                b.ToTable("FieldMappingAudit", "audits");
+            });
+
+        modelBuilder.Entity("Aero.Fids.Domain.Audit.FlightTypeMappingAudit", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("PrimaryKey")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Snapshot")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTime>("Timestamp")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Action", "Timestamp");
+
+                b.ToTable("FlightTypeMappingAudit", "audits");
+            });
+
+        modelBuilder.Entity("Aero.Fids.Domain.Audit.ScreenDesignAudit", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("PrimaryKey")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Snapshot")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTime>("Timestamp")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Action", "Timestamp");
+
+                b.ToTable("ScreenDesignAudit", "audits");
+            });
+
+        modelBuilder.Entity("Aero.Fids.Domain.Audit.ScreenDesignFileAudit", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("PrimaryKey")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Snapshot")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTime>("Timestamp")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Action", "Timestamp");
+
+                b.ToTable("ScreenDesignFileAudit", "audits");
+            });
+
+        modelBuilder.Entity("Aero.Fids.Domain.Audit.ScreenDesignVersionAudit", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("PrimaryKey")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Snapshot")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTime>("Timestamp")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Action", "Timestamp");
+
+                b.ToTable("ScreenDesignVersionAudit", "audits");
+            });
+
+        modelBuilder.Entity("Aero.Fids.Domain.Audit.ScreenLanguageAudit", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("PrimaryKey")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Snapshot")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTime>("Timestamp")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Action", "Timestamp");
+
+                b.ToTable("ScreenLanguageAudit", "audits");
+            });
+
+        modelBuilder.Entity("Aero.Fids.Domain.Audit.ScreenTranslationAudit", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("PrimaryKey")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Snapshot")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTime>("Timestamp")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Action", "Timestamp");
+
+                b.ToTable("ScreenTranslationAudit", "audits");
+            });
+
+        modelBuilder.Entity("Aero.Fids.Domain.Audit.SignageImageAudit", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("PrimaryKey")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Snapshot")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTime>("Timestamp")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Action", "Timestamp");
+
+                b.ToTable("SignageImageAudit", "audits");
+            });
+
+        modelBuilder.Entity("Aero.Fids.Domain.Audit.StatusMappingAudit", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("PrimaryKey")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Snapshot")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTime>("Timestamp")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Action", "Timestamp");
+
+                b.ToTable("StatusMappingAudit", "audits");
             });
 
         modelBuilder.Entity("Aero.Fids.Domain.Boards.DisplayClient", b =>
@@ -177,7 +681,7 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ScreenDesignId");
 
-                b.ToTable("DisplayClient");
+                b.ToTable("DisplayClient", "metadata");
             });
 
         modelBuilder.Entity("Aero.Fids.Domain.Boards.DisplayClientGroup", b =>
@@ -207,7 +711,7 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ParentId", "Name")
                     .IsUnique();
 
-                b.ToTable("DisplayClientGroup");
+                b.ToTable("DisplayClientGroup", "metadata");
             });
 
         modelBuilder.Entity("Aero.Fids.Domain.Flights.FieldMapping", b =>
@@ -244,7 +748,7 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("TargetField", "FlightType");
 
-                b.ToTable("FieldMapping");
+                b.ToTable("FieldMapping", "metadata");
             });
 
         modelBuilder.Entity("Aero.Fids.Domain.Flights.FlightTypeMapping", b =>
@@ -276,7 +780,7 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Code")
                     .IsUnique();
 
-                b.ToTable("FlightTypeMapping");
+                b.ToTable("FlightTypeMapping", "metadata");
             });
 
         modelBuilder.Entity("Aero.Fids.Domain.Flights.StatusMapping", b =>
@@ -310,7 +814,7 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("Dimension", "FlightType", "ExternalValue");
 
-                b.ToTable("StatusMapping");
+                b.ToTable("StatusMapping", "metadata");
             });
 
         modelBuilder.Entity("Aero.Fids.Domain.ScreenDesigns.ScreenDesign", b =>
@@ -356,7 +860,7 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasFilter("\"IsDefault\"");
 
-                b.ToTable("ScreenDesign");
+                b.ToTable("ScreenDesign", "metadata");
             });
 
         modelBuilder.Entity("Aero.Fids.Domain.ScreenDesigns.ScreenDesignFile", b =>
@@ -397,7 +901,7 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ScreenDesignVersionId", "Path")
                     .IsUnique();
 
-                b.ToTable("ScreenDesignFile");
+                b.ToTable("ScreenDesignFile", "metadata");
             });
 
         modelBuilder.Entity("Aero.Fids.Domain.ScreenDesigns.ScreenDesignVersion", b =>
@@ -434,7 +938,7 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ScreenDesignId", "Number")
                     .IsUnique();
 
-                b.ToTable("ScreenDesignVersion");
+                b.ToTable("ScreenDesignVersion", "metadata");
             });
 
         modelBuilder.Entity("Aero.Fids.Domain.Settings.FidsSetting", b =>
@@ -449,7 +953,7 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Key");
 
-                b.ToTable("FidsSetting");
+                b.ToTable("FidsSetting", "ops");
             });
 
         modelBuilder.Entity("Aero.Fids.Domain.Settings.ScreenLanguage", b =>
@@ -468,7 +972,7 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Code");
 
-                b.ToTable("ScreenLanguage");
+                b.ToTable("ScreenLanguage", "metadata");
             });
 
         modelBuilder.Entity("Aero.Fids.Domain.Settings.ScreenTranslation", b =>
@@ -491,7 +995,7 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("LanguageCode", "Key");
 
-                b.ToTable("ScreenTranslation");
+                b.ToTable("ScreenTranslation", "metadata");
             });
 
         modelBuilder.Entity("Aero.Fids.Domain.Signages.SignageImage", b =>
@@ -530,7 +1034,7 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.ToTable("SignageImage");
+                b.ToTable("SignageImage", "metadata");
             });
 
         modelBuilder.Entity("Aero.Shared.Domain.AeroConfiguration", b =>
@@ -575,7 +1079,187 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.ToTable("AeroConfigurationSet");
+                b.ToTable("AeroConfiguration", "ops");
+            });
+
+        modelBuilder.Entity("Aero.Shared.Domain.Identity.Audits.AeroConfigurationAudit", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("PrimaryKey")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Snapshot")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTime>("Timestamp")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Action", "Timestamp");
+
+                b.ToTable("AeroConfigurationAudit", "audits");
+            });
+
+        modelBuilder.Entity("Aero.Shared.Domain.Identity.Audits.PermissionAudit", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("PrimaryKey")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Snapshot")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTime>("Timestamp")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Action", "Timestamp");
+
+                b.ToTable("PermissionAudit", "audits");
+            });
+
+        modelBuilder.Entity("Aero.Shared.Domain.Identity.Audits.RoleAudit", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("PrimaryKey")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Snapshot")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTime>("Timestamp")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Action", "Timestamp");
+
+                b.ToTable("RoleAudit", "audits");
+            });
+
+        modelBuilder.Entity("Aero.Shared.Domain.Identity.Audits.UserAudit", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("PrimaryKey")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Snapshot")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTime>("Timestamp")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Action", "Timestamp");
+
+                b.ToTable("UserAudit", "audits");
+            });
+
+        modelBuilder.Entity("Aero.Shared.Domain.Identity.Audits.UserRoleAudit", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("PrimaryKey")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Snapshot")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTime>("Timestamp")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Action", "Timestamp");
+
+                b.ToTable("UserRoleAudit", "audits");
             });
 
         modelBuilder.Entity("Aero.Shared.Domain.Identity.Permission", b =>
@@ -588,7 +1272,7 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Code");
 
-                b.ToTable("PermissionSet");
+                b.ToTable("Permission", "identity");
             });
 
         modelBuilder.Entity("Aero.Shared.Domain.Identity.RefreshToken", b =>
@@ -647,7 +1331,7 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.ToTable("Role");
+                b.ToTable("Role", "identity");
             });
 
         modelBuilder.Entity("Aero.Shared.Domain.Identity.RolePermission", b =>
@@ -660,7 +1344,7 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("RoleName", "PermissionCode");
 
-                b.ToTable("RolePermissionSet");
+                b.ToTable("RolePermission", "identity");
             });
 
         modelBuilder.Entity("Aero.Shared.Domain.Identity.User", b =>
@@ -717,7 +1401,7 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Username")
                     .IsUnique();
 
-                b.ToTable("User");
+                b.ToTable("User", "identity");
             });
 
         modelBuilder.Entity("Aero.Shared.Domain.Identity.UserRole", b =>
@@ -747,7 +1431,7 @@ partial class FidsDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("RoleName");
 
-                b.ToTable("UserRole");
+                b.ToTable("UserRole", "identity");
             });
 
         modelBuilder.Entity("Aero.Fids.Domain.AirlineLogos.AirlineLogoText", b =>

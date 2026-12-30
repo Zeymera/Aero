@@ -1,5 +1,6 @@
 using Aero.Fids.Domain.Contracts;
 using Aero.Shared.Application.Tenancy;
+using Aero.Shared.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Server.Circuits;
 
@@ -27,6 +28,17 @@ internal sealed class FidsTenantCircuitHandler : CircuitHandler, IDisposable
 
     public override async Task OnCircuitOpenedAsync(Circuit circuit, CancellationToken cancellationToken) =>
         await ResolveAsync(await _authenticationState.GetAuthenticationStateAsync(), cancellationToken);
+
+    // IHttpContextAccessor.HttpContext is not reliable inside a circuit after the first render, so every inbound call (an event
+    // handler, a render batch acknowledgement, a JS interop result) runs with the signed-in user as the audit user. The audit rows and
+    // the CreatedBy/UpdatedBy stamps of the pages then name that user. A new login in the same circuit is picked up on the next call.
+    public override Func<CircuitInboundActivityContext, Task> CreateInboundActivityHandler(Func<CircuitInboundActivityContext, Task> next) =>
+        async context =>
+        {
+            var state = await _authenticationState.GetAuthenticationStateAsync();
+            using (AuditUser.Use(AuditUser.NameOf(state.User)))
+                await next(context);
+        };
 
     public void Dispose() => _authenticationState.AuthenticationStateChanged -= OnAuthenticationStateChanged;
 

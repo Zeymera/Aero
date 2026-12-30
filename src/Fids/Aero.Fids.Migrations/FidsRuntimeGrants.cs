@@ -13,8 +13,8 @@ internal static class FidsRuntimeGrants
 {
     private const string _roleKey = "Tenancy:DatabaseUsers:Fids:Username";
 
-    // The Fids tables and the history table are in public.
-    private static readonly string[] _schemas = ["public"];
+    // The Fids tables are in identity, metadata and ops, their history in audits; RefreshTokenSet and the history table are in public.
+    private static readonly string[] _schemas = ["audits", "identity", "metadata", "ops", "public"];
 
     // One DO block, safe to run again. The values arrive as the transaction settings aero.grant_*
     // (set_config below), never inside the SQL text, and every name is formatted with %I.

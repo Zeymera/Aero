@@ -5,7 +5,12 @@ using Aero.Fids.Domain.Flights;
 using Aero.Fids.Domain.ScreenDesigns;
 using Aero.Fids.Domain.Settings;
 using Aero.Fids.Domain.Signages;
+using Aero.Fids.Domain.Audit;
+using Aero.Shared.Domain;
 using Aero.Shared.Domain.Identity;
+using Aero.Shared.Domain.Identity.Audits;
+using Aero.Shared.Infrastructure.Extensions;
+using Aero.Shared.Infrastructure.Persistence.Configuration;
 using Aero.Shared.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -32,7 +37,9 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
     {
         modelBuilder.Entity<User>(entity =>
         {
-            entity.ToTable("User");
+            entity.ToTable("User", "identity");
+            entity.HasAuditType<User, UserAudit>();
+            entity.IgnoreAudit(u => u.PasswordHash);
             entity.HasKey(u => u.Id);
             entity.Property(u => u.Username).IsRequired().HasMaxLength(100);
             entity.HasIndex(u => u.Username).IsUnique();
@@ -41,7 +48,8 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
 
         modelBuilder.Entity<Role>(entity =>
         {
-            entity.ToTable("Role");
+            entity.ToTable("Role", "identity");
+            entity.HasAuditType<Role, RoleAudit>();
             entity.HasKey(r => r.Id);
             entity.Property(r => r.Id).HasColumnName("Name").HasMaxLength(50);
         });
@@ -49,7 +57,8 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
         // Many-to-many between users and roles.
         modelBuilder.Entity<UserRole>(entity =>
         {
-            entity.ToTable("UserRole");
+            entity.ToTable("UserRole", "identity");
+            entity.HasAuditType<UserRole, UserRoleAudit>();
             entity.HasKey(ur => new { ur.UserId, ur.RoleName });
             entity.Property(ur => ur.RoleName).HasMaxLength(50);
             entity.HasOne(ur => ur.User).WithMany(u => u.Roles).HasForeignKey(ur => ur.UserId).OnDelete(DeleteBehavior.Cascade);
@@ -57,12 +66,28 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
         });
 
         // DataStoreContext exposes these sets too, so EF needs their keys.
-        modelBuilder.Entity<Permission>().HasKey(p => p.Code);
-        modelBuilder.Entity<RolePermission>().HasKey(rp => new { rp.RoleName, rp.PermissionCode });
+        modelBuilder.Entity<Permission>(entity =>
+        {
+            entity.ToTable("Permission", "identity");
+            entity.HasKey(p => p.Code);
+            entity.HasAuditType<Permission, PermissionAudit>();
+        });
+        modelBuilder.Entity<RolePermission>(entity =>
+        {
+            entity.ToTable("RolePermission", "identity");
+            entity.HasKey(rp => new { rp.RoleName, rp.PermissionCode });
+        });
+        // Not used by FIDS itself; the shared set creates the table, so it is in the same schema as in Flight.
+        modelBuilder.Entity<AeroConfiguration>(entity =>
+        {
+            entity.ToTable("AeroConfiguration", "ops");
+            entity.HasAuditType<AeroConfiguration, AeroConfigurationAudit>();
+        });
 
         modelBuilder.Entity<DisplayClient>(entity =>
         {
-            entity.ToTable("DisplayClient");
+            entity.ToTable("DisplayClient", "metadata");
+            entity.HasAuditType<DisplayClient, DisplayClientAudit>();
             entity.HasKey(d => d.Id);
             entity.Property(d => d.Name).IsRequired().HasMaxLength(100);
             entity.HasIndex(d => d.Name).IsUnique();
@@ -81,7 +106,8 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
 
         modelBuilder.Entity<DisplayClientGroup>(entity =>
         {
-            entity.ToTable("DisplayClientGroup");
+            entity.ToTable("DisplayClientGroup", "metadata");
+            entity.HasAuditType<DisplayClientGroup, DisplayClientGroupAudit>();
             entity.HasKey(g => g.Id);
             entity.Property(g => g.Name).IsRequired().HasMaxLength(DisplayClientGroup.MaxNameLength);
             entity.Ignore(g => g.IsRoot);
@@ -94,7 +120,8 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
 
         modelBuilder.Entity<ScreenDesign>(entity =>
         {
-            entity.ToTable("ScreenDesign");
+            entity.ToTable("ScreenDesign", "metadata");
+            entity.HasAuditType<ScreenDesign, ScreenDesignAudit>();
             entity.HasKey(d => d.Id);
             entity.Property(d => d.Name).IsRequired().HasMaxLength(100);
             entity.HasIndex(d => d.Name).IsUnique();
@@ -109,7 +136,8 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
 
         modelBuilder.Entity<ScreenDesignVersion>(entity =>
         {
-            entity.ToTable("ScreenDesignVersion");
+            entity.ToTable("ScreenDesignVersion", "metadata");
+            entity.HasAuditType<ScreenDesignVersion, ScreenDesignVersionAudit>();
             entity.HasKey(v => v.Id);
             entity.HasIndex(v => new { v.ScreenDesignId, v.Number }).IsUnique();
             entity.Property(v => v.EntryFile).IsRequired().HasMaxLength(260);
@@ -119,7 +147,9 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
 
         modelBuilder.Entity<ScreenDesignFile>(entity =>
         {
-            entity.ToTable("ScreenDesignFile");
+            entity.ToTable("ScreenDesignFile", "metadata");
+            entity.HasAuditType<ScreenDesignFile, ScreenDesignFileAudit>();
+            entity.IgnoreAudit(f => f.Content);
             entity.HasKey(f => f.Id);
             entity.HasIndex(f => new { f.ScreenDesignVersionId, f.Path }).IsUnique();
             entity.Property(f => f.Path).IsRequired().HasMaxLength(260);
@@ -130,7 +160,8 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
 
         modelBuilder.Entity<FieldMapping>(entity =>
         {
-            entity.ToTable("FieldMapping");
+            entity.ToTable("FieldMapping", "metadata");
+            entity.HasAuditType<FieldMapping, FieldMappingAudit>();
             entity.HasKey(f => f.Id);
             entity.Property(f => f.TargetField).IsRequired().HasMaxLength(30);
             entity.Property(f => f.FlightType).HasMaxLength(20);
@@ -144,7 +175,8 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
 
         modelBuilder.Entity<StatusMapping>(entity =>
         {
-            entity.ToTable("StatusMapping");
+            entity.ToTable("StatusMapping", "metadata");
+            entity.HasAuditType<StatusMapping, StatusMappingAudit>();
             entity.HasKey(s => s.Id);
             entity.Property(s => s.Dimension).IsRequired().HasMaxLength(20);
             entity.Property(s => s.FlightType).HasMaxLength(20);
@@ -157,7 +189,8 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
 
         modelBuilder.Entity<FlightTypeMapping>(entity =>
         {
-            entity.ToTable("FlightTypeMapping");
+            entity.ToTable("FlightTypeMapping", "metadata");
+            entity.HasAuditType<FlightTypeMapping, FlightTypeMappingAudit>();
             entity.HasKey(f => f.Id);
             entity.Property(f => f.Code).IsRequired().HasMaxLength(10);
             entity.Property(f => f.Name).HasMaxLength(100);
@@ -167,7 +200,9 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
 
         modelBuilder.Entity<SignageImage>(entity =>
         {
-            entity.ToTable("SignageImage");
+            entity.ToTable("SignageImage", "metadata");
+            entity.HasAuditType<SignageImage, SignageImageAudit>();
+            entity.IgnoreAudit(s => s.ImageData);
             entity.HasKey(s => s.Id);
             entity.Property(s => s.Name).IsRequired().HasMaxLength(200);
             entity.Property(s => s.ContentType).IsRequired().HasMaxLength(100);
@@ -176,7 +211,9 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
 
         modelBuilder.Entity<AirlineLogo>(entity =>
         {
-            entity.ToTable("AirlineLogo");
+            entity.ToTable("AirlineLogo", "metadata");
+            entity.HasAuditType<AirlineLogo, AirlineLogoAudit>();
+            entity.IgnoreAudit(l => l.ImageData);
             entity.HasKey(l => l.Id);
             entity.Property(l => l.AirlineCode).IsRequired().HasMaxLength(AirlineLogo.MaxCodeLength);
             entity.Property(l => l.SizeName).IsRequired().HasMaxLength(AirlineLogo.MaxSizeNameLength);
@@ -197,7 +234,8 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
 
         modelBuilder.Entity<AirlineLogoText>(entity =>
         {
-            entity.ToTable("AirlineLogoText");
+            entity.ToTable("AirlineLogoText", "metadata");
+            entity.HasAuditType<AirlineLogoText, AirlineLogoTextAudit>();
             entity.HasKey(t => new { t.AirlineLogoId, t.LanguageCode });
             entity.Property(t => t.LanguageCode).IsRequired().HasMaxLength(AirlineLogoText.MaxLanguageCodeLength);
             entity.Property(t => t.Text).IsRequired().HasMaxLength(AirlineLogo.MaxTextLength);
@@ -205,7 +243,10 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
 
         modelBuilder.Entity<FidsSetting>(entity =>
         {
-            entity.ToTable("FidsSetting");
+            entity.ToTable("FidsSetting", "ops");
+            entity.HasAuditType<FidsSetting, FidsSettingAudit>();
+            // The marker of what the seeder already added can be large: its changes stay in the history, the value shows as ***.
+            entity.RedactAudit(s => s.Value, s => s.Key == FidsSettingKeys.SeededTexts);
             entity.HasKey(s => s.Key);
             entity.Property(s => s.Key).HasMaxLength(100);
             entity.Property(s => s.Value).IsRequired();
@@ -213,7 +254,8 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
 
         modelBuilder.Entity<ScreenLanguage>(entity =>
         {
-            entity.ToTable("ScreenLanguage");
+            entity.ToTable("ScreenLanguage", "metadata");
+            entity.HasAuditType<ScreenLanguage, ScreenLanguageAudit>();
             entity.HasKey(l => l.Code);
             entity.Property(l => l.Code).HasMaxLength(ScreenLanguage.MaxCodeLength);
             entity.Property(l => l.Name).IsRequired().HasMaxLength(ScreenLanguage.MaxNameLength);
@@ -221,7 +263,8 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
 
         modelBuilder.Entity<ScreenTranslation>(entity =>
         {
-            entity.ToTable("ScreenTranslation");
+            entity.ToTable("ScreenTranslation", "metadata");
+            entity.HasAuditType<ScreenTranslation, ScreenTranslationAudit>();
             entity.HasKey(t => new { t.LanguageCode, t.Key });
             entity.Property(t => t.LanguageCode).HasMaxLength(ScreenLanguage.MaxCodeLength);
             entity.Property(t => t.Key).HasMaxLength(50);
@@ -230,5 +273,7 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
         });
 
         base.OnModelCreating(modelBuilder);
+        // The user, role and permission audit tables are mapped in the shared project.
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(BaseAuditConfiguration<>).Assembly);
     }
 }
