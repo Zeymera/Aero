@@ -31,20 +31,15 @@ public sealed record MergedFlightRow(
     string? DepartureBaggageBelts = null,
     string? ArrivalCountryType = null,
     string? DepartureCountryType = null,
-    // The airline codes above are Aero Flight's own keys (often the ICAO code); these are the IATA codes, which baggage
-    // messages and handling contracts use.
     string? ArrivalAirlineIataCode = null,
     string? DepartureAirlineIataCode = null,
-    // The last stop before this airport and the next one after it; the origin / destination itself for a direct flight.
     string? PreviousAirportCode = null,
     string? NextAirportCode = null,
-    // The other designators the movement is sold under, in the order they were added.
     IReadOnlyList<FlightCodeShare>? ArrivalCodeShares = null,
     IReadOnlyList<FlightCodeShare>? DepartureCodeShares = null,
     IReadOnlyList<CounterAllocation>? DepartureCounterAllocations = null,
     string? ArrivalFlightTypeCode = null,
     string? DepartureFlightTypeCode = null,
-    // The real times recorded on the flight, not the calculated actual arrival / departure; null until set.
     DateTimeOffset? ArrivalOnBlock = null,
     DateTimeOffset? DepartureTakeOff = null);
 
