@@ -21,7 +21,6 @@ public static class MetadataEndpointRegistration
         app.MapMetadataCrudEndpoints<Country, CountryRequest, CountryResponse>("/api/metadata/countries", "Metadata: Countries", r => r.Code);
         app.MapMetadataCrudEndpoints<DelayReason, DelayReasonRequest, DelayReasonResponse>("/api/metadata/delayreasons", "Metadata: Delay Reasons", r => r.Code);
         app.MapMetadataCrudEndpoints<DepartureBelt, DepartureBeltRequest, DepartureBeltResponse>("/api/metadata/departurebelts", "Metadata: Departure Belts", r => r.Code);
-        app.MapMetadataCrudEndpoints<Remark, RemarkRequest, RemarkResponse>("/api/metadata/remarks", "Metadata: Remarks", r => r.Code);
         app.MapMetadataCrudEndpoints<Runway, RunwayRequest, RunwayResponse>("/api/metadata/runways", "Metadata: Runways", r => r.Code);
         app.MapMetadataCrudEndpoints<ParkPosition, ParkPositionRequest, ParkPositionResponse>("/api/metadata/parkpositions", "Metadata: Park Positions", r => r.Code);
         app.MapMetadataCrudEndpoints<HandlingService, HandlingServiceRequest, HandlingServiceResponse>("/api/metadata/handlingservices", "Metadata: Handling Services", r => r.Code);

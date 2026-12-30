@@ -16,7 +16,7 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229125938_RemoveDepartureAtd";
+    public override string LastMigrationId => "20261230105825_RemoveRemarkReference";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -250,42 +250,6 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ArrivalBeltAudit", "audits");
             });
 
-        modelBuilder.Entity("Aero.Flight.Domain.Audit.MetaData.CounterClassAudit", b =>
-            {
-                var id = b.Property<long>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("bigint");
-
-                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
-
-                b.Property<string>("Action")
-                    .IsRequired()
-                    .HasMaxLength(30)
-                    .HasColumnType("character varying(30)");
-
-                b.Property<string>("CreatedBy")
-                    .IsRequired()
-                    .HasMaxLength(100)
-                    .HasColumnType("character varying(100)");
-
-                b.Property<string>("PrimaryKey")
-                    .IsRequired()
-                    .HasColumnType("jsonb");
-
-                b.Property<string>("Snapshot")
-                    .IsRequired()
-                    .HasColumnType("jsonb");
-
-                b.Property<DateTime>("Timestamp")
-                    .HasColumnType("timestamp with time zone");
-
-                b.HasKey("Id");
-
-                b.HasIndex("Action", "Timestamp");
-
-                b.ToTable("CounterClassAudit", "audits");
-            });
-
         modelBuilder.Entity("Aero.Flight.Domain.Audit.MetaData.CompanyAudit", b =>
             {
                 var id = b.Property<long>("Id")
@@ -392,6 +356,42 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Action", "Timestamp");
 
                 b.ToTable("CounterAudit", "audits");
+            });
+
+        modelBuilder.Entity("Aero.Flight.Domain.Audit.MetaData.CounterClassAudit", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("PrimaryKey")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Snapshot")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTime>("Timestamp")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Action", "Timestamp");
+
+                b.ToTable("CounterClassAudit", "audits");
             });
 
         modelBuilder.Entity("Aero.Flight.Domain.Audit.MetaData.CountryAudit", b =>
@@ -608,42 +608,6 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Action", "Timestamp");
 
                 b.ToTable("ParkPositionAudit", "audits");
-            });
-
-        modelBuilder.Entity("Aero.Flight.Domain.Audit.MetaData.RemarkAudit", b =>
-            {
-                var id = b.Property<long>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("bigint");
-
-                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
-
-                b.Property<string>("Action")
-                    .IsRequired()
-                    .HasMaxLength(30)
-                    .HasColumnType("character varying(30)");
-
-                b.Property<string>("CreatedBy")
-                    .IsRequired()
-                    .HasMaxLength(100)
-                    .HasColumnType("character varying(100)");
-
-                b.Property<string>("PrimaryKey")
-                    .IsRequired()
-                    .HasColumnType("jsonb");
-
-                b.Property<string>("Snapshot")
-                    .IsRequired()
-                    .HasColumnType("jsonb");
-
-                b.Property<DateTime>("Timestamp")
-                    .HasColumnType("timestamp with time zone");
-
-                b.HasKey("Id");
-
-                b.HasIndex("Action", "Timestamp");
-
-                b.ToTable("RemarkAudit", "audits");
             });
 
         modelBuilder.Entity("Aero.Flight.Domain.Audit.MetaData.RunwayAudit", b =>
@@ -1669,57 +1633,6 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ArrivalBeltStatus", "metadata");
             });
 
-        modelBuilder.Entity("Aero.Flight.Domain.Metadatas.CounterClass", b =>
-            {
-                b.Property<string>("Id")
-                    .HasMaxLength(10)
-                    .HasColumnType("citext")
-                    .HasColumnName("Code");
-
-                b.Property<DateTimeOffset>("CreatedAt")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<string>("CreatedBy")
-                    .IsRequired()
-                    .HasMaxLength(100)
-                    .HasColumnType("character varying(100)");
-
-                b.Property<string>("Description")
-                    .IsRequired()
-                    .HasMaxLength(50)
-                    .HasColumnType("character varying(50)");
-
-                b.Property<bool>("IsActive")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("boolean")
-                    .HasDefaultValue(true);
-
-                b.Property<bool>("IsDefault")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("boolean")
-                    .HasDefaultValue(false);
-
-                b.Property<int>("SortOrder")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("integer")
-                    .HasDefaultValue(0);
-
-                b.Property<DateTimeOffset?>("UpdatedAt")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<string>("UpdatedBy")
-                    .HasMaxLength(100)
-                    .HasColumnType("character varying(100)");
-
-                b.HasKey("Id");
-
-                b.HasIndex("IsDefault")
-                    .IsUnique()
-                    .HasFilter("\"IsDefault\"");
-
-                b.ToTable("CounterClass", "metadata");
-            });
-
         modelBuilder.Entity("Aero.Flight.Domain.Metadatas.Company", b =>
             {
                 b.Property<string>("Id")
@@ -1877,6 +1790,57 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("TerminalCode");
 
                 b.ToTable("Counter", "metadata");
+            });
+
+        modelBuilder.Entity("Aero.Flight.Domain.Metadatas.CounterClass", b =>
+            {
+                b.Property<string>("Id")
+                    .HasMaxLength(10)
+                    .HasColumnType("citext")
+                    .HasColumnName("Code");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)");
+
+                b.Property<bool>("IsActive")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(true);
+
+                b.Property<bool>("IsDefault")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false);
+
+                b.Property<int>("SortOrder")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0);
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("UpdatedBy")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("IsDefault")
+                    .IsUnique()
+                    .HasFilter("\"IsDefault\"");
+
+                b.ToTable("CounterClass", "metadata");
             });
 
         modelBuilder.Entity("Aero.Flight.Domain.Metadatas.CounterStatus", b =>
@@ -2387,38 +2351,6 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Code");
 
                 b.ToTable("Region", "metadata");
-            });
-
-        modelBuilder.Entity("Aero.Flight.Domain.Metadatas.Remark", b =>
-            {
-                b.Property<string>("Id")
-                    .HasMaxLength(20)
-                    .HasColumnType("citext")
-                    .HasColumnName("Code");
-
-                b.Property<DateTimeOffset>("CreatedAt")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<string>("CreatedBy")
-                    .IsRequired()
-                    .HasMaxLength(100)
-                    .HasColumnType("character varying(100)");
-
-                b.Property<string>("Description")
-                    .IsRequired()
-                    .HasMaxLength(50)
-                    .HasColumnType("character varying(50)");
-
-                b.Property<DateTimeOffset?>("UpdatedAt")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<string>("UpdatedBy")
-                    .HasMaxLength(100)
-                    .HasColumnType("character varying(100)");
-
-                b.HasKey("Id");
-
-                b.ToTable("Remark", "metadata");
             });
 
         modelBuilder.Entity("Aero.Flight.Domain.Metadatas.RuleActionTypeMetadata", b =>

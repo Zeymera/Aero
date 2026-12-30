@@ -84,7 +84,6 @@ public interface IFlightDbContext : IDataStoreContext
     DbSet<Region> RegionSet { get; }
     DbSet<HandlingService> HandlingServiceSet { get; }
     DbSet<AircraftSizeCategory> AircraftSizeCategorySet { get; }
-    DbSet<Remark> RemarkSet { get; }
     DbSet<AircraftNoiseCategory> AircraftNoiseCategorySet { get; }
     DbSet<AircraftAudit> AircraftAuditSet { get; }
     DbSet<AircraftSizeCategoryAudit> AircraftSizeCategoryAuditSet { get; }
@@ -98,7 +97,6 @@ public interface IFlightDbContext : IDataStoreContext
     DbSet<DepartureBeltAudit> DepartureBeltAuditSet { get; }
     DbSet<GateAudit> GateAuditSet { get; }
     DbSet<HandlingServiceAudit> HandlingServiceAuditSet { get; }
-    DbSet<RemarkAudit> RemarkAuditSet { get; }
     DbSet<RunwayAudit> RunwayAuditSet { get; }
     DbSet<ParkPositionAudit> ParkPositionAuditSet { get; }
     DbSet<TerminalAudit> TerminalAuditSet { get; }

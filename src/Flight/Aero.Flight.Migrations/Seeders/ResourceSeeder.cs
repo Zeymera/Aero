@@ -26,7 +26,6 @@ internal sealed class ResourceSeeder(AeroFlightDbContext db, ILogger<ResourceSee
 
         ////Operations
         await SeedDelayReasonsAsync(ct);
-        await SeedRemarksAsync(ct);
 
         await SeedDeBoardingStatusesAsync(ct);
         await SeedFlightStatusesAsync(ct);
@@ -277,10 +276,6 @@ internal sealed class ResourceSeeder(AeroFlightDbContext db, ILogger<ResourceSee
             (r, code) => DelayReason.Create(code, r["alphabeticcode"], r["description"]),
             "delay reasons", ct);
 
-    private Task SeedRemarksAsync(CancellationToken ct) =>
-        SeedEntitiesAsync("remarks", db.RemarkSet, db.RemarkSet.Select(s => s.Id),
-            (r, code) => Remark.Create(code, r["description"]!),
-            "remarks", ct);
 
     // ── Raw-SQL seeding (entities with no public constructor/factory) ─────────
     //

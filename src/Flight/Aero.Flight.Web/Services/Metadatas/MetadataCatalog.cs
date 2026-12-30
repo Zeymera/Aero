@@ -140,9 +140,6 @@ public static class MetadataCatalog
             [T("code", "Code", true, 10), T("description", "Description", false, 200), F("unit", "Unit", _unitOptions, required: true)]),
 
 
-        new("remarks", "Remarks", _opsGroup, Icons.Material.Filled.Comment, "/api/metadata/remarks", false,
-            [C("code", "Code"), C("description", "Description")],
-            [T("code", "Code", true, 20), T("description", "Description", false, 50)]),
 
         // ── Statuses (read-only) ────────────────────────────────────────
         Lookup("arrivalbeltstatuses", "Arr. Belt Statuses", "/api/metadata/arrivalbeltstatuses", Icons.Material.Filled.Circle),

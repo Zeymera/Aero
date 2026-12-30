@@ -84,7 +84,6 @@ public sealed class AeroFlightDbContext(DbContextOptions<AeroFlightDbContext> op
     public DbSet<Region> RegionSet => Set<Region>();
     public DbSet<HandlingService> HandlingServiceSet => Set<HandlingService>();
     public DbSet<AircraftSizeCategory> AircraftSizeCategorySet => Set<AircraftSizeCategory>();
-    public DbSet<Remark> RemarkSet => Set<Remark>();
     public DbSet<AircraftNoiseCategory> AircraftNoiseCategorySet => Set<AircraftNoiseCategory>();
     // Metadata audit logs
     public DbSet<AircraftAudit> AircraftAuditSet => Set<AircraftAudit>();
@@ -100,7 +99,6 @@ public sealed class AeroFlightDbContext(DbContextOptions<AeroFlightDbContext> op
     public DbSet<GateAudit> GateAuditSet => Set<GateAudit>();
 
     public DbSet<HandlingServiceAudit> HandlingServiceAuditSet => Set<HandlingServiceAudit>();
-    public DbSet<RemarkAudit> RemarkAuditSet => Set<RemarkAudit>();
     public DbSet<RunwayAudit> RunwayAuditSet => Set<RunwayAudit>();
     public DbSet<ParkPositionAudit> ParkPositionAuditSet => Set<ParkPositionAudit>();
     public DbSet<TerminalAudit> TerminalAuditSet => Set<TerminalAudit>();

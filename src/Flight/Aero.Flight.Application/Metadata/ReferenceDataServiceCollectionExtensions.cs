@@ -30,7 +30,6 @@ public static class MetadataDataServiceCollectionExtensions
         services.AddMetadataCrud<Country, CountryRequest, CountryResponse, CountryMetadataMap, CountryAudit>();
         services.AddMetadataCrud<DelayReason, DelayReasonRequest, DelayReasonResponse, DelayReasonMetadataMap, DelayReasonAudit>();
         services.AddMetadataCrud<DepartureBelt, DepartureBeltRequest, DepartureBeltResponse, DepartureBeltMetadataMap, DepartureBeltAudit>();
-        services.AddMetadataCrud<Remark, RemarkRequest, RemarkResponse, RemarkMetadataMap, RemarkAudit>();
         services.AddMetadataCrud<Runway, RunwayRequest, RunwayResponse, RunwayMetadataMap, RunwayAudit>();
         services.AddMetadataCrud<ParkPosition, ParkPositionRequest, ParkPositionResponse, ParkPositionMetadataMap, ParkPositionAudit>();
         services.AddMetadataCrud<HandlingService, HandlingServiceRequest, HandlingServiceResponse, HandlingServiceMetadataMap, HandlingServiceAudit>();
