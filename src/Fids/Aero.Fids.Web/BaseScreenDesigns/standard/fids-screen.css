@@ -195,15 +195,23 @@ html, body {
     object-fit: contain;
 }
 
+/* The item keeps the screen's direction, so the name sits next to the logo (or the number). The cutting is done by the <bdi> inside
+   it, which takes the direction of the name's own first letter: the ellipsis is always at the end of the name, whatever its script. */
 .flight-cell__name {
     flex: 1 1 0;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     font-weight: 500;
     font-size: 0.9em;
     color: var(--muted);
+}
+
+.flight-cell__name bdi {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: middle;
 }
 
 .row--cancelled .flight-cell__logo { opacity: 0.55; }
