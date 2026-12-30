@@ -24,7 +24,7 @@ public sealed record MetadataEntity(
 public static class MetadataCatalog
 {
     private const string _layoutGroup = "Airport Layout";
-    private const string _baggageGroup = "Baggage & Check-in";
+    private const string _baggageGroup = "Baggage & Counters";
     private const string _fleetGroup = "Airlines & Aircraft";
     private const string _geoGroup = "Geography";
     private const string _opsGroup = "Operations";
@@ -59,7 +59,7 @@ public static class MetadataCatalog
             [C("code", "Code"), C("name", "Name"), C("length", "Length"), C("width", "Width")],
             [T("code", "Code", true, 10), T("name", "Name", false, 100), D("length", "Length"), D("width", "Width")]),
 
-        // ── Baggage & Check-in ──────────────────────────────────────────
+        // ── Baggage & Counters ──────────────────────────────────────────
         new("arrivalbelts", "Arrival Belts", _baggageGroup, Icons.Material.Filled.Luggage, "/api/metadata/arrivalbelts", false,
             [C("code", "Code"), C("terminalCode", "Terminal"), C("description", "Description"), C("capacity", "Capacity")],
             [T("code", "Code", true, 10), S("terminalCode", "Terminal", "/api/metadata/terminals"),

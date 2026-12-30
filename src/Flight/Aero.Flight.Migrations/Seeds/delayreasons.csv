@@ -56,7 +56,7 @@
 87N,AFN,FIDS failure
 87P,AFP,Passenger transport system failure
 87R,AFR,Electrical system failure
-87S,AFS,Lack of check-in counters
+87S,AFS,Lack of counters
 87T,AFT,Jet bridge inop
 87U,AFU,No push clearance due to infrastructure
 87V,AFV,Baggage sorting system down/slow

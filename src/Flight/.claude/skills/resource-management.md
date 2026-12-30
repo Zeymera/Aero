@@ -212,7 +212,7 @@
 <div class="flex justify-between items-center mb-1">
 <div>
 <h2 class="text-headline-md font-headline-md text-primary">Counter Allocation</h2>
-<p class="text-body-sm font-body-sm text-on-surface-variant">Manage check-in counters and equipment assignments.</p>
+<p class="text-body-sm font-body-sm text-on-surface-variant">Manage counters and equipment assignments.</p>
 </div>
 <button class="bg-primary text-on-primary h-[28px] px-3 flex items-center gap-1 rounded hover:bg-surface-tint transition-colors text-label-bold font-label-bold shadow-sm" onclick="document.getElementById('add-counter-modal').classList.remove('hidden')">
 <span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 0;">add</span>

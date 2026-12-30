@@ -133,7 +133,7 @@ public sealed class FlightRuleFieldCatalog
         // create resources, or the Resources tab / Resource endpoints for the real thing.
         Condition("Gates", "Gates", RuleFieldDataType.String, _both,
             f => f switch { ArrivalFlight a => a.Gates, DepartureFlight d => d.Gates, _ => null }),
-        Condition("Counters", "Check-in Counters", RuleFieldDataType.String, _includesDepartures,
+        Condition("Counters", "Counters", RuleFieldDataType.String, _includesDepartures,
             f => (f as DepartureFlight)?.Counters) with { DeparturesOnly = true },
         Condition("Belts", "Baggage Belts", RuleFieldDataType.String, _both,
             f => f switch { ArrivalFlight a => a.Belts, DepartureFlight d => d.Belts, _ => null }),
