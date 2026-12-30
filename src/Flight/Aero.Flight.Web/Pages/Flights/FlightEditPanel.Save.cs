@@ -197,6 +197,19 @@ public partial class FlightEditPanel
         var localTime = _model.ScheduledTime ?? TimeSpan.Zero;
         var scheduled = TimeZoneManager.ToUtcOffset(localDate.Date + localTime, _timeZoneManager);
 
+        var missingTime = new List<string>();
+        var eta = ResolvePair("ETA", _model.EtaDate, _model.EtaTime, d => _model.EtaDate = d, missingTime);
+        var touchDown = ResolvePair("Touchdown", _model.TouchDownDate, _model.TouchDownTime, d => _model.TouchDownDate = d, missingTime);
+        var onBlock = ResolvePair("On block", _model.OnBlockDate, _model.OnBlockTime, d => _model.OnBlockDate = d, missingTime);
+        var etd = ResolvePair("ETD", _model.EtdDate, _model.EtdTime, d => _model.EtdDate = d, missingTime);
+        var offBlock = ResolvePair("Off block", _model.OffBlockDate, _model.OffBlockTime, d => _model.OffBlockDate = d, missingTime);
+        var takeOff = ResolvePair("Take-off", _model.TakeOffDate, _model.TakeOffTime, d => _model.TakeOffDate = d, missingTime);
+        if (missingTime.Count > 0)
+        {
+            Snackbar.Add($"Not saved: enter a time for {string.Join(", ", missingTime)} or clear the date.", Severity.Error);
+            return;
+        }
+
         _saving = true;
         _touchDownError = null;
         _takeOffError = null;
@@ -221,9 +234,9 @@ public partial class FlightEditPanel
                     _model.PaxTotal,
                     _model.CodeshareNumber,
                     Blank(_model.DivertAirportCode),
-                    ToUtcOffsetOrNull(_model.EtaDate, _model.EtaTime),
-                    ToUtcOffsetOrNull(_model.TouchDownDate, _model.TouchDownTime),
-                    ToUtcOffsetOrNull(_model.OnBlockDate, _model.OnBlockTime),
+                    eta,
+                    touchDown,
+                    onBlock,
                     _model.PaxTransit,
                     _model.PaxAssistanceRequired,
                     _model.Pax1,
@@ -262,9 +275,9 @@ public partial class FlightEditPanel
                     Blank(_model.Comment),
                     _model.PaxTotal,
                     _model.CodeshareNumber,
-                    ToUtcOffsetOrNull(_model.EtdDate, _model.EtdTime),
-                    ToUtcOffsetOrNull(_model.OffBlockDate, _model.OffBlockTime),
-                    ToUtcOffsetOrNull(_model.TakeOffDate, _model.TakeOffTime),
+                    etd,
+                    offBlock,
+                    takeOff,
                     _model.PaxTransit,
                     _model.PaxAssistanceRequired,
                     _model.Pax1,
@@ -457,8 +470,8 @@ public partial class FlightEditPanel
 
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
-    // Entering a time with no date yet is ambiguous, so default it to the flight's own scheduled
-    // date (STA/STD) rather than leaving it blank — the estimate is almost always the same day.
+    private DateTime FlightDay => _flightDate.ToDateTime(TimeOnly.MinValue);
+
     private void ClearTouchDown()
     {
         (_model.TouchDownDate, _model.TouchDownTime) = (null, null);
@@ -481,6 +494,8 @@ public partial class FlightEditPanel
     private void OnOnBlockTimeChanged(TimeSpan? value)
     {
         _model.OnBlockTime = value;
+        if (value is not null)
+            _model.OnBlockDate ??= FlightDay;
         _clearOnBlock = false;
     }
 
@@ -494,6 +509,8 @@ public partial class FlightEditPanel
     private void OnTouchDownTimeChanged(TimeSpan? value)
     {
         _model.TouchDownTime = value;
+        if (value is not null)
+            _model.TouchDownDate ??= FlightDay;
         _clearTouchDown = false;
         _touchDownError = null;
     }
@@ -507,19 +524,30 @@ public partial class FlightEditPanel
     private void OnTakeOffTimeChanged(TimeSpan? value)
     {
         _model.TakeOffTime = value;
+        if (value is not null)
+            _model.TakeOffDate ??= FlightDay;
         _takeOffError = null;
     }
 
     private void OnEtaTimeChanged(TimeSpan? value)
     {
         _model.EtaTime = value;
-        _model.EtaDate ??= _model.ScheduledDate;
+        if (value is not null)
+            _model.EtaDate ??= FlightDay;
     }
 
     private void OnEtdTimeChanged(TimeSpan? value)
     {
         _model.EtdTime = value;
-        _model.EtdDate ??= _model.ScheduledDate;
+        if (value is not null)
+            _model.EtdDate ??= FlightDay;
+    }
+
+    private void OnOffBlockTimeChanged(TimeSpan? value)
+    {
+        _model.OffBlockTime = value;
+        if (value is not null)
+            _model.OffBlockDate ??= FlightDay;
     }
 
     private (DateTime? Date, TimeSpan? Time) ToLocalPair(DateTimeOffset? utc)
@@ -531,14 +559,14 @@ public partial class FlightEditPanel
         return (local.Date, local.TimeOfDay);
     }
 
-    // Requires both date and time — a date with no time was silently defaulting to midnight local,
-    // which for a real timestamp (ETA/on-block/...) is materially wrong, not a reasonable default.
-    private DateTimeOffset? ToUtcOffsetOrNull(DateTime? date, TimeSpan? time)
+    private DateTimeOffset? ResolvePair(string label, DateTime? date, TimeSpan? time, Action<DateTime?> setDate, List<string> missingTime)
     {
-        if (date is not { } d || time is not { } t)
-            return null;
-
-        return TimeZoneManager.ToUtcOffset(d.Date + t, _timeZoneManager);
+        var result = LocalDateTimePair.Resolve(date, time, FlightDay, _timeZoneManager);
+        if (result.Outcome == LocalDateTimePair.Outcome.TimeMissing)
+            missingTime.Add(label);
+        else if (result.Outcome == LocalDateTimePair.Outcome.DateDefaulted)
+            setDate(result.Date);
+        return result.Value;
     }
 
     private string CountryTypeLabel(string code)
