@@ -38,9 +38,11 @@ public sealed class FlightUpdateService(
             return new UpdateFlightResult(UpdateFlightOutcome.NotFound, null);
 
         var r = request with { FlightNumber = FlightNumberFormat.Normalize(request.FlightNumber) };
+        var newTouchDown = r.ClearTouchDown ? null : r.TouchDown ?? flight.TouchDown;
+        var newOnBlock = r.ClearOnBlock ? null : r.OnBlock ?? flight.OnBlock;
         if (flight.DepartureFlightId is { } departureId
             && await db.Query<DepartureFlight>().AsNoTracking().FirstOrDefaultAsync(f => f.Id == departureId, ct) is { } linkedDeparture
-            && FlightTimeRules.Rotation(r.Sta, FlightTimeRules.ArrivalRecorded(r.TouchDown ?? flight.TouchDown, r.OnBlock ?? flight.OnBlock), linkedDeparture.Std, FlightTimeRules.DepartureRecorded(linkedDeparture.OffBlock, linkedDeparture.TakeOff)) is { } arrivalError)
+            && FlightTimeRules.Rotation(r.Sta, FlightTimeRules.ArrivalRecorded(newTouchDown, newOnBlock), linkedDeparture.Std, FlightTimeRules.DepartureRecorded(linkedDeparture.OffBlock, linkedDeparture.TakeOff)) is { } arrivalError)
             return new UpdateFlightResult(UpdateFlightOutcome.InvalidTimes, null, arrivalError);
 
         var day = await FlightDay.LoadAsync(db, ct);
@@ -70,9 +72,12 @@ public sealed class FlightUpdateService(
                 r.PaxTotal, r.PaxTransit, r.PaxAssistanceRequired, r.Pax1, r.Pax2, r.Pax3, r.CrewNumber, r.CrewCockpit,
                 r.BaggageWeight, r.BaggageTotal, r.CargoWeight, r.MailWeight, r.TotalWeight, r.EquipmentWeight, r.CabinLuggage));
         flight.UpdateEta(r.Eta);
-        if (r.TouchDown is { } touchDown) flight.RecordTouchDown(touchDown);
-        if (r.OnBlock is { } onBlock) flight.RecordOnBlock(onBlock);
-        AutoSetRules.FillTouchdown(flight, await AutoSetSettings.LoadAsync(config, ct));
+        if (r.ClearTouchDown) flight.RecordTouchDown(null);
+        else if (r.TouchDown is { } touchDown) flight.RecordTouchDown(touchDown);
+        if (r.ClearOnBlock) flight.RecordOnBlock(null);
+        else if (r.OnBlock is { } onBlock) flight.RecordOnBlock(onBlock);
+        if (!r.ClearTouchDown)
+            AutoSetRules.FillTouchdown(flight, await AutoSetSettings.LoadAsync(config, ct));
 
         if (!await FinalizeArrivalAsync(flight, previousAircraftCode, IsTaken, ct))
             return new UpdateFlightResult(UpdateFlightOutcome.DuplicateFlight, null);

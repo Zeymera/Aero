@@ -3,7 +3,9 @@
 <div @ondblclick="@(() => OnDoubleClick.InvokeAsync())">
     <MudTextField T="string" Value="@_text" ValueChanged="OnTextChangedAsync" Label="@Label" Placeholder="HH:mm"
                   Mask="@TimeInputMask.Mask" Clearable="@Clearable" Disabled="@Disabled" Required="@Required"
-                  Immediate="true" Margin="@Margin" Variant="@Variant" Style="@Style" Error="@(_hasError || !string.IsNullOrEmpty(ErrorText))" ErrorText="@ErrorText" />
+                  Immediate="true" Margin="@Margin" Variant="@Variant" Style="@Style" Error="@(_hasError || !string.IsNullOrEmpty(ErrorText))" ErrorText="@ErrorText"
+                  Adornment="@(ShowClear ? Adornment.End : Adornment.None)" AdornmentIcon="@Icons.Material.Filled.Close" AdornmentAriaLabel="@ClearLabel"
+                  OnAdornmentClick="@(() => OnClear.InvokeAsync())" />
 </div>
 
 @code {
@@ -12,6 +14,15 @@
     // just surfaces the gesture.
     [Parameter]
     public EventCallback OnDoubleClick { get; set; }
+
+    [Parameter]
+    public bool ShowClear { get; set; }
+
+    [Parameter]
+    public EventCallback OnClear { get; set; }
+
+    [Parameter]
+    public string? ClearLabel { get; set; }
 
     [Parameter]
     public TimeSpan? Time { get; set; }

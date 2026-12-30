@@ -449,4 +449,21 @@ public class AutoSetTests
         Assert.Equal(("true", "false", "3"), (rows[AutoSetSettings.AutoTouchdownName], rows[AutoSetSettings.AutoTakeOffName], rows[AutoSetSettings.CompleteArrivalAfterOnBlockName]));
         Assert.DoesNotContain("SmallAirport.Enabled", rows.Keys);
     }
+
+    [Fact]
+    public async Task A_cleared_touchdown_stays_cleared_on_save_but_the_job_fills_it_again_while_on_block_is_set()
+    {
+        await using var db = await ContextAsync(nameof(A_cleared_touchdown_stays_cleared_on_save_but_the_job_fills_it_again_while_on_block_is_set));
+        var flight = await ArrivalAsync(db);
+        flight.RecordTouchDown(_now.AddMinutes(-30));
+        flight.RecordOnBlock(_now.AddMinutes(-20));
+        await db.SaveChangesAsync(Ct);
+
+        await Update(db, TouchdownOnly()).ReplaceArrivalAsync(flight.Id,
+            new UpdateArrivalFlightRequest(flight.Sta, "LHR", "J", "100", flight.Status, ClearTouchDown: true), Ct);
+        Assert.Null(flight.TouchDown);
+
+        await Job(db, TouchdownOnly()).ProcessAsync(Ct);
+        Assert.Equal(_now.AddMinutes(-30), flight.TouchDown);
+    }
 }

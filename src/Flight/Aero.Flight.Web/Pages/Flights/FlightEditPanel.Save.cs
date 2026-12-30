@@ -107,6 +107,7 @@ public partial class FlightEditPanel
         _actualArrival = actualDate is { } day ? $"{day.ToString(_dateFormat)} {actualTime:hh\\:mm}" : "";
         (_model.TouchDownDate, _model.TouchDownTime) = ToLocalPair(d.TouchDown);
         (_model.OnBlockDate, _model.OnBlockTime) = ToLocalPair(d.OnBlock);
+        _clearTouchDown = _clearOnBlock = false;
 
         _model.PaxTransit = d.LoadInfo.PaxTransit;
         _model.PaxAssistanceRequired = d.LoadInfo.PaxAssistanceRequired;
@@ -239,7 +240,9 @@ public partial class FlightEditPanel
                     _model.CabinLuggage,
                     Blank(_model.ParkPositionCode),
                     Blank(_model.StopAirportCode) ?? _model.AirportCode,
-                    Blank(_model.AirlineCode));
+                    Blank(_model.AirlineCode),
+                    _clearTouchDown && _model.TouchDownDate is null && _model.TouchDownTime is null,
+                    _clearOnBlock && _model.OnBlockDate is null && _model.OnBlockTime is null);
                 response = await Flights.UpdateArrivalAsync(Id.Value, request);
             }
             else
@@ -456,15 +459,42 @@ public partial class FlightEditPanel
 
     // Entering a time with no date yet is ambiguous, so default it to the flight's own scheduled
     // date (STA/STD) rather than leaving it blank — the estimate is almost always the same day.
+    private void ClearTouchDown()
+    {
+        (_model.TouchDownDate, _model.TouchDownTime) = (null, null);
+        _clearTouchDown = true;
+        _touchDownError = null;
+    }
+
+    private void ClearOnBlock()
+    {
+        (_model.OnBlockDate, _model.OnBlockTime) = (null, null);
+        _clearOnBlock = true;
+    }
+
+    private void OnOnBlockDateChanged(DateTime? value)
+    {
+        _model.OnBlockDate = value;
+        _clearOnBlock = false;
+    }
+
+    private void OnOnBlockTimeChanged(TimeSpan? value)
+    {
+        _model.OnBlockTime = value;
+        _clearOnBlock = false;
+    }
+
     private void OnTouchDownDateChanged(DateTime? value)
     {
         _model.TouchDownDate = value;
+        _clearTouchDown = false;
         _touchDownError = null;
     }
 
     private void OnTouchDownTimeChanged(TimeSpan? value)
     {
         _model.TouchDownTime = value;
+        _clearTouchDown = false;
         _touchDownError = null;
     }
 

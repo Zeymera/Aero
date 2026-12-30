@@ -10,7 +10,11 @@ public sealed class UpdateArrivalFlightRequestValidator : AbstractValidator<Upda
         clock ??= TimeProvider.System;
         RuleFor(x => x).Custom((x, context) =>
         {
-            foreach (var error in FlightTimeRules.Arrival(x.TouchDown, x.OnBlock, clock.GetUtcNow()))
+            if (x.ClearTouchDown && x.TouchDown is not null)
+                context.AddFailure(nameof(x.TouchDown), "Touchdown cannot be given and cleared in the same request.");
+            if (x.ClearOnBlock && x.OnBlock is not null)
+                context.AddFailure(nameof(x.OnBlock), "On block cannot be given and cleared in the same request.");
+            foreach (var error in FlightTimeRules.Arrival(x.ClearTouchDown ? null : x.TouchDown, x.ClearOnBlock ? null : x.OnBlock, clock.GetUtcNow()))
                 context.AddFailure(error.StartsWith("Touchdown", StringComparison.Ordinal) ? nameof(x.TouchDown) : nameof(x.OnBlock), error);
         });
         RuleFor(x => x.OriginAirportCode).NotEmpty().When(x => string.IsNullOrWhiteSpace(x.PreviousAirportCode))

@@ -116,6 +116,9 @@ public partial class FlightEditPanel : IAsyncDisposable
     private string _actualDeparture = "";
     // The server's error about the touchdown time, shown on the Touchdown fields.
     private string? _touchDownError;
+    // Set by the clear buttons so the save removes the stored value; reset when a value is typed again.
+    private bool _clearTouchDown;
+    private bool _clearOnBlock;
     private string? _takeOffError;
     private long? _linkedFlightId;
     private string _storedStatus = "";

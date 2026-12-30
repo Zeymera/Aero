@@ -36,4 +36,7 @@ public sealed record UpdateArrivalFlightRequest(
     string? ParkPositionCode = null,
     string? PreviousAirportCode = null,
     // The operator of the flight; null leaves it unchanged.
-    string? AirlineCode = null);
+    string? AirlineCode = null,
+    // True removes the stored value; a null time alone still means no change. Not allowed together with a time.
+    bool ClearTouchDown = false,
+    bool ClearOnBlock = false);

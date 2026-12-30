@@ -155,9 +155,9 @@ else
                             <MudItem xs="12" md="3"><MudDatePicker @bind-Date="_model.EtaDate" Label="ETA Date" Disabled="@IsLocked" DateFormat="@_dateFormat" /></MudItem>
                             <MudItem xs="12" md="3"><TimeMaskTextField Time="_model.EtaTime" TimeChanged="OnEtaTimeChanged" Label="ETA Time" Disabled="@IsLocked" /></MudItem>
                             <MudItem xs="12" md="3"><MudDatePicker Date="_model.TouchDownDate" DateChanged="OnTouchDownDateChanged" Label="Touchdown Date" Disabled="@IsLocked" DateFormat="@_dateFormat" Error="@(_touchDownError is not null)" ErrorText="@_touchDownError" /></MudItem>
-                            <MudItem xs="12" md="3"><TimeMaskTextField Time="_model.TouchDownTime" TimeChanged="OnTouchDownTimeChanged" Label="Touchdown Time" Disabled="@IsLocked" ErrorText="@_touchDownError" /></MudItem>
-                            <MudItem xs="12" md="3"><MudDatePicker @bind-Date="_model.OnBlockDate" Label="On Block Date" Disabled="@IsLocked" DateFormat="@_dateFormat" /></MudItem>
-                            <MudItem xs="12" md="3"><TimeMaskTextField @bind-Time="_model.OnBlockTime" Label="On Block Time" Disabled="@IsLocked" /></MudItem>
+                            <MudItem xs="12" md="3"><TimeMaskTextField Time="_model.TouchDownTime" TimeChanged="OnTouchDownTimeChanged" Label="Touchdown Time" Disabled="@IsLocked" ErrorText="@_touchDownError" ShowClear="@(!IsLocked && (_model.TouchDownDate is not null || _model.TouchDownTime is not null))" OnClear="ClearTouchDown" ClearLabel="Clear touchdown" /></MudItem>
+                            <MudItem xs="12" md="3"><MudDatePicker Date="_model.OnBlockDate" DateChanged="OnOnBlockDateChanged" Label="On Block Date" Disabled="@IsLocked" DateFormat="@_dateFormat" /></MudItem>
+                            <MudItem xs="12" md="3"><TimeMaskTextField Time="_model.OnBlockTime" TimeChanged="OnOnBlockTimeChanged" Label="On Block Time" Disabled="@IsLocked" ShowClear="@(!IsLocked && (_model.OnBlockDate is not null || _model.OnBlockTime is not null))" OnClear="ClearOnBlock" ClearLabel="Clear on block" /></MudItem>
                             <MudItem xs="12" md="3"><MudTextField Value="@_actualArrival" Label="Actual Arrival (calculated)" ReadOnly="true" HelperText="On block, else touchdown, else ETA, else STA" /></MudItem>
                         }
                         else

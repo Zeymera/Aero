@@ -74,7 +74,7 @@ public sealed class ArrivalFlight : OpsFlight
         if (TouchDown == touchDown) return;
         TouchDown = touchDown;
     }
-    public void RecordOnBlock(DateTimeOffset onBlock)
+    public void RecordOnBlock(DateTimeOffset? onBlock)
     {
         if (OnBlock == onBlock) return;
         OnBlock = onBlock;
