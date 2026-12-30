@@ -65,6 +65,9 @@ public sealed class FidsDbContext(DbContextOptions<FidsDbContext> options) : Dat
             entity.HasOne(ur => ur.Role).WithMany(r => r.UserRoles).HasForeignKey(ur => ur.RoleName).OnDelete(DeleteBehavior.Restrict);
         });
 
+        // The shared entity maps to public."RefreshTokenSet" by convention; here it is in identity, as in Scanner.
+        modelBuilder.Entity<RefreshToken>().ToTable("RefreshToken", "identity");
+
         // DataStoreContext exposes these sets too, so EF needs their keys.
         modelBuilder.Entity<Permission>(entity =>
         {

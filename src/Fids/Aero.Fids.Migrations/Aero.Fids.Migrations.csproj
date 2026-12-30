@@ -29,4 +29,8 @@
 	  <ProjectReference Include="..\..\Shared\Aero.Shared.WebUtilities\Aero.Shared.WebUtilities.csproj" />
 	</ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Aero.Fids.Tests" />
+  </ItemGroup>
+
 </Project>

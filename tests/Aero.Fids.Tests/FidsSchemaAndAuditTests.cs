@@ -52,7 +52,7 @@ public class FidsSchemaAndAuditTests
         ["ScreenTranslation"] = "metadata",
         ["FidsSetting"] = "ops",
         ["AeroConfiguration"] = "ops",
-        ["RefreshTokenSet"] = "public",
+        ["RefreshToken"] = "identity",
         ["UserAudit"] = "audits",
         ["RoleAudit"] = "audits",
         ["UserRoleAudit"] = "audits",
@@ -74,7 +74,7 @@ public class FidsSchemaAndAuditTests
         ["FidsSettingAudit"] = "audits",
     };
 
-    [Fact(DisplayName = "Every FIDS table of the model is in its schema, and only RefreshTokenSet is in public")]
+    [Fact(DisplayName = "Every FIDS table of the model is in its schema, and nothing is in public")]
     public void Model_tables_are_in_their_schemas()
     {
         using var db = new FidsDbContext(new DbContextOptionsBuilder<FidsDbContext>().UseNpgsql("Host=none;Database=none").Options);
@@ -83,7 +83,7 @@ public class FidsSchemaAndAuditTests
             .ToDictionary(t => t.Name, t => t.Schema);
 
         Assert.Equal(_expectedSchemas.OrderBy(p => p.Key), actual.OrderBy(p => p.Key));
-        Assert.Equal(["RefreshTokenSet"], actual.Where(p => p.Value == "public").Select(p => p.Key));
+        Assert.DoesNotContain("public", actual.Values);
     }
 
     [Fact(DisplayName = "On a real database the migrations create exactly these tables, leave no pending model change, and the audit interceptor writes jsonb rows")]
