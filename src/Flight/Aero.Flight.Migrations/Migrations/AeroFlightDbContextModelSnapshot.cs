@@ -16,7 +16,7 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230140000_MoveMessagingTablesToMessagingSchema";
+    public override string LastMigrationId => "20261230150000_RefreshTokenToIdentity";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3616,7 +3616,7 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("UserId");
 
-                b.ToTable("RefreshTokenSet");
+                b.ToTable("RefreshToken", "identity");
             });
 
         modelBuilder.Entity("Aero.Shared.Domain.Identity.Role", b =>
