@@ -14,7 +14,7 @@ public interface ITenantTimeZoneLoader
 
 public sealed class TenantTimeZoneLoader(
     IFidsDbContextFactory dbFactory, ITenantStore tenantStore, ITenantTimeZones timeZones, ITenantBoardRemoval? boardRemoval = null,
-    ITenantDailyReload? dailyReload = null) : ITenantTimeZoneLoader
+    ITenantDailyReload? dailyReload = null, ITenantEstimatedTimeLimit? estimatedLimit = null) : ITenantTimeZoneLoader
 {
     public async Task<bool> LoadAsync(string tenantId, CancellationToken ct)
     {
@@ -22,7 +22,7 @@ public sealed class TenantTimeZoneLoader(
         await using var db = dbFactory.Create(connectionString);
         var settings = await db.FidsSettingSet.AsNoTracking()
             .Where(s => s.Key == FidsSettingKeys.TimeZone || s.Key == FidsSettingKeys.ArrivalRemovalMinutes || s.Key == FidsSettingKeys.DepartureRemovalMinutes
-                || s.Key == FidsSettingKeys.DailyReloadTime)
+                || s.Key == FidsSettingKeys.DailyReloadTime || s.Key == FidsSettingKeys.EstimatedTimeLimitMinutes)
             .ToDictionaryAsync(s => s.Key, s => s.Value, ct);
 
         // The times after which flights leave the boards are read with the time zone: both are needed before the first board is loaded.
@@ -31,6 +31,8 @@ public sealed class TenantTimeZoneLoader(
             BoardRemoval.Parse(settings.GetValueOrDefault(FidsSettingKeys.DepartureRemovalMinutes), BoardRemoval.DefaultDepartureMinutes)));
 
         dailyReload?.Set(tenantId, DailyReload.Parse(settings.GetValueOrDefault(FidsSettingKeys.DailyReloadTime)));
+
+        estimatedLimit?.Set(tenantId, EstimatedTimeLimit.Parse(settings.GetValueOrDefault(FidsSettingKeys.EstimatedTimeLimitMinutes)));
 
         var timeZone = settings.GetValueOrDefault(FidsSettingKeys.TimeZone);
         if (string.IsNullOrWhiteSpace(timeZone))

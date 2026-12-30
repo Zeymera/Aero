@@ -27,7 +27,7 @@ public sealed class BoardHub(
     IReferenceDataStore referenceData, ITenantTimeZones timeZones, ITenantTimeZoneLoader timeZoneLoader,
     IScreenDesignResolver screenDesigns, IRemarkStyleReader remarkColors, IScreenLanguageRegistry screenLanguages,
     LanguageRotator rotator, TimeProvider clock, IAirlineLogoDirectory airlineLogos,
-    ILogger<BoardHub> logger) : Hub
+    ILogger<BoardHub> logger, ITenantEstimatedTimeLimit? estimatedLimit = null) : Hub
 {
     private const string _tenantItem = "tenant";
 
@@ -104,7 +104,8 @@ public sealed class BoardHub(
             await PublishBankSlotsAsync(tenantId, display.Name);
 
         var snapshot = await BoardEndpoints.BuildBoardAsync(
-            tenantId, display.Type, display.ResourceCode, store, bootstrapper, fieldMappings, Context.ConnectionAborted, airlineLogos);
+            tenantId, display.Type, display.ResourceCode, store, bootstrapper, fieldMappings, Context.ConnectionAborted, airlineLogos,
+            estimatedLimit?.Get(tenantId) ?? EstimatedTimeLimit.DefaultMinutes);
         await Clients.Caller.SendAsync("boardSnapshot", snapshot, Context.ConnectionAborted);
 
         await base.OnConnectedAsync();

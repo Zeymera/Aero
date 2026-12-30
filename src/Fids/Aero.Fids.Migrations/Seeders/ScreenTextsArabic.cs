@@ -35,6 +35,8 @@ internal static class ScreenTextsArabic
         ["LABEL_ARRIVAL"] = "الوصول {time}",
 
         ["COL_TIME"] = "الوقت",
+        ["COL_SCHEDULED"] = "المقرر",
+        ["COL_ESTIMATED"] = "المتوقع",
         ["COL_DESTINATION"] = "الوجهة",
         ["COL_ORIGIN"] = "قادمة من",
         ["COL_FLIGHT"] = "الرحلة",

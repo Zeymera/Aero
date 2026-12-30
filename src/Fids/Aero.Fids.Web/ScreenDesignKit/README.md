@@ -333,7 +333,8 @@ One item per flight (`sample-data/departures.json`, `arrivals.json`):
 | `designators` | Operating flight number and code shares, each with its `airlineName`. Use `FidsClient.designatorAt(item, step)`. |
 | `status` | Flight status. |
 | `scheduledTime`, `scheduledTimeLocal` | Scheduled time. |
-| `estimatedTime`, `estimatedTimeLocal` | Estimated time, when there is one. |
+| `estimatedTime`, `estimatedTimeLocal` | Estimated time, when there is one. Whatever the estimate is, even a minute away; see Estimated time column below before showing it. |
+| `shownEstimatedTimeLocal` | The estimated time to show in an Estimated column (`HH:mm`), only when the server decided the estimate is worth showing; missing otherwise. See Estimated time column below. |
 | `terminalCode` | Terminal. |
 | `routeAirportCode`, `routeAirportName`, `routeCountryName` | Destination of a departure, origin of an arrival. |
 | `routeAirports` | Only for a flight with more than one route airport: `[{ code, name, countryName }]` in the order the flight passes them (arrival: origin, then the airport before it; departure: the airport after it, then the final destination). Missing for a flight with one. Use `FidsClient.routeAirports(item)`, which gives the one airport too. |
@@ -344,7 +345,7 @@ One item per flight (`sample-data/departures.json`, `arrivals.json`):
 ### One resource: `Counter`, `Gate`, `ArrivalBelt`, `DepartureBelt`, `Spot` with a `resourceCode`
 
 One item per flight at that resource (`sample-data/counter.json`, `gate.json`, `belt.json`). The flight fields as
-above (including `routeAirports`), without `terminalCode` and `resources`, plus the resource:
+above (including `routeAirports` and `shownEstimatedTimeLocal`), without `terminalCode` and `resources`, plus the resource:
 
 | Screen type | Resource fields |
 |---|---|
@@ -358,7 +359,39 @@ A flight that leaves the resource (its gate was changed, for example) is removed
 ### All resources of a type: the same types without a `resourceCode`
 
 One item per resource: `{ code, status, flights: [{ flightId, designators, status, scheduledTime,
-scheduledTimeLocal, estimatedTime, estimatedTimeLocal }] }`.
+scheduledTimeLocal, estimatedTime, estimatedTimeLocal, shownEstimatedTimeLocal }] }`.
+
+### Estimated time column
+
+The flight lists of the standard design have two time columns: **Scheduled** (STA of an arrival, STD of a departure, always
+filled) and **Estimated** (ETA, ETD). The Estimated cell is filled only when the estimate differs from the scheduled time by
+**more than a limit**, earlier or later; otherwise it is empty. The limit is a setting of each airport (Settings, "Estimated time
+limit (minutes)", 15 by default, 0 to 1440; 0 means every difference of at least one minute counts). Exactly the limit is not
+shown. The server compares the two instants cut to whole minutes (seconds are ignored, as the screens show `HH:mm`), so
+`estimatedTime` and `scheduledTime` can be compared in any time zone and across midnight.
+
+The server applies the limit and sends the result as `shownEstimatedTimeLocal` on flight list items and on `Counter`, `Gate`,
+`ArrivalBelt`, `DepartureBelt` and `Spot` items, and on the flights of a resource overview. Show that field in your Estimated
+column and leave the cell empty when it is missing. Do not compare the times yourself: your design would then disagree with the
+airport's limit and with the remarks. `estimatedTime` and `estimatedTimeLocal` keep their meaning (any estimate the flight
+has), so a design built before this field existed shows what it showed before. A new limit is sent to the connected screens
+as soon as it is saved.
+
+The remarks follow the same rule, so a remark never names a second time for the same fact: `EXPECTED` on an arrival and
+`DELAYED` on a departure or at a gate appear only when the Estimated column is filled, and carry the same time. `DELAYED`
+needs a later estimate: an early departure shows its estimate in the Estimated column and has no `DELAYED` remark. On a belt
+screen `EXPECTED` carries the shown estimate or else the scheduled time. Text keys for the column headers: `COL_SCHEDULED` and
+`COL_ESTIMATED` (`COL_TIME` stays for designs that have one time column).
+
+To show both times in a custom design:
+
+```js
+'<td>' + scheduledTimeLocal + '</td><td class="' + (f.shownEstimatedTimeLocal ? 'late' : '') + '">' +
+    (f.shownEstimatedTimeLocal || '') + '</td>'
+```
+
+The sample data shows each case: an estimate about 25 minutes later and one about 25 minutes earlier (field present), one
+inside the limit and one without an estimate (field missing).
 
 ### Remarks
 
@@ -370,3 +403,4 @@ needs its own status rules. It is `{ code, tone, time }`:
   your own language and style.
 - `tone` is the emphasis: `ok`, `info`, `warn`, `alert` or `muted`. Use it as a class name. Its colour comes from `displayInfo.remarkColors`.
 - `time` is the local time that goes with `DELAYED`, `EXPECTED` and `LANDED` (`14:30`), when there is one.
+  For `DELAYED` and `EXPECTED` it is the same as `shownEstimatedTimeLocal`.

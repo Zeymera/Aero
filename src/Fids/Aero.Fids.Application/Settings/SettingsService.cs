@@ -9,7 +9,7 @@ namespace Aero.Fids.Application.Settings;
 
 public sealed class SettingsService(
     IFidsDbContext db, ITenantTimeZones timeZones, ITenantContext tenant, IScreenLanguageRegistry languages,
-    ITenantBoardRemoval? boardRemoval = null, ITenantDailyReload? dailyReload = null) : ISettingsService
+    ITenantBoardRemoval? boardRemoval = null, ITenantDailyReload? dailyReload = null, ITenantEstimatedTimeLimit? estimatedLimit = null) : ISettingsService
 {
     public async Task<BoardRemovalMinutes> GetBoardRemovalAsync(CancellationToken ct) => new(
         BoardRemoval.Parse(await ValueAsync(FidsSettingKeys.ArrivalRemovalMinutes, ct), BoardRemoval.DefaultArrivalMinutes),
@@ -41,6 +41,19 @@ public sealed class SettingsService(
         await SaveSettingAsync(FidsSettingKeys.DailyReloadTime, DailyReload.Format(parsed), ct);
         await db.SaveChangesAsync(ct);
         dailyReload?.Set(tenant.TenantId, parsed);
+    }
+
+    public async Task<int> GetEstimatedTimeLimitAsync(CancellationToken ct) =>
+        EstimatedTimeLimit.Parse(await ValueAsync(FidsSettingKeys.EstimatedTimeLimitMinutes, ct));
+
+    public async Task SetEstimatedTimeLimitAsync(int minutes, CancellationToken ct)
+    {
+        if (!EstimatedTimeLimit.IsValid(minutes))
+            throw new FidsValidationException($"The estimated time limit is {EstimatedTimeLimit.MinMinutes} to {EstimatedTimeLimit.MaxMinutes} minutes.");
+
+        await SaveSettingAsync(FidsSettingKeys.EstimatedTimeLimitMinutes, minutes.ToString(System.Globalization.CultureInfo.InvariantCulture), ct);
+        await db.SaveChangesAsync(ct);
+        estimatedLimit?.Set(tenant.TenantId, minutes);
     }
 
     private async Task SaveSettingAsync(string key, string value, CancellationToken ct)

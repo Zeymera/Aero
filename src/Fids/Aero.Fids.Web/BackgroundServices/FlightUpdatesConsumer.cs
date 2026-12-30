@@ -7,6 +7,7 @@ using Aero.Fids.Application.ReferenceData;
 using Aero.Fids.Application.Statuses;
 using Aero.Fids.Domain.Boards;
 using Aero.Fids.Domain.Flights;
+using Aero.Fids.Domain.Settings;
 using Aero.Fids.Web.Boards;
 using Aero.Flight.Contracts.Topology;
 using Aero.Shared.Domain;
@@ -21,9 +22,11 @@ internal sealed class FlightUpdatesConsumer(
     IConnection connection, IFlightBoardStore store, IFieldMappingRegistry fieldMappings,
     IStatusMappingRegistry statusMappings, IFlightTypeMappingRegistry flightTypeMappings, IReferenceDataStore referenceData,
     IHubContext<BoardHub> hub, ITenantTimeZones timeZones, BoardPublisher publisher, ILogger<FlightUpdatesConsumer> logger,
-    IAirlineLogoDirectory? airlineLogos = null)
+    IAirlineLogoDirectory? airlineLogos = null, ITenantEstimatedTimeLimit? estimatedLimit = null)
     : RabbitMqConsumer(new QueueBinding(QueueNames.AeroFidsFlightUpdates, ExchangeNames.Events, "#"), logger)
 {
+    private int LimitFor(string tenantId) => estimatedLimit?.Get(tenantId) ?? EstimatedTimeLimit.DefaultMinutes;
+
     protected override Task<IConnection?> ConnectAsync(CancellationToken ct) => Task.FromResult<IConnection?>(connection);
 
     protected override async Task<bool> HandleAsync(ConsumedMessage message, CancellationToken ct)
@@ -96,7 +99,7 @@ internal sealed class FlightUpdatesConsumer(
             ? DisplayClientTypes.ArrivalFlightList
             : DisplayClientTypes.DepartureFlightList;
 
-        var screenFlight = ScreenFlights.From(entry);
+        var screenFlight = ScreenFlights.From(entry, LimitFor(tenantId));
         await hub.Clients.Group(BoardGroups.NameForList(tenantId, flightListType)).SendAsync("flightUpdated", screenFlight, ct);
         await hub.Clients.Group(BoardGroups.NameForList(tenantId, DisplayClientTypes.FullFlightList)).SendAsync("flightUpdated", screenFlight, ct);
     }
@@ -126,8 +129,8 @@ internal sealed class FlightUpdatesConsumer(
 
         foreach (var code in codes)
         {
-            var previousItem = ResourceDatasetProjector.ProjectOne(previous, kind, code, IsShown, logos);
-            var currentItem = ResourceDatasetProjector.ProjectOne(entry, kind, code, IsShown, logos);
+            var previousItem = ResourceDatasetProjector.ProjectOne(previous, kind, code, IsShown, logos, LimitFor(tenantId));
+            var currentItem = ResourceDatasetProjector.ProjectOne(entry, kind, code, IsShown, logos, LimitFor(tenantId));
             if (Equals(previousItem, currentItem))
                 continue;
 
@@ -142,7 +145,7 @@ internal sealed class FlightUpdatesConsumer(
             ResourceKinds.Belt => store.GetBoard(tenantId, entry.FlightType),
             _ => store.GetAll(tenantId),
         };
-        var overview = ResourceDatasetProjector.ProjectOverview(kind, overviewFlights, IsShown);
+        var overview = ResourceDatasetProjector.ProjectOverview(kind, overviewFlights, IsShown, LimitFor(tenantId));
         await hub.Clients.Group(BoardGroups.NameForResourceOverview(tenantId, displayType)).SendAsync("boardSnapshot", overview, ct);
     }
 }

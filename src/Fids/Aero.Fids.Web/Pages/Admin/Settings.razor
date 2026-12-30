@@ -7,6 +7,8 @@
 @inject ISettingsService SettingsService
 @inject IScreenLanguageService LanguageService
 @inject ISnackbar Snackbar
+@inject Aero.Shared.Application.Tenancy.ITenantContext Tenant
+@inject Aero.Fids.Web.Boards.BoardPublisher Publisher
 
 <PageTitle>Settings — Aero.Fids</PageTitle>
 
@@ -182,7 +184,53 @@
     <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveDailyReloadAsync" Disabled="_savingReload">Save</MudButton>
 </MudPaper>
 
+<MudPaper Class="pa-4 mb-4" Style="max-width:720px">
+    <MudText Typo="Typo.h6" Class="mb-1">Estimated time on flight lists</MudText>
+    <MudText Typo="Typo.body2" Class="mb-3">
+        The flight lists show the scheduled time (STA, STD) always, and the estimated time (ETA, ETD) only when it is more than this many
+        minutes earlier or later than the scheduled time (exactly the limit is not shown). The Delayed and Expected remarks follow the same
+        rule. 0 shows every difference of at least one minute. A new value is sent to the connected screens at once.
+    </MudText>
+
+    @if (_estimatedError is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-3">@_estimatedError</MudAlert>
+    }
+
+    <MudNumericField T="int" @bind-Value="_estimatedLimit" Label="Estimated time limit (minutes)"
+                     Min="EstimatedTimeLimit.MinMinutes" Max="EstimatedTimeLimit.MaxMinutes"
+                     HelperText="@($"{EstimatedTimeLimit.MinMinutes} to {EstimatedTimeLimit.MaxMinutes}, default {EstimatedTimeLimit.DefaultMinutes}")"
+                     Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" Style="max-width:280px" />
+
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveEstimatedLimitAsync" Disabled="_savingEstimated">Save</MudButton>
+</MudPaper>
+
 @code {
+    private int _estimatedLimit = EstimatedTimeLimit.DefaultMinutes;
+    private string? _estimatedError;
+    private bool _savingEstimated;
+
+    private async Task SaveEstimatedLimitAsync()
+    {
+        _savingEstimated = true;
+        _estimatedError = null;
+        try
+        {
+            await SettingsService.SetEstimatedTimeLimitAsync(_estimatedLimit, CancellationToken.None);
+            // Screens hold what they were sent, so they get fresh boards built with the new limit.
+            await Publisher.PublishAllAsync(Tenant.TenantId, CancellationToken.None);
+            Snackbar.Add("Estimated time limit saved.", Severity.Success);
+        }
+        catch (FidsValidationException ex)
+        {
+            _estimatedError = ex.Message;
+        }
+        finally
+        {
+            _savingEstimated = false;
+        }
+    }
+
     private string _dailyReloadTime = DailyReload.DefaultText;
     private string? _reloadError;
     private bool _savingReload;
@@ -237,6 +285,7 @@
         _arrivalRemoval = removal.Arrival;
         _departureRemoval = removal.Departure;
         _dailyReloadTime = DailyReload.Format(await SettingsService.GetDailyReloadTimeAsync(CancellationToken.None));
+        _estimatedLimit = await SettingsService.GetEstimatedTimeLimitAsync(CancellationToken.None);
     }
 
     private async Task SaveDailyReloadAsync()

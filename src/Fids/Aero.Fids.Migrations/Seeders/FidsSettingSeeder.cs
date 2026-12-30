@@ -20,6 +20,14 @@ internal sealed partial class FidsSettingSeeder(FidsDbContext db, ITenantContext
             await db.SaveChangesAsync(ct);
         }
 
+        // Same for the estimated time limit.
+        if (!await db.FidsSettingSet.AnyAsync(s => s.Key == FidsSettingKeys.EstimatedTimeLimitMinutes, ct))
+        {
+            db.FidsSettingSet.Add(FidsSetting.Create(FidsSettingKeys.EstimatedTimeLimitMinutes,
+                EstimatedTimeLimit.DefaultMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            await db.SaveChangesAsync(ct);
+        }
+
         var timeZone = tenant.GetSettingValue(TenantInterfaceSettingConst.FidsTimeZoneKey);
         if (string.IsNullOrWhiteSpace(timeZone))
         {

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Aero.Fids.Domain.Settings;
 
 namespace Aero.Fids.Domain.Flights;
 
@@ -43,7 +44,7 @@ public static class FlightRemarks
     private const string _arrival = "Arrival";
 
     /// <summary>Remark column of a departure or arrival list. Null when there is nothing to say.</summary>
-    public static FlightRemark? ForList(FidsFlight f)
+    public static FlightRemark? ForList(FidsFlight f, int limitMinutes = EstimatedTimeLimit.DefaultMinutes)
     {
         if (f.FlightType == _arrival)
         {
@@ -57,7 +58,7 @@ public static class FlightRemarks
                         ? new(RemarkCodes.BaggageOnBelt, RemarkTone.Ok)
                         : new(RemarkCodes.Landed, RemarkTone.Ok, f.EstimatedTimeLocal);
             }
-            return IsLate(f) ? new(RemarkCodes.Expected, RemarkTone.Info, f.EstimatedTimeLocal) : null;
+            return ShownEstimate.LocalText(f, limitMinutes) is { } expected ? new(RemarkCodes.Expected, RemarkTone.Info, expected) : null;
         }
 
         switch (f.Status)
@@ -68,14 +69,14 @@ public static class FlightRemarks
             case InternalFlightStatuses.Completed: return new(RemarkCodes.Departed, RemarkTone.Muted);
             case InternalFlightStatuses.Boarding: return new(RemarkCodes.Boarding, RemarkTone.Ok);
         }
-        if (IsLate(f)) return new(RemarkCodes.Delayed, RemarkTone.Alert, f.EstimatedTimeLocal);
+        if (IsDelayed(f, limitMinutes)) return new(RemarkCodes.Delayed, RemarkTone.Alert, f.EstimatedTimeLocal);
         if (IsOpen(f, ResourceKinds.Gate)) return new(RemarkCodes.GoToGate, RemarkTone.Warn);
         if (IsOpen(f, ResourceKinds.Counter)) return new(RemarkCodes.CounterOpen, RemarkTone.Info);
         return null;
     }
 
     /// <summary>Status line of a gate screen, for a flight at a gate whose own status is <paramref name="gateStatus"/>.</summary>
-    public static FlightRemark ForGate(FidsFlight f, string? gateStatus)
+    public static FlightRemark ForGate(FidsFlight f, string? gateStatus, int limitMinutes = EstimatedTimeLimit.DefaultMinutes)
     {
         switch (f.Status)
         {
@@ -84,13 +85,13 @@ public static class FlightRemarks
             case InternalFlightStatuses.Departed:
             case InternalFlightStatuses.Completed: return new(RemarkCodes.Departed, RemarkTone.Muted);
         }
-        if (IsLate(f)) return new(RemarkCodes.Delayed, RemarkTone.Alert, f.EstimatedTimeLocal);
+        if (IsDelayed(f, limitMinutes)) return new(RemarkCodes.Delayed, RemarkTone.Alert, f.EstimatedTimeLocal);
         if (gateStatus == InternalResourceStatuses.Open) return new(RemarkCodes.GateOpen, RemarkTone.Warn);
         return new(RemarkCodes.Scheduled, RemarkTone.Info);
     }
 
     /// <summary>Status line of a baggage belt screen, for a flight on a belt whose own status is <paramref name="beltStatus"/>.</summary>
-    public static FlightRemark ForBelt(FidsFlight f, string? beltStatus)
+    public static FlightRemark ForBelt(FidsFlight f, string? beltStatus, int limitMinutes = EstimatedTimeLimit.DefaultMinutes)
     {
         var arrival = f.FlightType == _arrival;
         switch (f.Status)
@@ -103,13 +104,14 @@ public static class FlightRemarks
             return new(arrival ? RemarkCodes.BaggageOnBelt : RemarkCodes.BeltOpen, RemarkTone.Ok);
         if (beltStatus == InternalResourceStatuses.Closed) return new(RemarkCodes.BeltClosed, RemarkTone.Muted);
         if (arrival && f.Status is InternalFlightStatuses.Landed or InternalFlightStatuses.Completed) return new(RemarkCodes.Landed, RemarkTone.Info);
-        if (IsLate(f)) return new(RemarkCodes.Expected, RemarkTone.Warn, f.EstimatedTimeLocal);
-        return new(RemarkCodes.Expected, RemarkTone.Info, f.EstimatedTimeLocal ?? f.ScheduledTimeLocal);
+        // The time is the shown estimate or else the scheduled time: an estimate inside the limit is never named.
+        if (IsDelayed(f, limitMinutes)) return new(RemarkCodes.Expected, RemarkTone.Warn, f.EstimatedTimeLocal);
+        return new(RemarkCodes.Expected, RemarkTone.Info, ShownEstimate.LocalText(f, limitMinutes) ?? f.ScheduledTimeLocal);
     }
 
-    // Late means the estimate is after the schedule and reads differently on the clock.
-    public static bool IsLate(FidsFlight f) =>
-        !string.IsNullOrEmpty(f.EstimatedTimeLocal) && f.EstimatedTime > f.ScheduledTime && f.EstimatedTimeLocal != f.ScheduledTimeLocal;
+    // Delayed means the estimate is shown (more than the limit away, see ShownEstimate) and later than the schedule. An earlier estimate
+    // is shown in the Estimated column but is not a delay.
+    private static bool IsDelayed(FidsFlight f, int limitMinutes) => ShownEstimate.IsShownLater(f, limitMinutes);
 
     private static bool IsOpen(FidsFlight f, string kind) =>
         f.Resources.Any(r => r.Kind == kind && r.Status == InternalResourceStatuses.Open);

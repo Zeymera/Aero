@@ -16,6 +16,7 @@
       "flightId": 2002, "flightType": "Arrival", "designators": [ { "airlineCode": "ZA", "flightNumber": "1951", "airlineName": "Zeta Air" } ],
       "status": "SCHEDULED", "scheduledTime": "2026-12-05T07:50:00+00:00", "scheduledTimeLocal": "08:50",
       "estimatedTime": "2026-12-05T08:20:00+00:00", "estimatedTimeLocal": "09:20",
+      "shownEstimatedTimeLocal": "09:20", "remark": { "code": "EXPECTED", "tone": "info", "time": "09:20" },
       "terminalCode": "B", "routeAirportCode": "ZMB", "routeAirportName": "Zeta North", "routeCountryName": "Zetaland",
       "airlineName": "Zeta Air", "resources": [ { "kind": "Belt", "code": "14" } ]
     },

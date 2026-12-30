@@ -55,6 +55,8 @@ public static partial class ScreenTexts
         new(Headings, "LABEL_ARRIVAL", "Arrival {time}"),
 
         new(FlightLists, "COL_TIME", "Time"),
+        new(FlightLists, "COL_SCHEDULED", "Scheduled"),
+        new(FlightLists, "COL_ESTIMATED", "Estimated"),
         new(FlightLists, "COL_DESTINATION", "Destination"),
         new(FlightLists, "COL_ORIGIN", "Origin"),
         new(FlightLists, "COL_FLIGHT", "Flight"),

@@ -25,6 +25,8 @@
     "LABEL_DEPARTURE": "Departure {time}",
     "LABEL_ARRIVAL": "Arrival {time}",
     "COL_TIME": "Time",
+    "COL_SCHEDULED": "Scheduled",
+    "COL_ESTIMATED": "Estimated",
     "COL_DESTINATION": "Destination",
     "COL_ORIGIN": "Origin",
     "COL_FLIGHT": "Flight",

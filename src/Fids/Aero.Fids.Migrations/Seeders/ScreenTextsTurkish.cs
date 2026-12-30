@@ -32,6 +32,8 @@ internal static class ScreenTextsTurkish
         ["LABEL_ARRIVAL"] = "Varış {time}",
 
         ["COL_TIME"] = "Saat",
+        ["COL_SCHEDULED"] = "Planlanan",
+        ["COL_ESTIMATED"] = "Tahmini",
         ["COL_DESTINATION"] = "Varış yeri",
         ["COL_ORIGIN"] = "Kalkış yeri",
         ["COL_FLIGHT"] = "Uçuş",

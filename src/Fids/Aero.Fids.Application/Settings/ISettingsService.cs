@@ -41,6 +41,12 @@ public interface ISettingsService
     /// <summary>Saves the time (HH:mm). Empty saves the default 00:10; anything else that is not a time is rejected. The next tick of the daily reload uses it.</summary>
     Task SetDailyReloadTimeAsync(string? time, CancellationToken ct);
 
+    /// <summary>Minutes the estimated time must differ from the scheduled time by before screens show it. 15 when not set.</summary>
+    Task<int> GetEstimatedTimeLimitAsync(CancellationToken ct);
+
+    /// <summary>Saves the limit, from <see cref="EstimatedTimeLimit.MinMinutes"/> to <see cref="EstimatedTimeLimit.MaxMinutes"/>. The next payload built for a screen uses it.</summary>
+    Task SetEstimatedTimeLimitAsync(int minutes, CancellationToken ct);
+
     Task<LanguageRotation> GetLanguageRotationAsync(CancellationToken ct);
 
     /// <summary>

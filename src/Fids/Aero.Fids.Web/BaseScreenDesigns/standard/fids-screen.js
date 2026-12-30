@@ -179,9 +179,21 @@
         return T('COUNTER_NEXT_FLIGHT', { flight: isolate(flightNumberOf(f), true), place: isolate(placeOf(f)), time: f.scheduledTimeLocal });
     }
 
-    function isLate(item) {
-        return item.estimatedTimeLocal && item.estimatedTime && item.scheduledTime &&
-            new Date(item.estimatedTime) > new Date(item.scheduledTime) && item.estimatedTimeLocal !== item.scheduledTimeLocal;
+    // The server decides whether an estimate is shown (more than the airport's limit from the schedule) and sends it as
+    // shownEstimatedTimeLocal; a design does not apply the limit itself. The times are compared here only to pick the word.
+    function estimateIsLater(item) {
+        return !!(item.estimatedTime && item.scheduledTime && new Date(item.estimatedTime) > new Date(item.scheduledTime));
+    }
+
+    function estimateLine(item) {
+        if (!item.shownEstimatedTimeLocal) return '';
+        return T(estimateIsLater(item) ? 'DELAYED' : 'EXPECTED', { time: item.shownEstimatedTimeLocal });
+    }
+
+    // The line next to the scheduled time on a gate or belt screen: left out when the status line already says that time.
+    function estimateExtra(item, remark) {
+        return item.shownEstimatedTimeLocal && (!remark || remark.time !== item.shownEstimatedTimeLocal)
+            ? '<span class="muted">' + esc(estimateLine(item)) + '</span>' : '';
     }
 
     function codesOf(flight, kind) {
@@ -268,6 +280,7 @@
         var gate = dep ? codesOf(f, 'Gate').join(', ') : '';
         return '<tr' + cancelled + '>' +
             '<td class="c-time">' + ltr(f.scheduledTimeLocal) + '</td>' +
+            '<td class="c-est' + (f.shownEstimatedTimeLocal ? ' c-est--shown' : '') + '">' + ltr(f.shownEstimatedTimeLocal || '') + '</td>' +
             placeHtml(f, 'td', 'c-place') +
             shareHtml(f, 'number', 'td', 'c-flight') +
             '<td class="c-res">' + (res ? '<span class="chip">' + ltr(res) + '</span>' : '') + '</td>' +
@@ -279,7 +292,8 @@
     function boardTable(rows) {
         var dep = isDeparture();
         return '<table class="board"><thead><tr>' +
-            '<th class="c-time">' + esc(T('COL_TIME')) + '</th>' +
+            '<th class="c-time">' + esc(T('COL_SCHEDULED')) + '</th>' +
+            '<th class="c-est">' + esc(T('COL_ESTIMATED')) + '</th>' +
             '<th class="c-place">' + esc(T(dep ? 'COL_DESTINATION' : 'COL_ORIGIN')) + '</th>' +
             '<th class="c-flight">' + esc(T('COL_FLIGHT')) + '</th>' +
             '<th class="c-res">' + esc(T(dep ? 'COL_COUNTER' : 'COL_BELT')) + '</th>' +
@@ -300,7 +314,7 @@
     }
 
     function emptyRow() {
-        return '<tr class="row--empty"><td class="c-time"></td><td class="c-place"></td><td class="c-flight"></td><td class="c-res"></td>' +
+        return '<tr class="row--empty"><td class="c-time"></td><td class="c-est"></td><td class="c-place"></td><td class="c-flight"></td><td class="c-res"></td>' +
             (isDeparture() ? '<td class="c-gate"></td>' : '') + '<td class="c-remark"></td></tr>';
     }
 
@@ -368,7 +382,7 @@
                 '<div class="desk__service">' + esc(current.counterDisplayCode || T('TITLE_COUNTER')) + '</div>' +
                 '<div class="desk__flight">' + shareHtml(current, 'number', 'span') + placeHtml(current, 'span') +
                 '<span class="muted">' + esc(T('LABEL_DEPARTURE', { time: current.scheduledTimeLocal })) + '</span>' +
-                (isLate(current) ? '<span class="remark--alert">' + esc(T('DELAYED', { time: current.estimatedTimeLocal })) + '</span>' : '') + '</div>' +
+                (current.shownEstimatedTimeLocal ? '<span class="' + (estimateIsLater(current) ? 'remark--alert' : 'muted') + '">' + esc(estimateLine(current)) + '</span>' : '') + '</div>' +
                 '</div>';
         } else {
             main = '<div class="desk__main desk__main--closed"><div class="desk__closed">' + esc(T('COUNTER_CLOSED')) + '</div>' +
@@ -403,7 +417,7 @@
                 placeHtml(current, 'div', 'desk__service') +
                 countryHtml(current) +
                 '<div class="desk__flight"><span>' + esc(T('LABEL_DEPARTURE', { time: current.scheduledTimeLocal })) + '</span>' +
-                (isLate(current) ? '<span class="muted">' + esc(T('EXPECTED', { time: current.estimatedTimeLocal })) + '</span>' : '') + '</div>' +
+                estimateExtra(current, current.remark) + '</div>' +
                 '<div class="desk__status desk__status--' + status.tone + '">' + esc(status.text) + '</div>' +
                 '</div>';
         } else {
@@ -435,7 +449,7 @@
                 placeHtml(current, 'div', 'desk__service') +
                 countryHtml(current) +
                 '<div class="desk__flight"><span>' + esc(T(arrival ? 'LABEL_ARRIVAL' : 'LABEL_DEPARTURE', { time: current.scheduledTimeLocal })) + '</span>' +
-                (isLate(current) ? '<span class="muted">' + esc(T('EXPECTED', { time: current.estimatedTimeLocal })) + '</span>' : '') + '</div>' +
+                estimateExtra(current, current.remark) + '</div>' +
                 '<div class="desk__status desk__status--' + status.tone + '">' + esc(status.text) + '</div>' +
                 '</div>';
         } else {

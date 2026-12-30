@@ -164,10 +164,14 @@ html, body {
 
 .board tbody tr:nth-child(even) td { background: var(--row-alt); }
 
-.board .c-time { width: 11%; }
-.board .c-place { width: 25%; font-weight: 500; }
-.board .c-flight { width: 15%; font-weight: 600; }
-.board .c-res { width: 16%; }
+/* Column widths live here only: the cells can change (a logo, the airline name and the flight number in the flight cell). */
+.board .c-time { width: 10%; }
+.board .c-est { width: 10%; }
+/* A filled Estimated cell is the one that differs from the schedule by more than the limit: it takes the warn tone (colour set in Settings). */
+.board td.c-est--shown { color: var(--warn); font-weight: 700; }
+.board .c-place { width: 22%; font-weight: 500; }
+.board .c-flight { width: 14%; font-weight: 600; }
+.board .c-res { width: 14%; }
 .board .c-gate { width: 7%; }
 .board .c-remark { width: auto; }
 

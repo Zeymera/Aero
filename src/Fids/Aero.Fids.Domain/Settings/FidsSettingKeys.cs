@@ -26,6 +26,9 @@ public static class FidsSettingKeys
     // Time of day (HH:mm, airport local time) at which FIDS asks Aero Flight once a day for all flights and metadata (DailyReload). 00:10 when not set or invalid.
     public const string DailyReloadTime = "Display.DailyReloadTime";
 
+    // Minutes the estimated time must differ from the scheduled time by before screens show it (EstimatedTimeLimit). 15 when not set or invalid.
+    public const string EstimatedTimeLimitMinutes = "Display.EstimatedTimeLimitMinutes";
+
     // JSON array of the built-in languages and texts ("ar", "ar/COL_TIME") already seeded, so a seeding run never brings
     // back what an admin removed.
     public const string SeededTexts = "Display.SeededTexts";

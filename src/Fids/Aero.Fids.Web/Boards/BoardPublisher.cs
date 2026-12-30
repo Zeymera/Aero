@@ -1,3 +1,5 @@
+using Aero.Fids.Application;
+using Aero.Fids.Domain.Settings;
 using Aero.Fids.Application.AirlineLogos;
 using Aero.Fids.Application.FieldMappings;
 using Aero.Fids.Application.Flights;
@@ -16,8 +18,10 @@ namespace Aero.Fids.Web.Boards;
 /// </summary>
 internal sealed class BoardPublisher(
     IHubContext<BoardHub> hub, IFlightBoardStore store, IFieldMappingRegistry fieldMappings, IReferenceDataStore referenceData,
-    ILogger<BoardPublisher> logger, IAirlineLogoDirectory? airlineLogos = null)
+    ILogger<BoardPublisher> logger, IAirlineLogoDirectory? airlineLogos = null, ITenantEstimatedTimeLimit? estimatedLimit = null)
 {
+    private int LimitFor(string tenantId) => estimatedLimit?.Get(tenantId) ?? EstimatedTimeLimit.DefaultMinutes;
+
     /// <summary>
     /// Puts the current reference names on every stored flight of the tenant and, when any changed, sends every
     /// screen of the tenant a fresh snapshot.
@@ -38,13 +42,14 @@ internal sealed class BoardPublisher(
     /// </summary>
     public async Task PublishAllAsync(string tenantId, CancellationToken ct, IReadOnlyList<FidsFlight>? previous = null)
     {
+        var limit = LimitFor(tenantId);
         var arrivals = store.GetBoard(tenantId, FlightTypes.Arrival);
         var departures = store.GetBoard(tenantId, FlightTypes.Departure);
         var all = store.GetAll(tenantId);
 
-        await hub.Clients.Group(BoardGroups.NameForList(tenantId, DisplayClientTypes.ArrivalFlightList)).SendAsync("boardSnapshot", ScreenFlights.From(arrivals), ct);
-        await hub.Clients.Group(BoardGroups.NameForList(tenantId, DisplayClientTypes.DepartureFlightList)).SendAsync("boardSnapshot", ScreenFlights.From(departures), ct);
-        await hub.Clients.Group(BoardGroups.NameForList(tenantId, DisplayClientTypes.FullFlightList)).SendAsync("boardSnapshot", ScreenFlights.From(all), ct);
+        await hub.Clients.Group(BoardGroups.NameForList(tenantId, DisplayClientTypes.ArrivalFlightList)).SendAsync("boardSnapshot", ScreenFlights.From(arrivals, limit), ct);
+        await hub.Clients.Group(BoardGroups.NameForList(tenantId, DisplayClientTypes.DepartureFlightList)).SendAsync("boardSnapshot", ScreenFlights.From(departures, limit), ct);
+        await hub.Clients.Group(BoardGroups.NameForList(tenantId, DisplayClientTypes.FullFlightList)).SendAsync("boardSnapshot", ScreenFlights.From(all, limit), ct);
 
         var mapper = await fieldMappings.GetMapperAsync(tenantId, ct);
         var before = previous ?? [];
@@ -71,11 +76,11 @@ internal sealed class BoardPublisher(
             foreach (var code in codes)
             {
                 await hub.Clients.Group(BoardGroups.NameForResource(tenantId, displayType, code))
-                    .SendAsync("boardSnapshot", ResourceDatasetProjector.ProjectForCode(kind, code, flights, isShown, kind is ResourceKinds.Counter or ResourceKinds.Gate ? logos : null), ct);
+                    .SendAsync("boardSnapshot", ResourceDatasetProjector.ProjectForCode(kind, code, flights, isShown, kind is ResourceKinds.Counter or ResourceKinds.Gate ? logos : null, limit), ct);
             }
 
             await hub.Clients.Group(BoardGroups.NameForResourceOverview(tenantId, displayType))
-                .SendAsync("boardSnapshot", ResourceDatasetProjector.ProjectOverview(kind, flights, isShown), ct);
+                .SendAsync("boardSnapshot", ResourceDatasetProjector.ProjectOverview(kind, flights, isShown, limit), ct);
         }
     }
 
@@ -88,11 +93,11 @@ internal sealed class BoardPublisher(
         {
             var listType = flightType == FlightTypes.Arrival ? DisplayClientTypes.ArrivalFlightList : DisplayClientTypes.DepartureFlightList;
             await hub.Clients.Group(BoardGroups.NameForList(tenantId, listType))
-                .SendAsync("boardSnapshot", ScreenFlights.From(store.GetBoard(tenantId, flightType)), ct);
+                .SendAsync("boardSnapshot", ScreenFlights.From(store.GetBoard(tenantId, flightType), LimitFor(tenantId)), ct);
         }
 
         await hub.Clients.Group(BoardGroups.NameForList(tenantId, DisplayClientTypes.FullFlightList))
-            .SendAsync("boardSnapshot", ScreenFlights.From(store.GetAll(tenantId)), ct);
+            .SendAsync("boardSnapshot", ScreenFlights.From(store.GetAll(tenantId), LimitFor(tenantId)), ct);
 
         var mapper = await fieldMappings.GetMapperAsync(tenantId, ct);
         var overviews = new HashSet<(string Kind, string FlightType)>();
@@ -119,7 +124,7 @@ internal sealed class BoardPublisher(
                 ResourceKinds.Belt => store.GetBoard(tenantId, flightType),
                 _ => store.GetAll(tenantId),
             };
-            var overview = ResourceDatasetProjector.ProjectOverview(kind, flights, (type, status) => mapper.IsResourceShown(kind, type, status));
+            var overview = ResourceDatasetProjector.ProjectOverview(kind, flights, (type, status) => mapper.IsResourceShown(kind, type, status), LimitFor(tenantId));
             await hub.Clients.Group(BoardGroups.NameForResourceOverview(tenantId, DisplayTypeFor(kind, flightType)))
                 .SendAsync("boardSnapshot", overview, ct);
         }
