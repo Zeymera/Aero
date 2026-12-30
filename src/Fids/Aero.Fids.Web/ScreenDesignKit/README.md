@@ -154,7 +154,7 @@ A design that ignores this keeps working: `designators` and `airlineName` mean w
 
 ### `FidsClient.logoText(item, info)`
 
-A counter airline can have a text instead of a logo for a check-in class (for example "Business Class Check-in"). The data set item
+A counter airline can have a text instead of a logo for a counter class (for example "Business Class Counter"). The data set item
 then carries `logoText` and `logoTexts`:
 
 ```js
@@ -172,10 +172,10 @@ several entries, each for a **size name** and a **purpose**.
   The usual ones are `list` (flight lists), `counter`, `gate`, `arrival-belt` and `departure-belt`; older designs use `sm`, `md` and `lg`.
   The airport can add others. Every size is its own picture (a bigger one for a counter, a smaller one for a gate).
 - **Purpose**: which passengers or which place the entry is for, or empty for the normal logo. A counter's purpose is the code of its
-  check-in class (`BUSINESS`, `FIRST`, `PRIORITY`, ...), a gate's purpose is its gate code, and the airport can make up others. An airline
-  can have a normal logo and, for the same size, a separate logo or text for business class check-in.
+  counter class (`BUSINESS`, `FIRST`, `PRIORITY`, ...), a gate's purpose is its gate code, and the airport can make up others. An airline
+  can have a normal logo and, for the same size, a separate logo or text for business class counter.
 - An entry is **an image** (it has `width` and `height` in pixels) or **a text** (a default text and one text per language code, for
-  example `{ "en": "Business Class Check-in", "tr": "Business Sınıfı Check-in" }`), shown instead of a picture.
+  example `{ "en": "Business Class Counter", "tr": "Business Sınıfı Gişe" }`), shown instead of a picture.
 
 Airline codes, size names and purposes are not case sensitive (`kl`, `Counter` and `business` find the same entries).
 
@@ -198,16 +198,16 @@ without a purpose. If the page is not served by the FIDS server, add `?tenant=<t
 
 ### Which purpose a counter uses
 
-A counter's logo depends on the check-in class of that counter for the flight. The class comes with the flight data from the Flight
-service, in `departureCounterAllocations` (one `{ code, checkinClassCode }` per allocated counter). FIDS passes it on in the data sets:
+A counter's logo depends on the counter class of that counter for the flight. The class comes with the flight data from the Flight
+service, in `departureCounterAllocations` (one `{ code, counterClassCode }` per allocated counter). FIDS passes it on in the data sets:
 
-- on a `Counter` data set item: `checkinClassCode` and `checkinClassDescription` of that counter (the default class when it has none);
-- on the flight list items: `resources[]` with `kind: "Counter"` has `code`, `checkinClassCode` and `checkinClassDescription`.
+- on a `Counter` data set item: `counterClassCode` and `counterClassDescription` of that counter (the default class when it has none);
+- on the flight list items: `resources[]` with `kind: "Counter"` has `code`, `counterClassCode` and `counterClassDescription`.
 
 For a counter screen, FIDS has already done the lookup: the item carries `logoPurpose` (the purpose an image was found for), `logoText` and
 `logoTexts` (the text, when the entry is a text), all missing when the airport has set nothing. A gate item works the same, with size `gate`
 and the gate code as the purpose. A design that shows a logo somewhere else (a flight list row with counters) asks for
-`/images/airlines/<code>/counter?purpose=<checkinClassCode>` itself; the fallback above gives the normal logo when there is no entry
+`/images/airlines/<code>/counter?purpose=<counterClassCode>` itself; the fallback above gives the normal logo when there is no entry
 for that class.
 
 ### `FidsClient.airlineLogo(code, size, purpose, options)`, `FidsClient.airlineLogos(codes, options)`
@@ -229,7 +229,7 @@ FidsClient.airlineLogos().then(logos => { ... });              // of every airli
   { "airlineCode": "KL", "size": "counter", "purpose": "", "kind": "image", "width": 200, "height": 60,
     "url": "/images/airlines/KL/counter?v=3f2a9c1b7d4e" },
   { "airlineCode": "KL", "size": "counter", "purpose": "BUSINESS", "kind": "text", "width": 0, "height": 0,
-    "defaultText": "Business Class Check-in", "texts": { "en": "Business Class Check-in", "tr": "Business Sınıfı Check-in" } }
+    "defaultText": "Business Class Counter", "texts": { "en": "Business Class Counter", "tr": "Business Sınıfı Gişe" } }
 ]
 ```
 
@@ -242,7 +242,7 @@ The catalog lists what the airport uploaded; it does not list the old logo folde
 // Show the business class logo of the airline at a counter, else its normal one, else its text.
 FidsClient.airlineLogos('KL').then(function (logos) {
     var counter = logos.filter(function (l) { return l.size === 'counter'; });
-    var wanted = counter.filter(function (l) { return l.purpose === item.checkinClassCode; })[0]
+    var wanted = counter.filter(function (l) { return l.purpose === item.counterClassCode; })[0]
         || counter.filter(function (l) { return l.purpose === ''; })[0];
     if (!wanted) return;
     box.innerHTML = wanted.kind === 'text'
@@ -318,9 +318,9 @@ Airline logos: `/images/airlines/<airline>/lg`, as the standard design uses with
 `<img src="/images/airlines/KLM/lg" onerror="this.remove()">`. Which logos and sizes exist depends on the airport's
 logo folder and the logos the airport uploaded, so hide the image when there is none (see Airline logos above).
 The size is a name the airport chose (`list`, `counter`, `gate`, `arrival-belt`, `departure-belt`, or `sm`, `md`, `lg`). An airport can also
-keep a logo (or a text) for a purpose, for example one for business class check-in: `/images/airlines/KLM/counter?purpose=BUSINESS`.
+keep a logo (or a text) for a purpose, for example one for business class counter: `/images/airlines/KLM/counter?purpose=BUSINESS`.
 Without `purpose`, or when the airline has none for it, you get the normal logo of that size, so asking with a purpose is always safe.
-`purpose` is the check-in class code (`checkinClassCode`) of a counter, or any other code the airport made up.
+`purpose` is the counter class code (`counterClassCode`) of a counter, or any other code the airport made up.
 
 ### Flight lists: `DepartureFlightList`, `ArrivalFlightList`, `FullFlightList`
 
@@ -338,7 +338,7 @@ One item per flight (`sample-data/departures.json`, `arrivals.json`):
 | `routeAirportCode`, `routeAirportName`, `routeCountryName` | Destination of a departure, origin of an arrival. |
 | `routeAirports` | Only for a flight with more than one route airport: `[{ code, name, countryName }]` in the order the flight passes them (arrival: origin, then the airport before it; departure: the airport after it, then the final destination). Missing for a flight with one. Use `FidsClient.routeAirports(item)`, which gives the one airport too. |
 | `airlineName` | Operating airline. |
-| `resources` | `[{ kind, code, status }]`, `kind` one of `Counter`, `Gate`, `Belt`, `Spot`. A `Counter` also has `checkinClassCode` and `checkinClassDescription` when a class is known. |
+| `resources` | `[{ kind, code, status }]`, `kind` one of `Counter`, `Gate`, `Belt`, `Spot`. A `Counter` also has `counterClassCode` and `counterClassDescription` when a class is known. |
 | `remark` | What to say about the flight: `{ code, tone, time }`, or missing when there is nothing to say. See Remarks below. |
 
 ### One resource: `Counter`, `Gate`, `ArrivalBelt`, `DepartureBelt`, `Spot` with a `resourceCode`
@@ -348,7 +348,7 @@ above (including `routeAirports`), without `terminalCode` and `resources`, plus 
 
 | Screen type | Resource fields |
 |---|---|
-| `Counter` | `counterCode`, `counterStatus`, `counterDisplayCode` (the counters to show together, e.g. `11-12`), `checkinClassCode` and `checkinClassDescription` (the check-in class of the counter, e.g. `BUSINESS` and `Business`; the default class when the counter has none; the description is missing for a code that is not in the class list), `logoPurpose`, `logoText` and `logoTexts` (the logo of the operating airline for this counter, the same fields as on `Gate`; all three are missing when the airport has set nothing for it, and then the old `/images/airlines/<airline>/lg` logo is what the standard design shows; `logoPurpose` is the check-in class an image for size `counter` was uploaded for: ask for `/images/airlines/<airline>/counter?purpose=<logoPurpose>`; `logoText` is a text to show instead of the logo, `logoTexts` the same text by language code, e.g. `{ "en": "Business Class Check-in", "tr": "Business Sınıfı Check-in" }`; use `FidsClient.logoText(item, info)` to pick the one for the screen language) |
+| `Counter` | `counterCode`, `counterStatus`, `counterDisplayCode` (the counters to show together, e.g. `11-12`), `counterClassCode` and `counterClassDescription` (the counter class of the counter, e.g. `BUSINESS` and `Business`; the default class when the counter has none; the description is missing for a code that is not in the class list), `logoPurpose`, `logoText` and `logoTexts` (the logo of the operating airline for this counter, the same fields as on `Gate`; all three are missing when the airport has set nothing for it, and then the old `/images/airlines/<airline>/lg` logo is what the standard design shows; `logoPurpose` is the counter class an image for size `counter` was uploaded for: ask for `/images/airlines/<airline>/counter?purpose=<logoPurpose>`; `logoText` is a text to show instead of the logo, `logoTexts` the same text by language code, e.g. `{ "en": "Business Class Counter", "tr": "Business Sınıfı Gişe" }`; use `FidsClient.logoText(item, info)` to pick the one for the screen language) |
 | `Gate` | `gateCode`, `gateStatus`, `remark`, `logoPurpose`, `logoText` and `logoTexts` (as on `Counter`, but for size `gate` and the gate code as the purpose: an entry the airport made for the operating airline and this gate, else the airline's normal `gate` text; missing when there is none, and then the standard design shows the old `lg` logo) |
 | `ArrivalBelt`, `DepartureBelt` | `beltCode`, `beltStatus`, `remark` |
 | `Spot` | `spotCode`, `spotStatus` |
@@ -366,7 +366,7 @@ Flight lists, gates and belts carry a `remark` the server worked out, so every d
 needs its own status rules. It is `{ code, tone, time }`:
 
 - `code` names the message: `CANCELLED`, `DIVERTED`, `DEPARTED`, `BOARDING`, `LANDED`, `DELAYED`, `EXPECTED`, `SCHEDULED`,
-  `GO_TO_GATE`, `GATE_OPEN`, `CHECKIN_OPEN`, `BAGGAGE_ON_BELT`, `BELT_OPEN`, `BELT_CLOSED`. Look the wording up by it, in
+  `GO_TO_GATE`, `GATE_OPEN`, `COUNTER_OPEN`, `BAGGAGE_ON_BELT`, `BELT_OPEN`, `BELT_CLOSED`. Look the wording up by it, in
   your own language and style.
 - `tone` is the emphasis: `ok`, `info`, `warn`, `alert` or `muted`. Use it as a class name. Its colour comes from `displayInfo.remarkColors`.
 - `time` is the local time that goes with `DELAYED`, `EXPECTED` and `LANDED` (`14:30`), when there is one.

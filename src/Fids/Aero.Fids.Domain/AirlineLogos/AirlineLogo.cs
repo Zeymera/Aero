@@ -11,7 +11,7 @@ public enum AirlineLogoKind
 /// One entry of one airline for a size name and a purpose: an uploaded image kept as uploaded, or a short text (one value per screen language and
 /// a default). FIDS has one database per tenant, so the tenant is the database. The airline code and the purpose are stored upper case and the
 /// size name lower case, which makes the unique key (code, size, purpose) case-insensitive. The empty purpose is the normal logo; any other
-/// purpose (a check-in class code such as BUSINESS, or a custom one) is the logo for that purpose only. A text entry has empty image columns.
+/// purpose (a counter class code such as BUSINESS, or a custom one) is the logo for that purpose only. A text entry has empty image columns.
 /// </summary>
 public sealed class AirlineLogo
 {

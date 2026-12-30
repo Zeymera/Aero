@@ -174,7 +174,7 @@ INSERT INTO metadata."GateType" ("Code", "Description") VALUES
     ('T', 'Terminal')
 ON CONFLICT ("Code") DO NOTHING;
 
--- Gates, check-in counters and baggage belts of terminal B, with the statuses the sample resources use.
+-- Gates, counters and baggage belts of terminal B, with the statuses the sample resources use.
 INSERT INTO metadata."Gate" ("Code", "GateTypeCode", "Description", "TerminalCode", "Capacity", "HasLoadingBridge", "HasPca", "CreatedAt", "CreatedBy") VALUES
     ('B01', 'T', 'Terminal B Bridge', 'B', 3, true, true, now(), 'sample-data'),
     ('B02', 'T', 'Terminal B Bridge', 'B', 3, true, true, now(), 'sample-data'),
@@ -361,8 +361,8 @@ INSERT INTO sample_departure VALUES
  -- delayed 30 min by the late inbound aircraft of arrival KL 9104
  ('KL 9204','KLM','AMS','AMS','B738','QXA174','B','P04','SKD',  230, 260,NULL,NULL, NULL, NULL,'Sample data: delayed 30 min (late inbound aircraft)',
     150,10,2,   3,0, 6,2, 1850,165, 240, 30),
- -- check-in open
- ('AF 9205','AFR','CDG','CDG','A319','QXA170','B','P09','SKD',  120, 120,NULL,NULL, 100, NULL,'Sample data: check-in open',
+ -- counter open
+ ('AF 9205','AFR','CDG','CDG','A319','QXA170','B','P09','SKD',  120, 120,NULL,NULL, 100, NULL,'Sample data: counter open',
     112,8,2,    2,1, 5,2, 1300,118, 150, 20),
  -- cancelled
  ('AZ 9206','AZA','FCO','FCO','A320','QXA236','B',NULL,'CNL',    45,NULL,NULL,NULL, NULL,  -30,'Sample data: cancelled by the airline',
@@ -450,7 +450,7 @@ JOIN ops."DepartureFlight" f ON upper(replace(f."FlightNumber", ' ', '')) = uppe
                             AND f."Comment" LIKE 'Sample data:%'
 WHERE NOT EXISTS (SELECT 1 FROM ops."DepartureGate" x WHERE x."FlightId" = f."Id" AND x."Code" = g.code);
 
--- Check-in counters: closed, open (O), assigned (S).
+-- Counters: closed, open (O), assigned (S).
 INSERT INTO ops."DepartureCounter" ("Id", "FlightId", "Code", "StatusCode", "BeginPlan", "EndPlan", "BeginActual", "EndActual", "IsComplimentary")
 SELECT nextval('public."FlightResourceSequence"'), f."Id", c.code, c.status,
        cfg.t0 + c.bp * interval '1 minute', cfg.t0 + c.ep * interval '1 minute',
@@ -606,7 +606,7 @@ CREATE TEMP TABLE sample_rule_cond (name text, grp int, field text, op text, val
 CREATE TEMP TABLE sample_rule_act  (name text, type text, target text, value text, match_value text, ord int) ON COMMIT DROP;
 
 INSERT INTO sample_rule VALUES
-    ('Sample: Narrow-body departure resources',  'Aircraft type starts with A32 or B73: 2 check-in counters, 1 gate and 1 belt',  true,  false),
+    ('Sample: Narrow-body departure resources',  'Aircraft type starts with A32 or B73: 2 counters, 1 gate and 1 belt',  true,  false),
     ('Sample: Wide-body arrival resources',      'Aircraft type starts with B74, B77, B78, A33 or A38: 2 gates and 2 belts',      true,  false),
     ('Sample: International flights use terminal B', 'Country type I: terminal B',                                                  true,  false),
     ('Sample: Domestic flights use terminal A',  'Country type D: terminal A',                                                    true,  false),

@@ -270,40 +270,40 @@ test('the lists of later flights and a closed counter show code shares too', () 
     assert.match(counter.body.innerHTML, /Next .*DL 9431.* to .*Barcelona/);
 });
 
-// ---- the logo of a counter: a text or an image for the check-in class, else the old logo ----
+// ---- the logo of a counter: a text or an image for the counter class, else the old logo ----
 
 const openCounter = (extra = {}) => rowOf('LHR', 'London Heathrow', 3, { counterStatus: 'OPEN', counterCode: '11', ...extra });
 
 test('a counter without logoPurpose or logoText shows the airline lg logo as before', () => {
-    const s = screen('Counter', [openCounter({ checkinClassCode: 'BUSINESS' })]);
+    const s = screen('Counter', [openCounter({ counterClassCode: 'BUSINESS' })]);
 
     assert.match(s.body.innerHTML, /<img class="desk__logo" alt="" src="\/images\/airlines\/KL\/lg" onerror/);
     assert.doesNotMatch(s.body.innerHTML, /desk__logo-text|purpose=/);
 });
 
 test('a counter with logoPurpose asks for the counter size of that purpose', () => {
-    const s = screen('Counter', [openCounter({ checkinClassCode: 'BUSINESS', logoPurpose: 'BUSINESS' })]);
+    const s = screen('Counter', [openCounter({ counterClassCode: 'BUSINESS', logoPurpose: 'BUSINESS' })]);
 
     assert.match(s.body.innerHTML, /src="\/images\/airlines\/KL\/counter\?purpose=BUSINESS" onerror/);
 });
 
 test('a counter with a logo text shows it instead of the image, in the language of the screen when it has one', () => {
-    const item = openCounter({ logoPurpose: 'BUSINESS', logoText: 'Business Class Check-in', logoTexts: { tr: 'Business Sınıfı Check-in' } });
+    const item = openCounter({ logoPurpose: 'BUSINESS', logoText: 'Business Class Counter', logoTexts: { tr: 'Business Sınıfı Gişe' } });
 
     const en = screen('Counter', [item]);
     const tr = screen('Counter', [item], { language: 'tr' });
     const nl = screen('Counter', [item], { language: 'nl' });
 
-    assert.match(en.body.innerHTML, /<div class="desk__logo-text"><bdi>Business Class Check-in<\/bdi><\/div>/);
-    assert.match(tr.body.innerHTML, /<div class="desk__logo-text"><bdi>Business Sınıfı Check-in<\/bdi><\/div>/);
-    assert.match(nl.body.innerHTML, /<bdi>Business Class Check-in<\/bdi>/, 'a language without a text gets the default');
+    assert.match(en.body.innerHTML, /<div class="desk__logo-text"><bdi>Business Class Counter<\/bdi><\/div>/);
+    assert.match(tr.body.innerHTML, /<div class="desk__logo-text"><bdi>Business Sınıfı Gişe<\/bdi><\/div>/);
+    assert.match(nl.body.innerHTML, /<bdi>Business Class Counter<\/bdi>/, 'a language without a text gets the default');
     assert.doesNotMatch(en.body.innerHTML, /<img/);
 });
 
 test('a code share keeps its own airline lg logo; the counter logo is the operating airline\'s', () => {
-    const s = screen('Counter', [openCounter(shared({ logoPurpose: 'BUSINESS', logoText: 'Business Class Check-in' }))]);
+    const s = screen('Counter', [openCounter(shared({ logoPurpose: 'BUSINESS', logoText: 'Business Class Counter' }))]);
 
-    assert.match(s.body.innerHTML, /data-share="logo" data-flight="3"><div class="desk__logo-text"><bdi>Business Class Check-in<\/bdi>/);
+    assert.match(s.body.innerHTML, /data-share="logo" data-flight="3"><div class="desk__logo-text"><bdi>Business Class Counter<\/bdi>/);
     s.step(1);
     assert.match(s.body.innerHTML, /data-share="logo" data-flight="3"><img class="desk__logo" alt="" src="\/images\/airlines\/DL\/lg"/);
     s.step(1);

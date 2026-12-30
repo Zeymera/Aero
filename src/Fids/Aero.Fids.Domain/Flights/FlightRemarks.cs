@@ -28,7 +28,7 @@ public static class RemarkCodes
     public const string Scheduled = "SCHEDULED";
     public const string GoToGate = "GO_TO_GATE";
     public const string GateOpen = "GATE_OPEN";
-    public const string CheckInOpen = "CHECKIN_OPEN";
+    public const string CounterOpen = "COUNTER_OPEN";
     public const string BaggageOnBelt = "BAGGAGE_ON_BELT";
     public const string BeltOpen = "BELT_OPEN";
     public const string BeltClosed = "BELT_CLOSED";
@@ -70,7 +70,7 @@ public static class FlightRemarks
         }
         if (IsLate(f)) return new(RemarkCodes.Delayed, RemarkTone.Alert, f.EstimatedTimeLocal);
         if (IsOpen(f, ResourceKinds.Gate)) return new(RemarkCodes.GoToGate, RemarkTone.Warn);
-        if (IsOpen(f, ResourceKinds.Counter)) return new(RemarkCodes.CheckInOpen, RemarkTone.Info);
+        if (IsOpen(f, ResourceKinds.Counter)) return new(RemarkCodes.CounterOpen, RemarkTone.Info);
         return null;
     }
 

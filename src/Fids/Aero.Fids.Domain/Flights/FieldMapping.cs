@@ -37,8 +37,8 @@ public static class FidsFlightFields
     public const string CounterStatuses = "CounterStatuses";
     public const string CounterDisplayCodes = "CounterDisplayCodes";
 
-    // The check-in class code of each counter allocation (Flight list `checkinclasses`); screens get its description from that list.
-    public const string CounterCheckinClassCodes = "CounterCheckinClassCodes";
+    // The counter class code of each counter allocation (Flight list `counterclasses`); screens get its description from that list.
+    public const string CounterClassCodes = "CounterClassCodes";
     public const string Spots = "Spots";
     public const string SpotStatuses = "SpotStatuses";
 
@@ -47,7 +47,7 @@ public static class FidsFlightFields
         FlightId, FlightType, DesignatorAirlineCodes, DesignatorFlightNumbers, CodeShareAirlineCodes, CodeShareFlightNumbers,
         FlightDate, Status,
         ScheduledTime, EstimatedTime, TerminalCode, RouteAirportCode, RouteViaAirportCode, TenantTimeZone,
-        Gates, GateStatuses, Belts, BeltStatuses, Counters, CounterStatuses, CounterDisplayCodes, CounterCheckinClassCodes, Spots, SpotStatuses,
+        Gates, GateStatuses, Belts, BeltStatuses, Counters, CounterStatuses, CounterDisplayCodes, CounterClassCodes, Spots, SpotStatuses,
         FlightTypeCode, OnBlockTime, TakeOffTime,
     ];
 

@@ -59,7 +59,7 @@ internal sealed class BoardPublisher(
             (DisplayClientTypes.DepartureBelt, ResourceKinds.Belt, departures, beforeDepartures),
         ];
 
-        // The counter logo entries; the data sets of counters carry the logo of the counter's check-in class.
+        // The counter logo entries; the data sets of counters carry the logo of the counter's counter class.
         var logos = airlineLogos is null ? null : await airlineLogos.GetAsync(tenantId, ct);
         foreach (var (displayType, kind, flights, held) in boards)
         {

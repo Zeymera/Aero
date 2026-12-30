@@ -124,7 +124,7 @@
         StatusMappingDimensions.Flight => "Flight",
         StatusMappingDimensions.Gate => "Gate",
         StatusMappingDimensions.Belt => "Baggage belt",
-        StatusMappingDimensions.Counter => "Check-in counter",
+        StatusMappingDimensions.Counter => "Counter",
         _ => "Park position",
     };
 
@@ -133,7 +133,7 @@
         StatusMappingDimensions.Flight => "Flight status codes (SKD, OFB, ...). COM means departed for a departure and landed for an arrival, so it is set per flight type. INV (invoiced) means the whole process is over.",
         StatusMappingDimensions.Gate => "Gate status codes. OPEN is what a gate screen shows as open for boarding.",
         StatusMappingDimensions.Belt => "Baggage belt status codes. Arrival and departure belts have different statuses, so set each code for the belt it belongs to (or for both belts).",
-        StatusMappingDimensions.Counter => "Check-in counter status codes. A counter assigned to a flight is CLOSED until someone opens it (code O).",
+        StatusMappingDimensions.Counter => "Counter status codes. A counter assigned to a flight is CLOSED until someone opens it (code O).",
         _ => "Park position status codes.",
     };
 

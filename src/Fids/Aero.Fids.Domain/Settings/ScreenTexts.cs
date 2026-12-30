@@ -23,7 +23,7 @@ public static partial class ScreenTexts
     public const string Remarks = "Remarks";
     public const string Headings = "Headings";
     public const string FlightLists = "Departure and arrival lists";
-    public const string CheckIn = "Check-in desks";
+    public const string Counters = "Counters";
     public const string Gates = "Gates";
     public const string Belts = "Baggage belts";
     public const string Messages = "Screen messages";
@@ -40,14 +40,14 @@ public static partial class ScreenTexts
         new(Remarks, RemarkCodes.Scheduled, "Scheduled"),
         new(Remarks, RemarkCodes.GoToGate, "Go to gate"),
         new(Remarks, RemarkCodes.GateOpen, "Gate open"),
-        new(Remarks, RemarkCodes.CheckInOpen, "Check-in open"),
+        new(Remarks, RemarkCodes.CounterOpen, "Counter open"),
         new(Remarks, RemarkCodes.BaggageOnBelt, "Baggage on the belt"),
         new(Remarks, RemarkCodes.BeltOpen, "Belt open"),
         new(Remarks, RemarkCodes.BeltClosed, "Belt closed"),
 
         new(Headings, "TITLE_DEPARTURES", "Departures"),
         new(Headings, "TITLE_ARRIVALS", "Arrivals"),
-        new(Headings, "TITLE_CHECKIN", "Check-in"),
+        new(Headings, "TITLE_COUNTER", "Counter"),
         new(Headings, "TITLE_GATE", "Gate"),
         new(Headings, "TITLE_BELT_ARRIVAL", "Baggage reclaim"),
         new(Headings, "TITLE_BELT_DEPARTURE", "Baggage loading"),
@@ -58,22 +58,22 @@ public static partial class ScreenTexts
         new(FlightLists, "COL_DESTINATION", "Destination"),
         new(FlightLists, "COL_ORIGIN", "Origin"),
         new(FlightLists, "COL_FLIGHT", "Flight"),
-        new(FlightLists, "COL_CHECKIN", "Check-in"),
+        new(FlightLists, "COL_COUNTER", "Counter"),
         new(FlightLists, "COL_BELT", "Belt"),
         new(FlightLists, "COL_GATE", "Gate"),
         new(FlightLists, "COL_REMARKS", "Remarks"),
         new(FlightLists, "EMPTY_DEPARTURES", "No departures scheduled."),
         new(FlightLists, "EMPTY_ARRIVALS", "No arrivals scheduled."),
-        new(FlightLists, "FOOT_DEPARTURES", "Have your passport and boarding pass ready. Check-in closes 60 minutes before departure.", Optional: true),
+        new(FlightLists, "FOOT_DEPARTURES", "Have your passport and boarding pass ready. Counter closes 60 minutes before departure.", Optional: true),
         new(FlightLists, "FOOT_ARRIVALS", "Welcome. Baggage reclaim and the exit are in the arrival hall.", Optional: true),
 
-        new(CheckIn, "COUNTER_CLOSED", "Desk closed"),
-        new(CheckIn, "COUNTER_NEXT_FLIGHT", "Next: {flight} to {place}, departs {time}"),
-        new(CheckIn, "COUNTER_SIDE_TITLE", "Security"),
-        new(CheckIn, "COUNTER_SIDE_1", "Liquids in hand luggage only in containers of 100 ml or less, packed in one clear plastic bag.", Optional: true),
-        new(CheckIn, "COUNTER_SIDE_2", "Power banks and spare batteries go in your hand luggage, never in checked baggage.", Optional: true),
-        new(CheckIn, "COUNTER_LATER", "Later at this desk"),
-        new(CheckIn, "COUNTER_FOOT", "Please have your passport and booking reference ready.", Optional: true),
+        new(Counters, "COUNTER_CLOSED", "Desk closed"),
+        new(Counters, "COUNTER_NEXT_FLIGHT", "Next: {flight} to {place}, departs {time}"),
+        new(Counters, "COUNTER_SIDE_TITLE", "Security"),
+        new(Counters, "COUNTER_SIDE_1", "Liquids in hand luggage only in containers of 100 ml or less, packed in one clear plastic bag.", Optional: true),
+        new(Counters, "COUNTER_SIDE_2", "Power banks and spare batteries go in your hand luggage, never in checked baggage.", Optional: true),
+        new(Counters, "COUNTER_LATER", "Later at this desk"),
+        new(Counters, "COUNTER_FOOT", "Please have your passport and booking reference ready.", Optional: true),
 
         new(Gates, "GATE_NONE", "No departures from this gate"),
         new(Gates, "GATE_SIDE_TITLE", "Boarding"),
@@ -90,7 +90,7 @@ public static partial class ScreenTexts
         new(Belts, "BELT_LATER_ARRIVAL", "Next on this belt"),
         new(Belts, "BELT_LATER_DEPARTURE", "Later on this belt"),
         new(Belts, "BELT_FOOT_ARRIVAL", "Report missing or damaged baggage to the baggage service desk.", Optional: true),
-        new(Belts, "BELT_FOOT_DEPARTURE", "Baggage is accepted at check-in only.", Optional: true),
+        new(Belts, "BELT_FOOT_DEPARTURE", "Baggage is accepted at the counter only.", Optional: true),
 
         new(Messages, "TITLE_FLIGHTS", "Flight information"),
         new(Messages, "CONNECTING_TITLE", "Connecting"),

@@ -282,7 +282,7 @@
             '<th class="c-time">' + esc(T('COL_TIME')) + '</th>' +
             '<th class="c-place">' + esc(T(dep ? 'COL_DESTINATION' : 'COL_ORIGIN')) + '</th>' +
             '<th class="c-flight">' + esc(T('COL_FLIGHT')) + '</th>' +
-            '<th class="c-res">' + esc(T(dep ? 'COL_CHECKIN' : 'COL_BELT')) + '</th>' +
+            '<th class="c-res">' + esc(T(dep ? 'COL_COUNTER' : 'COL_BELT')) + '</th>' +
             (dep ? '<th class="c-gate">' + esc(T('COL_GATE')) + '</th>' : '') +
             '<th class="c-remark">' + esc(T('COL_REMARKS')) + '</th>' +
             '</tr></thead><tbody>' + rows + '</tbody></table>';
@@ -332,7 +332,7 @@
         return '<img class="desk__logo" alt="" src="/images/airlines/' + encodeURIComponent(airline) + '/' + (size || 'lg') + query + '" onerror="this.remove()" />';
     }
 
-    // The logo of a designator. A counter data set may carry a logo of its own for the counter's check-in class, a gate data set one for the
+    // The logo of a designator. A counter data set may carry a logo of its own for the counter's counter class, a gate data set one for the
     // gate code (the operating airline's): logoText, a text shown instead of the image, or logoPurpose, the purpose an image is uploaded for
     // (size counter or gate). Without either, and for every other screen, it is the airline's lg logo as before.
     function logoFor(f, designator) {
@@ -365,7 +365,7 @@
             main = '<div class="desk__main desk__main--open">' +
                 logoHtml(current) +
                 shareHtml(current, 'airline', 'div', 'desk__airline') +
-                '<div class="desk__service">' + esc(current.counterDisplayCode || T('TITLE_CHECKIN')) + '</div>' +
+                '<div class="desk__service">' + esc(current.counterDisplayCode || T('TITLE_COUNTER')) + '</div>' +
                 '<div class="desk__flight">' + shareHtml(current, 'number', 'span') + placeHtml(current, 'span') +
                 '<span class="muted">' + esc(T('LABEL_DEPARTURE', { time: current.scheduledTimeLocal })) + '</span>' +
                 (isLate(current) ? '<span class="remark--alert">' + esc(T('DELAYED', { time: current.estimatedTimeLocal })) + '</span>' : '') + '</div>' +
@@ -502,7 +502,7 @@
         switch (info.type) {
             case 'DepartureFlightList': setHeader('departure', T('TITLE_DEPARTURES')); break;
             case 'ArrivalFlightList': setHeader('arrival', T('TITLE_ARRIVALS')); break;
-            case 'Counter': setHeader('desk', withTerminal(T('TITLE_CHECKIN')), info.resourceCode); break;
+            case 'Counter': setHeader('desk', withTerminal(T('TITLE_COUNTER')), info.resourceCode); break;
             case 'Gate': setHeader('gate', withTerminal(T('TITLE_GATE')), info.resourceCode); break;
             case 'ArrivalBelt': setHeader('arrival', withTerminal(T('TITLE_BELT_ARRIVAL')), info.resourceCode); break;
             case 'DepartureBelt': setHeader('departure', withTerminal(T('TITLE_BELT_DEPARTURE')), info.resourceCode); break;

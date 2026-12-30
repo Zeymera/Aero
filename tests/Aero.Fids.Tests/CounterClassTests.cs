@@ -10,12 +10,12 @@ using Aero.Shared.Domain;
 
 namespace Aero.Fids.Tests;
 
-// The check-in class of a counter: Flight's checkinclasses list (active rows only), the class code of a counter row, and what screens get.
-public class CheckinClassTests
+// The counter class of a counter: Flight's counterclasses list (active rows only), the class code of a counter row, and what screens get.
+public class CounterClassTests
 {
     private static readonly JsonSerializerOptions _web = new(JsonSerializerDefaults.Web);
 
-    private static readonly CheckinClassInfo[] _classes =
+    private static readonly CounterClassInfo[] _classes =
     [
         new("PRIORITY", "Priority", false, 40),
         new("NORMAL", "Normal", true, 10),
@@ -23,20 +23,20 @@ public class CheckinClassTests
         new("BUSINESS", "Business", false, 20),
     ];
 
-    private static TenantReferenceData Reference(IReadOnlyList<CheckinClassInfo>? classes = null) =>
+    private static TenantReferenceData Reference(IReadOnlyList<CounterClassInfo>? classes = null) =>
         new([], [], [], [], new Dictionary<string, IReadOnlyList<ResourceInfo>>(), null, classes ?? _classes);
 
     private static FidsFlight Departure(params FidsResource[] resources) => Flights.Make(1, FlightTypes.Departure, resources: resources);
 
-    private static FidsResource Counter(string code, string? checkinClass) =>
-        new(ResourceKinds.Counter, code, null, null, CheckinClassCode: checkinClass);
+    private static FidsResource Counter(string code, string? counterClass) =>
+        new(ResourceKinds.Counter, code, null, null, CounterClassCode: counterClass);
 
     private static FlightFieldMapper Mapper() => FlightFieldMapper.Build(
     [
         FieldMapping.Create(FidsFlightFields.FlightId, null, "id"),
         FieldMapping.Create(FidsFlightFields.FlightType, null, "type"),
         FieldMapping.Create(FidsFlightFields.Counters, null, "countersResources[].resource.code"),
-        FieldMapping.Create(FidsFlightFields.CounterCheckinClassCodes, null, "countersResources[].resource.checkinClassCode"),
+        FieldMapping.Create(FidsFlightFields.CounterClassCodes, null, "countersResources[].resource.counterClassCode"),
     ]);
 
     private static FidsFlight Map(string json)
@@ -48,14 +48,14 @@ public class CheckinClassTests
     [Fact]
     public void The_metadata_request_asks_for_the_check_in_classes_and_the_reply_reads_them()
     {
-        Assert.Contains("checkinclasses", FlightDatasetRequests.Metadata().Names!);
+        Assert.Contains("counterclasses", FlightDatasetRequests.Metadata().Names!);
 
         var reply = JsonSerializer.Deserialize<ReferenceDatasetData>(
-            """{"checkinclasses":[{"code":"NORMAL","description":"Normal","isDefault":true,"sortOrder":10,"isActive":true},{"code":"OLD","description":"Old","isDefault":false,"sortOrder":5,"isActive":false}]}""",
+            """{"counterclasses":[{"code":"NORMAL","description":"Normal","isDefault":true,"sortOrder":10,"isActive":true},{"code":"OLD","description":"Old","isDefault":false,"sortOrder":5,"isActive":false}]}""",
             _web)!;
 
-        Assert.Equal(["NORMAL", "OLD"], reply.CheckinClasses!.Select(c => c.Code));
-        Assert.True(reply.CheckinClasses![0].IsDefault);
+        Assert.Equal(["NORMAL", "OLD"], reply.CounterClasses!.Select(c => c.Code));
+        Assert.True(reply.CounterClasses![0].IsDefault);
     }
 
     [Fact]
@@ -63,9 +63,9 @@ public class CheckinClassTests
     {
         var reply = JsonSerializer.Deserialize<ReferenceDatasetData>("""{"airports":[]}""", _web)!;
 
-        Assert.Null(reply.CheckinClasses);
-        Assert.Empty(Reference([]).CheckinClasses);
-        Assert.Empty(new TenantReferenceData([], [], [], [], new Dictionary<string, IReadOnlyList<ResourceInfo>>()).CheckinClasses);
+        Assert.Null(reply.CounterClasses);
+        Assert.Empty(Reference([]).CounterClasses);
+        Assert.Empty(new TenantReferenceData([], [], [], [], new Dictionary<string, IReadOnlyList<ResourceInfo>>()).CounterClasses);
     }
 
     [Fact]
@@ -73,9 +73,9 @@ public class CheckinClassTests
     {
         var data = Reference();
 
-        Assert.Equal(["NORMAL", "BUSINESS", "PRIORITY"], data.CheckinClasses.Select(c => c.Code));
-        Assert.Null(data.FindCheckinClass("FIRST"));
-        Assert.Equal("NORMAL", data.DefaultCheckinClass!.Code);
+        Assert.Equal(["NORMAL", "BUSINESS", "PRIORITY"], data.CounterClasses.Select(c => c.Code));
+        Assert.Null(data.FindCounterClass("FIRST"));
+        Assert.Equal("NORMAL", data.DefaultCounterClass!.Code);
     }
 
     [Fact]
@@ -83,13 +83,13 @@ public class CheckinClassTests
     {
         var data = Reference();
 
-        var added = data.With(ReferenceEntities.CheckinClass, "created", "VIP", JsonDocument.Parse("""{"code":"VIP","description":"VIP","isDefault":false,"sortOrder":5,"isActive":true}""").RootElement);
-        Assert.Equal(["VIP", "NORMAL", "BUSINESS", "PRIORITY"], added.CheckinClasses.Select(c => c.Code));
+        var added = data.With(ReferenceEntities.CounterClass, "created", "VIP", JsonDocument.Parse("""{"code":"VIP","description":"VIP","isDefault":false,"sortOrder":5,"isActive":true}""").RootElement);
+        Assert.Equal(["VIP", "NORMAL", "BUSINESS", "PRIORITY"], added.CounterClasses.Select(c => c.Code));
 
-        var switchedOff = added.With(ReferenceEntities.CheckinClass, "updated", "VIP", JsonDocument.Parse("""{"code":"VIP","description":"VIP","isDefault":false,"sortOrder":5,"isActive":false}""").RootElement);
-        Assert.DoesNotContain(switchedOff.CheckinClasses, c => c.Code == "VIP");
+        var switchedOff = added.With(ReferenceEntities.CounterClass, "updated", "VIP", JsonDocument.Parse("""{"code":"VIP","description":"VIP","isDefault":false,"sortOrder":5,"isActive":false}""").RootElement);
+        Assert.DoesNotContain(switchedOff.CounterClasses, c => c.Code == "VIP");
 
-        Assert.DoesNotContain(data.With(ReferenceEntities.CheckinClass, "deleted", "BUSINESS", null).CheckinClasses, c => c.Code == "BUSINESS");
+        Assert.DoesNotContain(data.With(ReferenceEntities.CounterClass, "deleted", "BUSINESS", null).CounterClasses, c => c.Code == "BUSINESS");
     }
 
     [Fact]
@@ -97,14 +97,14 @@ public class CheckinClassTests
     {
         var flight = Map("""
             {"id":1,"type":"Departure","countersResources":[
-              {"operation":"inserted","resource":{"code":"11","checkinClassCode":"BUSINESS"}},
+              {"operation":"inserted","resource":{"code":"11","counterClassCode":"BUSINESS"}},
               {"operation":"inserted","resource":{"code":"12"}},
-              {"operation":"inserted","resource":{"code":"13","checkinClassCode":null}},
-              {"operation":"inserted","resource":{"code":"14","checkinClassCode":" first "}}]}
+              {"operation":"inserted","resource":{"code":"13","counterClassCode":null}},
+              {"operation":"inserted","resource":{"code":"14","counterClassCode":" first "}}]}
             """);
 
-        Assert.Equal(["BUSINESS", null, null, "first"], flight.Resources.Select(r => r.CheckinClassCode));
-        Assert.All(flight.Resources, r => Assert.Null(r.CheckinClassDescription));
+        Assert.Equal(["BUSINESS", null, null, "first"], flight.Resources.Select(r => r.CounterClassCode));
+        Assert.All(flight.Resources, r => Assert.Null(r.CounterClassDescription));
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public class CheckinClassTests
             FieldMapping.Create(FidsFlightFields.FlightType, null, "type"),
             FieldMapping.Create(FidsFlightFields.Counters, null, "countersResources[].resource.code"),
         ]);
-        using var doc = JsonDocument.Parse("""{"id":1,"type":"Departure","countersResources":[{"resource":{"code":"11","checkinClassCode":"BUSINESS"}}]}""");
+        using var doc = JsonDocument.Parse("""{"id":1,"type":"Departure","countersResources":[{"resource":{"code":"11","counterClassCode":"BUSINESS"}}]}""");
 
         var counter = Assert.Single(mapper.Map(doc.RootElement, StatusMapper.Build([]))!.Resources);
 
@@ -128,7 +128,7 @@ public class CheckinClassTests
     {
         var flight = Reference().Enrich(Departure(Counter("11", "BUSINESS"), Counter("12", "priority")));
 
-        Assert.Equal([("BUSINESS", "Business"), ("priority", "Priority")], flight.Resources.Select(r => (r.CheckinClassCode!, r.CheckinClassDescription!)));
+        Assert.Equal([("BUSINESS", "Business"), ("priority", "Priority")], flight.Resources.Select(r => (r.CounterClassCode!, r.CounterClassDescription!)));
     }
 
     [Fact]
@@ -136,8 +136,8 @@ public class CheckinClassTests
     {
         var flight = Reference().Enrich(Departure(Counter("11", null), Counter("12", "BUSINESS")));
 
-        Assert.Equal(("NORMAL", "Normal", true), (flight.Resources[0].CheckinClassCode, flight.Resources[0].CheckinClassDescription, flight.Resources[0].CheckinClassDefaulted));
-        Assert.Equal(("BUSINESS", "Business", false), (flight.Resources[1].CheckinClassCode, flight.Resources[1].CheckinClassDescription, flight.Resources[1].CheckinClassDefaulted));
+        Assert.Equal(("NORMAL", "Normal", true), (flight.Resources[0].CounterClassCode, flight.Resources[0].CounterClassDescription, flight.Resources[0].CounterClassDefaulted));
+        Assert.Equal(("BUSINESS", "Business", false), (flight.Resources[1].CounterClassCode, flight.Resources[1].CounterClassDescription, flight.Resources[1].CounterClassDefaulted));
     }
 
     [Fact]
@@ -148,9 +148,9 @@ public class CheckinClassTests
 
         var again = other.Enrich(once);
 
-        Assert.Equal("BUSINESS", again.Resources[0].CheckinClassCode);
-        Assert.Equal("BUSINESS", again.Resources[1].CheckinClassCode);
-        Assert.False(again.Resources[1].CheckinClassDefaulted);
+        Assert.Equal("BUSINESS", again.Resources[0].CounterClassCode);
+        Assert.Equal("BUSINESS", again.Resources[1].CounterClassCode);
+        Assert.False(again.Resources[1].CounterClassDefaulted);
     }
 
     [Fact]
@@ -159,8 +159,8 @@ public class CheckinClassTests
         var flight = Reference([new("BUSINESS", "Business", false, 20)]).Enrich(Departure(Counter("11", null)));
 
         var counter = Assert.Single(flight.Resources);
-        Assert.Null(counter.CheckinClassCode);
-        Assert.Null(counter.CheckinClassDescription);
+        Assert.Null(counter.CounterClassCode);
+        Assert.Null(counter.CounterClassDescription);
     }
 
     [Fact]
@@ -169,10 +169,10 @@ public class CheckinClassTests
         var reference = Reference();
         var flight = reference.Enrich(Departure(Counter("11", "GHOST"), Counter("12", "FIRST"), Counter("13", "BUSINESS")));
 
-        Assert.Equal([("GHOST", null), ("FIRST", null), ("BUSINESS", "Business")], flight.Resources.Select(r => (r.CheckinClassCode, r.CheckinClassDescription)));
+        Assert.Equal([("GHOST", null), ("FIRST", null), ("BUSINESS", "Business")], flight.Resources.Select(r => (r.CounterClassCode, r.CounterClassDescription)));
 
         var item = (CounterDataSetItem)ResourceDatasetProjector.ProjectOne(flight, ResourceKinds.Counter, "11", (_, _) => true)!;
-        Assert.Equal(("GHOST", null), (item.CheckinClassCode, item.CheckinClassDescription));
+        Assert.Equal(("GHOST", null), (item.CounterClassCode, item.CounterClassDescription));
         Assert.Equal(3, ScreenFlights.From(flight).Resources.Count);
     }
 
@@ -201,11 +201,11 @@ public class CheckinClassTests
 
         var item = ResourceDatasetProjector.ProjectOne(flight, ResourceKinds.Counter, "11", (_, _) => true)!;
         var counter = JsonSerializer.SerializeToElement(item, item.GetType(), _web);
-        Assert.Equal("BUSINESS", counter.GetProperty("checkinClassCode").GetString());
-        Assert.Equal("Business", counter.GetProperty("checkinClassDescription").GetString());
+        Assert.Equal("BUSINESS", counter.GetProperty("counterClassCode").GetString());
+        Assert.Equal("Business", counter.GetProperty("counterClassDescription").GetString());
 
         var listed = JsonSerializer.SerializeToElement(ScreenFlights.From(flight), _web).GetProperty("resources");
-        Assert.Equal("Business", listed[0].GetProperty("checkinClassDescription").GetString());
+        Assert.Equal("Business", listed[0].GetProperty("counterClassDescription").GetString());
     }
 
     [Fact]
@@ -213,15 +213,15 @@ public class CheckinClassTests
     {
         var json = JsonSerializer.Serialize(ScreenFlights.From(Reference().Enrich(Departure(new FidsResource(ResourceKinds.Gate, "A1", null, null)))), new JsonSerializerOptions(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull });
 
-        Assert.DoesNotContain("checkinClass", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("counterClass", json, StringComparison.Ordinal);
     }
 
     [Fact]
     public void A_flights_row_reads_the_counter_allocations_and_an_older_row_without_them_still_reads()
     {
         var row = JsonSerializer.Deserialize<MergedFlightRow>(
-            """{"departureId":5,"flightCode":"ZA5","flightDate":"2026-12-02","departureCounters":"1-2","departureCounterAllocations":[{"code":"1","checkinClassCode":"BUSINESS"},{"code":"2","checkinClassCode":null}]}""", _web)!;
-        Assert.Equal([("1", "BUSINESS"), ("2", null)], row.DepartureCounterAllocations!.Select(a => (a.Code, a.CheckinClassCode)));
+            """{"departureId":5,"flightCode":"ZA5","flightDate":"2026-12-02","departureCounters":"1-2","departureCounterAllocations":[{"code":"1","counterClassCode":"BUSINESS"},{"code":"2","counterClassCode":null}]}""", _web)!;
+        Assert.Equal([("1", "BUSINESS"), ("2", null)], row.DepartureCounterAllocations!.Select(a => (a.Code, a.CounterClassCode)));
 
         var older = JsonSerializer.Deserialize<MergedFlightRow>("""{"departureId":5,"flightCode":"ZA5","flightDate":"2026-12-02","departureCounters":"1-2"}""", _web)!;
         Assert.Null(older.DepartureCounterAllocations);

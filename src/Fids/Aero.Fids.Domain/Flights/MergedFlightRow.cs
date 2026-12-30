@@ -41,5 +41,5 @@ public sealed record MergedFlightRow(
 
 public sealed record MergedCodeShare(string AirlineCode, string FlightNumber);
 
-// One counter allocation of the departure: its code and the check-in class set on it (null when none; matched to the checkinclasses list by code).
-public sealed record MergedCounterAllocation(string Code, string? CheckinClassCode);
+// One counter allocation of the departure: its code and the counter class set on it (null when none; matched to the counterclasses list by code).
+public sealed record MergedCounterAllocation(string Code, string? CounterClassCode);

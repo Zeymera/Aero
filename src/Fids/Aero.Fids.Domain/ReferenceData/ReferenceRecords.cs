@@ -11,8 +11,8 @@ public sealed record CountryInfo(string Code, string Name);
 // Category is the IATA service type category (P is passenger). Flight's own list has none yet; it is null until Flight sends it.
 public sealed record FlightTypeInfo(string Code, string? Description, string? DisplayCode = null, string? Category = null);
 
-// A check-in class of Flight's `checkinclasses` list. FIDS keeps the active rows only, in SortOrder; exactly one row is the default.
-public sealed record CheckinClassInfo(string Code, string? Description, bool IsDefault = false, int SortOrder = 0, bool IsActive = true);
+// A counter class of Flight's `counterclasses` list. FIDS keeps the active rows only, in SortOrder; exactly one row is the default.
+public sealed record CounterClassInfo(string Code, string? Description, bool IsDefault = false, int SortOrder = 0, bool IsActive = true);
 
 public sealed record TerminalInfo(string Code, string? Description);
 
@@ -25,7 +25,7 @@ public static class ReferenceEntities
     public const string Airline = "Airline";
     public const string Country = "Country";
     public const string FlightType = "FlightType";
-    public const string CheckinClass = "CheckinClass";
+    public const string CounterClass = "CounterClass";
     public const string Terminal = "Terminal";
     public const string Gate = "Gate";
     public const string Counter = "Counter";
@@ -34,7 +34,7 @@ public static class ReferenceEntities
     public const string ParkPosition = "ParkPosition";
 
     public static readonly IReadOnlyList<string> All =
-        [Airport, Airline, Country, FlightType, CheckinClass, Terminal, Gate, Counter, ArrivalBelt, DepartureBelt, ParkPosition];
+        [Airport, Airline, Country, FlightType, CounterClass, Terminal, Gate, Counter, ArrivalBelt, DepartureBelt, ParkPosition];
 
     // Entities whose names appear on flights; a change to one of them changes what boards show.
     public static bool NamesFlights(string entity) => entity is Airport or Airline or Country;

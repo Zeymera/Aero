@@ -1,4 +1,4 @@
-/* Public FIDS screens: flight lists (portrait banks or single screens), gates and check-in counters.
+/* Public FIDS screens: flight lists (portrait banks or single screens), gates and counters.
    Everything is sized from the viewport so the same page fits any TV, portrait or landscape. */
 :root {
     --navy: #0f2a4a;
@@ -229,7 +229,7 @@ html, body {
     object-position: left center;
 }
 
-/* The text a counter shows instead of its airline's logo (logoText of the data set, e.g. "Business Class Check-in"). */
+/* The text a counter shows instead of its airline's logo (logoText of the data set, e.g. "Business Class Counter"). */
 .desk__logo-text {
     height: calc(var(--u) * 9);
     max-width: 70%;

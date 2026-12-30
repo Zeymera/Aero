@@ -137,7 +137,7 @@ public sealed class FlightFieldMapper
             GetMultiValue(root, FidsFlightFields.Belts, flightType), GetMultiValue(root, FidsFlightFields.BeltStatuses, flightType), statusMapper, flightType);
         AddResources(resources, ResourceKinds.Counter,
             GetMultiValue(root, FidsFlightFields.Counters, flightType), GetMultiValue(root, FidsFlightFields.CounterStatuses, flightType), statusMapper, flightType,
-            GetMultiValue(root, FidsFlightFields.CounterDisplayCodes, flightType), GetMultiValue(root, FidsFlightFields.CounterCheckinClassCodes, flightType));
+            GetMultiValue(root, FidsFlightFields.CounterDisplayCodes, flightType), GetMultiValue(root, FidsFlightFields.CounterClassCodes, flightType));
         AddResources(resources, ResourceKinds.Spot,
             GetMultiValue(root, FidsFlightFields.Spots, flightType), GetMultiValue(root, FidsFlightFields.SpotStatuses, flightType), statusMapper, flightType);
         return resources;
@@ -145,7 +145,7 @@ public sealed class FlightFieldMapper
 
     private static void AddResources(
         List<FidsResource> resources, string kind, IReadOnlyList<string?> codes, IReadOnlyList<string?> statuses, StatusMapper statusMapper,
-        string? flightType, IReadOnlyList<string?>? displayCodes = null, IReadOnlyList<string?>? checkinClassCodes = null)
+        string? flightType, IReadOnlyList<string?>? displayCodes = null, IReadOnlyList<string?>? counterClassCodes = null)
     {
         for (var i = 0; i < codes.Count; i++)
         {
@@ -158,8 +158,8 @@ public sealed class FlightFieldMapper
                 continue;
 
             var displayCode = displayCodes is not null && i < displayCodes.Count ? displayCodes[i] : null;
-            var checkinClassCode = checkinClassCodes is not null && i < checkinClassCodes.Count ? checkinClassCodes[i]?.Trim() : null;
-            resources.Add(new FidsResource(kind, code, status, externalStatus, displayCode, string.IsNullOrEmpty(checkinClassCode) ? null : checkinClassCode));
+            var counterClassCode = counterClassCodes is not null && i < counterClassCodes.Count ? counterClassCodes[i]?.Trim() : null;
+            resources.Add(new FidsResource(kind, code, status, externalStatus, displayCode, string.IsNullOrEmpty(counterClassCode) ? null : counterClassCode));
         }
     }
 

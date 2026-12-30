@@ -83,7 +83,7 @@ public class AirlineLogoPurposeTests
     [Fact]
     public void A_text_has_one_to_one_hundred_characters_without_control_characters()
     {
-        Assert.Equal("Business Class Check-in", AirlineLogoRules.NormalizeText("  Business Class Check-in "));
+        Assert.Equal("Business Class Counter", AirlineLogoRules.NormalizeText("  Business Class Counter "));
         Assert.Equal(100, AirlineLogoRules.NormalizeText(new string('x', 100))!.Length);
         Assert.Null(AirlineLogoRules.NormalizeText(new string('x', 101)));
         Assert.Null(AirlineLogoRules.NormalizeText("  "));
@@ -170,18 +170,18 @@ public class AirlineLogoPurposeTests
         var s = new Setup();
         await s.AddLanguagesAsync(_tenantA, "en", "tr");
 
-        var saved = await s.Service().SaveTextAsync("KLM", "counter", "business", " Business Class Check-in ", new Dictionary<string, string> { ["tr"] = "Business Sınıfı Check-in" }, "admin", Ct);
+        var saved = await s.Service().SaveTextAsync("KLM", "counter", "business", " Business Class Counter ", new Dictionary<string, string> { ["tr"] = "Business Sınıfı Gişe" }, "admin", Ct);
 
         Assert.False(saved.Replaced);
         await using var db = s.Factory.Create(InMemoryTenantFactory.ConnectionStringOf(_tenantA));
         var row = await db.AirlineLogoSet.Include(l => l.Texts).SingleAsync(Ct);
-        Assert.Equal((AirlineLogoKind.Text, "BUSINESS", "Business Class Check-in"), (row.Kind, row.Purpose, row.DefaultText));
+        Assert.Equal((AirlineLogoKind.Text, "BUSINESS", "Business Class Counter"), (row.Kind, row.Purpose, row.DefaultText));
         Assert.Equal(("", 0, 0, ""), (row.ContentType, row.Width, row.Height, row.Checksum));
         Assert.Empty(row.ImageData);
-        Assert.Equal("Business Sınıfı Check-in", Assert.Single(row.Texts).Text);
+        Assert.Equal("Business Sınıfı Gişe", Assert.Single(row.Texts).Text);
         var listed = Assert.Single(await s.Service().ListAsync(Ct));
-        Assert.Equal(("text", "Business Class Check-in"), (listed.Kind, listed.DefaultText));
-        Assert.Equal("Business Sınıfı Check-in", listed.Texts!["tr"]);
+        Assert.Equal(("text", "Business Class Counter"), (listed.Kind, listed.DefaultText));
+        Assert.Equal("Business Sınıfı Gişe", listed.Texts!["tr"]);
     }
 
     [Fact]
@@ -426,8 +426,8 @@ public class AirlineLogoPurposeTests
 
     // ---- the counter data set ----
 
-    private static FidsFlight Departure(string? checkinClass, string airline = "ZA") =>
-        Flights.Make(1, FlightTypes.Departure, resources: [new FidsResource(ResourceKinds.Counter, "11", null, null, CheckinClassCode: checkinClass)])
+    private static FidsFlight Departure(string? counterClass, string airline = "ZA") =>
+        Flights.Make(1, FlightTypes.Departure, resources: [new FidsResource(ResourceKinds.Counter, "11", null, null, CounterClassCode: counterClass)])
         with
         { Designators = [new FidsFlightDesignator(airline, "1")] };
 
@@ -439,7 +439,7 @@ public class AirlineLogoPurposeTests
     {
         var s = new Setup();
         await s.AddLanguagesAsync(_tenantA, "en", "tr");
-        await s.Service().SaveTextAsync("ZA", "counter", "BUSINESS", "Business Class Check-in", new Dictionary<string, string> { ["tr"] = "Business Sınıfı Check-in" }, "a", Ct);
+        await s.Service().SaveTextAsync("ZA", "counter", "BUSINESS", "Business Class Counter", new Dictionary<string, string> { ["tr"] = "Business Sınıfı Gişe" }, "a", Ct);
         await s.Service().UploadAsync("ZA", "counter", "FIRST", Png(10, 10), "a", Ct);
         var logos = await s.Directory.GetAsync(_tenantA, Ct);
 
@@ -447,8 +447,8 @@ public class AirlineLogoPurposeTests
         var first = ItemOf(Departure("FIRST"), logos);
 
         Assert.Equal("BUSINESS", business.LogoPurpose);
-        Assert.Equal("Business Class Check-in", business.LogoText);
-        Assert.Equal("Business Sınıfı Check-in", business.LogoTexts!["tr"]);
+        Assert.Equal("Business Class Counter", business.LogoText);
+        Assert.Equal("Business Sınıfı Gişe", business.LogoTexts!["tr"]);
         // An image entry for the class: the purpose, no text.
         Assert.Equal(("FIRST", null, null), (first.LogoPurpose, first.LogoText, first.LogoTexts));
     }
@@ -458,7 +458,7 @@ public class AirlineLogoPurposeTests
     {
         var s = new Setup();
         await s.AddLanguagesAsync(_tenantA, "en");
-        await s.Service().SaveTextAsync("ZA", "counter", "", "Check-in", null, "a", Ct);
+        await s.Service().SaveTextAsync("ZA", "counter", "", "Counter", null, "a", Ct);
         await s.Service().UploadAsync("ZA", "counter", "FIRST", Png(10, 10), "a", Ct);
         // Entries of other sizes and airlines are not for this counter.
         await s.Service().SaveTextAsync("ZA", "gate", "BUSINESS", "Gate text", null, "a", Ct);
@@ -469,8 +469,8 @@ public class AirlineLogoPurposeTests
         var noClass = ItemOf(Departure(null), logos);
         var other = ItemOf(Departure("BUSINESS", "XX"), logos);
 
-        Assert.Equal((null, "Check-in"), (normal.LogoPurpose, normal.LogoText));
-        Assert.Equal((null, "Check-in"), (noClass.LogoPurpose, noClass.LogoText));
+        Assert.Equal((null, "Counter"), (normal.LogoPurpose, normal.LogoText));
+        Assert.Equal((null, "Counter"), (noClass.LogoPurpose, noClass.LogoText));
         Assert.Equal((null, null, null), (other.LogoPurpose, other.LogoText, other.LogoTexts));
     }
 
@@ -545,7 +545,7 @@ public class AirlineLogoPurposeTests
         Assert.False(json.TryGetProperty("logoPurpose", out _));
         Assert.False(json.TryGetProperty("logoText", out _));
         Assert.False(json.TryGetProperty("logoTexts", out _));
-        Assert.Equal("BUSINESS", json.GetProperty("checkinClassCode").GetString());
+        Assert.Equal("BUSINESS", json.GetProperty("counterClassCode").GetString());
 
         await s.AddLanguagesAsync(_tenantA, "en");
         await s.Service().SaveTextAsync("ZA", "counter", "BUSINESS", "Business", null, "a", Ct);

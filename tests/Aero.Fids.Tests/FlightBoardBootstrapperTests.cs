@@ -212,7 +212,7 @@ public class FlightBoardBootstrapperTests
 
         Assert.Equal(
             [("1", "BUSINESS", "Business"), ("2", "NORMAL", "Normal"), ("3", "GHOST", null)],
-            flight.Resources.Where(r => r.Kind == ResourceKinds.Counter).Select(r => (r.Code, r.CheckinClassCode, r.CheckinClassDescription)));
+            flight.Resources.Where(r => r.Kind == ResourceKinds.Counter).Select(r => (r.Code, r.CounterClassCode, r.CounterClassDescription)));
     }
 
     [Fact]
@@ -221,7 +221,7 @@ public class FlightBoardBootstrapperTests
         var flight = await LoadedDeparture(Departure(201, "7", null));
 
         var counter = Assert.Single(flight.Resources, r => r.Kind == ResourceKinds.Counter);
-        Assert.Equal(("7", "NORMAL"), (counter.Code, counter.CheckinClassCode));
+        Assert.Equal(("7", "NORMAL"), (counter.Code, counter.CounterClassCode));
     }
 
     [Fact]
@@ -602,7 +602,7 @@ public class FlightBoardBootstrapperTests
                     [new AirportInfo("ZME", "ZME", "ZZME", "Zeta East", "Zeta East", "ZZ")],
                     [new AirlineInfo("ZA", "ZA", "ZTA", "ZETA AIR", "Zeta Air")],
                     [new CountryInfo("ZZ", "Zetaland")], [], [], [], [], [], [], null,
-                    [new CheckinClassInfo("NORMAL", "Normal", true, 10), new CheckinClassInfo("BUSINESS", "Business", false, 20)]));
+                    [new CounterClassInfo("NORMAL", "Normal", true, 10), new CounterClassInfo("BUSINESS", "Business", false, 20)]));
             }
 
             Interlocked.Increment(ref _flightRequests);

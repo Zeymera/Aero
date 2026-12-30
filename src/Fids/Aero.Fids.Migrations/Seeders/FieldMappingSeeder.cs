@@ -38,7 +38,7 @@ internal sealed partial class FieldMappingSeeder(FidsDbContext db, ILogger<Field
         (FidsFlightFields.Counters, "Departure", "countersResources[].resource.code"),
         (FidsFlightFields.CounterStatuses, "Departure", "countersResources[].resource.statusCode"),
         (FidsFlightFields.CounterDisplayCodes, "Departure", "countersResources[].resource.displayCode"),
-        (FidsFlightFields.CounterCheckinClassCodes, "Departure", "countersResources[].resource.checkinClassCode"),
+        (FidsFlightFields.CounterClassCodes, "Departure", "countersResources[].resource.counterClassCode"),
         (FidsFlightFields.Spots, null, "parkPositionsResources[].resource.code"),
         (FidsFlightFields.SpotStatuses, null, "parkPositionsResources[].resource.flightStatusCode"),
     ];

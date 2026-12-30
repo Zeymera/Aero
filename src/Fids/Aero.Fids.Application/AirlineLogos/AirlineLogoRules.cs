@@ -28,7 +28,7 @@ public static partial class AirlineLogoRules
     private static partial Regex PurposePattern();
 
     /// <summary>
-    /// The stored purpose: empty for no purpose (the normal logo), otherwise upper case and trimmed like an airline code, so a check-in class code
+    /// The stored purpose: empty for no purpose (the normal logo), otherwise upper case and trimmed like an airline code, so a counter class code
     /// is a purpose as it is. Null when it is not usable.
     /// </summary>
     public static string? NormalizePurpose(string? purpose)

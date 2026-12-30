@@ -283,7 +283,7 @@ public sealed class FlightBoardBootstrapper(
         IEnumerable<FidsResource> Counters(MergedFlightRow r) => r.DepartureCounterAllocations is { } allocations
             ? allocations.Where(a => !string.IsNullOrWhiteSpace(a.Code))
                 .Select(a => new FidsResource(ResourceKinds.Counter, a.Code, null, null,
-                    CheckinClassCode: string.IsNullOrWhiteSpace(a.CheckinClassCode) ? null : a.CheckinClassCode.Trim()))
+                    CounterClassCode: string.IsNullOrWhiteSpace(a.CounterClassCode) ? null : a.CounterClassCode.Trim()))
             : Resources(ResourceKinds.Counter, DisplayClientTypes.Counter, r.DepartureCounters);
 
         return new FidsFlight(

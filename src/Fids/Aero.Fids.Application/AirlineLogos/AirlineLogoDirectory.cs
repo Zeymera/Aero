@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Aero.Fids.Application.AirlineLogos;
 
 /// <summary>
-/// The logo of a resource as the data sets tell the screen. <see cref="Purpose"/> is the check-in class code (or other purpose) of the entry that matched,
+/// The logo of a resource as the data sets tell the screen. <see cref="Purpose"/> is the counter class code (or other purpose) of the entry that matched,
 /// null when only the normal entry (or none) did. <see cref="Text"/> is the default text of a text entry and <see cref="Texts"/> its text by language code;
 /// both null for an image entry or none.
 /// </summary>

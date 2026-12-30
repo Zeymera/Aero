@@ -313,7 +313,7 @@ inbound message and every token, the RabbitMQ routing key and queue names, and t
   seeded the `ZMA` tenant, the new layout (2 terminals, 20 gates, 60 counters, 12 arrival belts, 56 park positions, 928 airlines,
   1,472 aircraft, 800 arrivals); Flight API, gateway, Flight Web and FIDS Web started. A headless Chrome signed in to Flight Web as the
   seeded admin (tenant `ZMA`) and the Ops Desk showed 538 flights scheduled today (265 arrivals, 273 departures); the FIDS
-  screens `B_Dep_Hall`, `B_Arr_Hall` and `B_Gate_B01` rendered flights with `A`/`B` gates and belts and check-in counters.
+  screens `B_Dep_Hall`, `B_Arr_Hall` and `B_Gate_B01` rendered flights with `A`/`B` gates and belts and counters.
 
 ### Still AYT or Turkey (left on purpose: Scanner, Scanner mobile, TextMessageParser)
 

@@ -1,4 +1,5 @@
 ﻿using Aero.Fids.Application.Languages;
+using Aero.Fids.Application.Persistence;
 using Aero.Fids.Infrastructure.Persistence;
 using Aero.Fids.Migrations;
 using Aero.Fids.Migrations.Seeders;
@@ -72,6 +73,8 @@ foreach (var tenant in tenants)
     await FidsRuntimeGrants.ApplyAsync((NpgsqlConnection)db.Database.GetDbConnection(), builder.Configuration, logger, ct);
 
     await services.GetRequiredService<FidsIdentitySeeder>().SeedAsync(ct);
+    // The data stored under the former counter class names moves first, so the seeders do not add the new rows next to the old ones.
+    await CounterClassRename.MigrateAsync(db, ct);
     await services.GetRequiredService<FieldMappingSeeder>().SeedAsync(ct);
     await services.GetRequiredService<StatusMappingSeeder>().SeedAsync(ct);
     await services.GetRequiredService<FlightTypeMappingSeeder>().SeedAsync(ct);

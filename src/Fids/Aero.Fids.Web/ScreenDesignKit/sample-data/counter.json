@@ -1,14 +1,14 @@
 {
   "displayInfo": {
-    "name": "CNT-11", "type": "Counter", "resourceCode": "11", "location": "Check-in island 1",
+    "name": "CNT-11", "type": "Counter", "resourceCode": "11", "location": "Counter island 1",
     "bankSize": 1, "timeZone": "Europe/Amsterdam", "utcOffsetMinutes": 60, "terminalCode": "B", "terminalName": "Terminal B"
   },
   "items": [
     {
       "flightId": 1001, "flightType": "Departure", "designators": [ { "airlineCode": "KL", "flightNumber": "1001", "airlineName": "KLM" }, { "airlineCode": "DL", "flightNumber": "9431", "airlineName": "Delta Air Lines" }, { "airlineCode": "VS", "flightNumber": "6001", "airlineName": "Virgin Atlantic" } ],
       "status": "SCHEDULED", "scheduledTime": "2026-12-05T07:10:00+00:00", "scheduledTimeLocal": "08:10",
-      "counterCode": "11", "counterStatus": "OPEN", "counterDisplayCode": "11-12", "checkinClassCode": "BUSINESS", "checkinClassDescription": "Business",
-      "logoText": "Business Class Check-in", "logoTexts": { "en": "Business Class Check-in", "tr": "Business Sınıfı Check-in" }, "logoPurpose": "BUSINESS",
+      "counterCode": "11", "counterStatus": "OPEN", "counterDisplayCode": "11-12", "counterClassCode": "BUSINESS", "counterClassDescription": "Business",
+      "logoText": "Business Class Counter", "logoTexts": { "en": "Business Class Counter", "tr": "Business Sınıfı Gişe" }, "logoPurpose": "BUSINESS",
       "routeAirportCode": "LHR", "routeAirportName": "London Heathrow", "routeCountryName": "United Kingdom",
       "routeAirports": [ { "code": "DUB", "name": "Dublin", "countryName": "Ireland" }, { "code": "LHR", "name": "London Heathrow", "countryName": "United Kingdom" } ], "airlineName": "KLM"
     },

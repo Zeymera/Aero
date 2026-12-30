@@ -53,13 +53,13 @@ internal static class ResourceDatasetProjector
     }
 
     // The logo entry of the operating airline for a resource; the designs ask for the logo of a code share themselves.
-    // The size name and what decides the purpose are here and nowhere else: a counter's purpose is its check-in class, a gate's is the gate code.
+    // The size name and what decides the purpose are here and nowhere else: a counter's purpose is its counter class, a gate's is the gate code.
     // Kinds without a rule (belts, spots) have no logo entry in their data set.
     internal static ResourceLogo? ResourceLogoOf(FidsFlight flight, string kind, FidsResource resource, AirlineLogoSnapshot? logos)
     {
         var (size, purpose) = kind switch
         {
-            ResourceKinds.Counter => (AirlineLogoRules.Counter, resource.CheckinClassCode),
+            ResourceKinds.Counter => (AirlineLogoRules.Counter, resource.CounterClassCode),
             ResourceKinds.Gate => (AirlineLogoRules.Gate, resource.Code),
             _ => (null, null),
         };
@@ -77,7 +77,7 @@ internal static class ResourceDatasetProjector
             flight.ScheduledTime, flight.ScheduledTimeLocal, flight.EstimatedTime, flight.EstimatedTimeLocal, resource.Code, resource.Status, flight.RouteAirportCode, flight.RouteAirportName, flight.RouteCountryName, flight.AirlineName, FlightRemarks.ForBelt(flight, resource.Status), ScreenFlights.RotatingAirports(flight)),
         ResourceKinds.Counter => new CounterDataSetItem(
             flight.FlightId, flight.FlightType, flight.Designators, flight.Status,
-            flight.ScheduledTime, flight.ScheduledTimeLocal, flight.EstimatedTime, flight.EstimatedTimeLocal, resource.Code, resource.Status, resource.DisplayCode, flight.RouteAirportCode, flight.RouteAirportName, flight.RouteCountryName, flight.AirlineName, ScreenFlights.RotatingAirports(flight), resource.CheckinClassCode, resource.CheckinClassDescription,
+            flight.ScheduledTime, flight.ScheduledTimeLocal, flight.EstimatedTime, flight.EstimatedTimeLocal, resource.Code, resource.Status, resource.DisplayCode, flight.RouteAirportCode, flight.RouteAirportName, flight.RouteCountryName, flight.AirlineName, ScreenFlights.RotatingAirports(flight), resource.CounterClassCode, resource.CounterClassDescription,
             LogoPurpose: ResourceLogoOf(flight, kind, resource, logos)?.Purpose, LogoText: ResourceLogoOf(flight, kind, resource, logos)?.Text, LogoTexts: ResourceLogoOf(flight, kind, resource, logos)?.Texts),
         ResourceKinds.Spot => new SpotDataSetItem(
             flight.FlightId, flight.FlightType, flight.Designators, flight.Status,

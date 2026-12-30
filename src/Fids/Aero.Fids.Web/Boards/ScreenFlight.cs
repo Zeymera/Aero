@@ -22,15 +22,15 @@ internal sealed record ScreenFlight(
     FlightRemark? Remark,
     IReadOnlyList<FidsRouteAirport>? RouteAirports = null);
 
-// The check-in class is set for counters only; a resource without one sends the same JSON as before.
-internal sealed record ScreenResource(string Kind, string Code, string? Status, string? CheckinClassCode = null, string? CheckinClassDescription = null);
+// The counter class is set for counters only; a resource without one sends the same JSON as before.
+internal sealed record ScreenResource(string Kind, string Code, string? Status, string? CounterClassCode = null, string? CounterClassDescription = null);
 
 internal static class ScreenFlights
 {
     public static ScreenFlight From(FidsFlight f) => new(
         f.FlightId, f.FlightType, f.Designators, f.Status, f.ScheduledTime, f.ScheduledTimeLocal, f.EstimatedTime, f.EstimatedTimeLocal,
         f.TerminalCode, f.RouteAirportCode, f.RouteAirportName, f.RouteCountryName, f.AirlineName,
-        [.. f.Resources.Select(r => new ScreenResource(r.Kind, r.Code, r.Status, r.CheckinClassCode, r.CheckinClassDescription))],
+        [.. f.Resources.Select(r => new ScreenResource(r.Kind, r.Code, r.Status, r.CounterClassCode, r.CounterClassDescription))],
         FlightRemarks.ForList(f), ScreenFlights.RotatingAirports(f));
 
     // Only a route with more than one airport is sent: a direct flight is the same message as before.

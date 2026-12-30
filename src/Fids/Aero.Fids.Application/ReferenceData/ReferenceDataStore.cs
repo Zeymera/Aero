@@ -181,13 +181,13 @@ public sealed class ReferenceDataStore(
         };
         var flightTypes = Pick(MetadataDatasetNames.FlightTypes, reply.FlightTypes, current.FlightTypes);
         // Inactive classes are not shown by FIDS: only the active rows count and are kept.
-        var checkinClasses = Pick(MetadataDatasetNames.CheckinClasses, TenantReferenceData.ActiveCheckinClasses(reply.CheckinClasses), current.CheckinClasses);
+        var counterClasses = Pick(MetadataDatasetNames.CounterClasses, TenantReferenceData.ActiveCounterClasses(reply.CounterClasses), current.CounterClasses);
 
         // One swap: readers see the old snapshot or the new one.
-        _data[tenantId] = new TenantReferenceData(airports, airlines, countries, terminals, resources, flightTypes, checkinClasses);
+        _data[tenantId] = new TenantReferenceData(airports, airlines, countries, terminals, resources, flightTypes, counterClasses);
         logger.LogInformation(
-            "Loaded reference data for tenant {TenantId}: {Loaded} of {Requested} requested lists, {Airports} airports, {Airlines} airlines, {Countries} countries, {Terminals} terminals, {FlightTypes} flight types, {CheckinClasses} check-in classes, {Resources} resources.",
-            tenantId, lists.Count(l => l.Loaded), lists.Count, airports.Count, airlines.Count, countries.Count, terminals.Count, flightTypes.Count, checkinClasses.Count, resources.Values.Sum(r => r.Count));
+            "Loaded reference data for tenant {TenantId}: {Loaded} of {Requested} requested lists, {Airports} airports, {Airlines} airlines, {Countries} countries, {Terminals} terminals, {FlightTypes} flight types, {CounterClasses} counter classes, {Resources} resources.",
+            tenantId, lists.Count(l => l.Loaded), lists.Count, airports.Count, airlines.Count, countries.Count, terminals.Count, flightTypes.Count, counterClasses.Count, resources.Values.Sum(r => r.Count));
 
         return new(lists.Any(l => l.Loaded), null, lists);
     }
@@ -204,7 +204,7 @@ public sealed class ReferenceDataStore(
         MetadataDatasetNames.DepartureBelts => data.ResourcesOf(DisplayClientTypes.DepartureBelt).Count,
         MetadataDatasetNames.ParkPositions => data.ResourcesOf(DisplayClientTypes.Spot).Count,
         MetadataDatasetNames.FlightTypes => data.FlightTypes.Count,
-        MetadataDatasetNames.CheckinClasses => data.CheckinClasses.Count,
+        MetadataDatasetNames.CounterClasses => data.CounterClasses.Count,
         _ => 0,
     };
 }

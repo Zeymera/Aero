@@ -118,15 +118,15 @@
     private static readonly Dictionary<string, TypeDetails> _typeDetails = new()
     {
         [DisplayClientTypes.DepartureFlightList] = new("Departures",
-            "A list of departing flights with time, destination, flight, check-in counters, gate and remark. A bank of screens shows one long list in parts.",
+            "A list of departing flights with time, destination, flight, counters, gate and remark. A bank of screens shows one long list in parts.",
             "A list of flights: designators, status, scheduled and estimated time, destination name and country, airline name, and each flight's counters and gates with their status.",
             "/screen/?tenant=ZMA&name=B_Dep_Hall  (a bank adds &screen=1, &screen=2, ...)"),
         [DisplayClientTypes.ArrivalFlightList] = new("Arrivals",
             "A list of arriving flights with time, origin, flight, baggage belt and remark. A bank shows one long list in parts.",
             "A list of flights: designators, status, scheduled and estimated time, origin name and country, airline name, and each flight's belts.",
             "/screen/?tenant=ZMA&name=B_Arr_Hall"),
-        [DisplayClientTypes.Counter] = new("Check-in counter",
-            "One check-in desk: the flight it is open for with airline and destination, or Desk closed with the next flights.",
+        [DisplayClientTypes.Counter] = new("Counter",
+            "One counter desk: the flight it is open for with airline and destination, or Desk closed with the next flights.",
             "The departures of this counter: flight, destination, times and the counter status (OPEN or CLOSED) of this desk, plus the desk display code when counters are shown together.",
             "/screen/?tenant=ZMA&name=B_Counter_17"),
         [DisplayClientTypes.Gate] = new("Gate",

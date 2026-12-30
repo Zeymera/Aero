@@ -134,14 +134,14 @@ public class ReferenceMetadataRequestTests
     {
         var f = await new Fixture().LoadedAsync();
 
-        var result = await f.Store.ReloadAsync(_tenantId, [MetadataDatasetNames.CheckinClasses], TestContext.Current.CancellationToken);
+        var result = await f.Store.ReloadAsync(_tenantId, [MetadataDatasetNames.CounterClasses], TestContext.Current.CancellationToken);
 
-        Assert.Equal([MetadataDatasetNames.CheckinClasses], Assert.Single(f.Api.Requests).Names);
+        Assert.Equal([MetadataDatasetNames.CounterClasses], Assert.Single(f.Api.Requests).Names);
         var list = Assert.Single(result.Lists!);
         Assert.Equal((true, 2), (list.Loaded, list.Count));
-        Assert.Equal(["NORMAL", "BUSINESS"], f.Store.Get(_tenantId).CheckinClasses.Select(c => c.Code));
-        Assert.Equal("NORMAL", f.Store.Get(_tenantId).DefaultCheckinClass!.Code);
-        Assert.Equal(2, f.Log.Get(_tenantId, MetadataDatasetNames.CheckinClasses)!.Count);
+        Assert.Equal(["NORMAL", "BUSINESS"], f.Store.Get(_tenantId).CounterClasses.Select(c => c.Code));
+        Assert.Equal("NORMAL", f.Store.Get(_tenantId).DefaultCounterClass!.Code);
+        Assert.Equal(2, f.Log.Get(_tenantId, MetadataDatasetNames.CounterClasses)!.Count);
     }
 
     private sealed class FakeMetadata : IDatasetClient
@@ -171,8 +171,8 @@ public class ReferenceMetadataRequestTests
                 Sent(MetadataDatasetNames.DepartureBelts) ? [] : null,
                 Sent(MetadataDatasetNames.ParkPositions) ? [] : null,
                 Sent(MetadataDatasetNames.FlightTypes) ? [new FlightTypeInfo("J", "Scheduled", null, "P")] : null,
-                Sent(MetadataDatasetNames.CheckinClasses)
-                    ? [new CheckinClassInfo("BUSINESS", "Business", false, 20), new CheckinClassInfo("OLD", "Old", false, 5, false), new CheckinClassInfo("NORMAL", "Normal", true, 10)]
+                Sent(MetadataDatasetNames.CounterClasses)
+                    ? [new CounterClassInfo("BUSINESS", "Business", false, 20), new CounterClassInfo("OLD", "Old", false, 5, false), new CounterClassInfo("NORMAL", "Normal", true, 10)]
                     : null);
             return Task.FromResult(new DatasetResult<T>((T)(object)data, "UTC", 0, null));
         }

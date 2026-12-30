@@ -39,11 +39,11 @@
             }
 
             <MudSelect T="string" @bind-Value="_pickedPurpose" Label="Purpose" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3"
-                       HelperText="Which passengers or which place this entry is for. Normal is the logo for everyone, and it is also used for every purpose that has none of its own. A counter's purpose is its check-in class code (size counter, asked as ?purpose=BUSINESS), a gate's purpose is its gate code (size gate).">
+                       HelperText="Which passengers or which place this entry is for. Normal is the logo for everyone, and it is also used for every purpose that has none of its own. A counter's purpose is its counter class code (size counter, asked as ?purpose=BUSINESS), a gate's purpose is its gate code (size gate).">
                 <MudSelectItem Value="@string.Empty">Normal (no purpose)</MudSelectItem>
-                @foreach (var checkinClass in ClassOptions)
+                @foreach (var counterClass in ClassOptions)
                 {
-                    <MudSelectItem Value="@checkinClass.Code.Trim().ToUpperInvariant()">@checkinClass.Code@(string.IsNullOrWhiteSpace(checkinClass.Description) ? "" : " — " + checkinClass.Description)</MudSelectItem>
+                    <MudSelectItem Value="@counterClass.Code.Trim().ToUpperInvariant()">@counterClass.Code@(string.IsNullOrWhiteSpace(counterClass.Description) ? "" : " — " + counterClass.Description)</MudSelectItem>
                 }
                 @foreach (var gate in GateOptions)
                 {
@@ -156,8 +156,8 @@
     private bool Replacing => SizeName is not null;
 
     // The default class is the normal logo, so it is not offered as a purpose of its own.
-    private IEnumerable<CheckinClassInfo> ClassOptions =>
-        ReferenceDataStore.Get(Tenant.TenantId).CheckinClasses.Where(c => !c.IsDefault && !string.IsNullOrWhiteSpace(c.Code));
+    private IEnumerable<CounterClassInfo> ClassOptions =>
+        ReferenceDataStore.Get(Tenant.TenantId).CounterClasses.Where(c => !c.IsDefault && !string.IsNullOrWhiteSpace(c.Code));
 
     // Gate screens look up the gate code as the purpose (size gate).
     private IEnumerable<ResourceInfo> GateOptions =>
