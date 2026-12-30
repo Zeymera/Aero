@@ -728,7 +728,80 @@ jobs:
             docker compose -p aero -f /opt/aero/docker-compose.apps.yml --env-file /opt/aero/.env "$@"
           }
 
+          # keeps the images of the last 5 deployments (one tag = one deployment) and every tag named in /opt/aero/.env, removes the
+          # other images of the four app repositories. Never forces a removal, never touches other images or volumes, never fails.
+          prune_old_images() (
+            set +e +u +o pipefail
+            keep=5
+            envfile=/opt/aero/.env
+            root=$(docker info -f '{{.DockerRootDir}}' 2>/dev/null)
+            # the Docker data folder may be unreadable for a user who is not root: fall back to /opt/aero, then /
+            disk() {
+              for dir in "$root" /opt/aero /; do
+                [[ -n "$dir" ]] || continue
+                out=$(df -Pk "$dir" 2>/dev/null | awk 'NR==2 { printf "%s used, %d MB free", $5, $4 / 1024 }')
+                if [[ -n "$out" ]]; then printf '%s' "$out"; return 0; fi
+              done
+            }
+            echo "Server disk before cleanup: $(disk)"
+            repo=$(sed -n 's/^IMAGE_REPO=//p' "$envfile" 2>/dev/null | tail -n 1)
+            if [[ -z "$repo" ]]; then
+              echo "::notice::Image cleanup skipped: IMAGE_REPO not found in $envfile"
+              return 0
+            fi
+            list=$(docker image ls --format '{{.Repository}} {{.Tag}}' 2>/dev/null |
+              awk -v r="$repo" '($1 == r "-gateway" || $1 == r "-flightapi" || $1 == r "-flightweb" || $1 == r "-fidsweb") && $2 != "<none>"')
+            # an image whose creation time cannot be read is never removed: its tag is kept and does not count among the newest
+            unknown=" "
+            rows=
+            while read -r name tag; do
+              [[ -n "$name" && -n "$tag" ]] || continue
+              created=$(docker image inspect -f '{{.Created}}' "$name:$tag" 2>/dev/null)
+              if [[ -z "$created" ]]; then
+                unknown+="$tag "
+              else
+                rows+="${created:0:19} $tag $name"$'\n'
+              fi
+            done <<< "$list"
+            # newest creation time per tag, newest tag first
+            tags=$(printf '%s' "$rows" | LC_ALL=C sort -r | awk 'NF >= 3 && !seen[$2]++ { print $2 }')
+            newest=
+            n=0
+            while read -r tag; do
+              [[ -n "$tag" && "$unknown" != *" $tag "* ]] || continue
+              [[ "$n" -lt "$keep" ]] || break
+              newest+="$tag "
+              n=$((n + 1))
+            done <<< "$tags"
+            protect=$(sed -n -E 's/^(GATEWAY|FLIGHTAPI|FLIGHTWEB|FIDSWEB)_TAG=//p' "$envfile" 2>/dev/null)
+            kept=" $newest$unknown$(printf '%s' "$protect" | tr '\n' ' ') "
+            nkept=0 removed=0
+            while read -r tag; do
+              [[ -n "$tag" ]] || continue
+              [[ "$kept" == *" $tag "* ]] && nkept=$((nkept + 1))
+            done <<< "$(printf '%s\n' "$list" | awk '!seen[$2]++ { print $2 }')"
+            while read -r name tag; do
+              [[ -n "$name" && -n "$tag" ]] || continue
+              [[ "$kept" == *" $tag "* ]] && continue
+              if out=$(docker rmi "$name:$tag" 2>&1); then
+                echo "Removed old image $name:$tag"
+                removed=$((removed + 1))
+              else
+                echo "::notice::Old image $name:$tag not removed: $(printf '%s' "$out" | head -n 1)"
+              fi
+            done <<< "$list"
+            echo "Image cleanup: kept $nkept tags, removed $removed images"
+            after=$(disk)
+            echo "Server disk after cleanup: $after"
+            use=$(printf '%s' "$after" | sed -n 's/^\([0-9]\{1,3\}\)%.*/\1/p')
+            if [[ -n "$use" && "$use" -ge 85 ]]; then
+              echo "::warning::The server disk is almost full ($use% used)"
+            fi
+            return 0
+          )
+
           docker login ghcr.io -u "$1" --password-stdin
+          prune_old_images || true
           compose pull
 
           # up waits for the health checks (rabbitmq, flight-api, gateway, then the web apps)
@@ -745,6 +818,9 @@ jobs:
               fi
             done < <(compose ps -a --format '{{.Service}} {{.State}} {{.Health}}')
           fi
+
+          # free the disk of old images after a good and after a failed start; never changes the result
+          prune_old_images || true
           exit "$failed"
           '@
 

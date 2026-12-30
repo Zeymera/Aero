@@ -14,7 +14,7 @@ push to main ──► build + push 7 images (tag = commit sha, and latest) ─�
 | --- | --- |
 | `.github/workflows/deploy.yml` | image build, deploy. Pull requests only build (no push, no deploy). There is no test job. |
 | `deploy/docker-compose.yml` | rabbitmq (PostgreSQL is external), tenant / flight / fids migrations, flight-api, api-gateway, flight-web, fids-service |
-| `deploy/deploy.sh` | runs on the server: pull, `up`, prune old images |
+| `deploy/deploy.sh` | deleted; the `Start apps` step of the workflow now pulls, runs `up` and removes old images (see "Updating and rolling back") |
 | `deploy/.env.example` | the names of all settings (no values) |
 | `docs/deploy/postgres-one-user.sql` | example SQL that creates the one PostgreSQL user and the empty `tenant` database (run by hand, not by the stack). `postgres-roles.sql`, `postgres-grants.sql`, `postgres-setup.sh` are optional examples for separate roles per service |
 
@@ -117,7 +117,7 @@ image build and deploys that tag (the previous one is in `/opt/aero/deploy/.prev
 image running against a newer schema works only if the newer migrations were additive. If a migration itself broke the data,
 restore the backup below.
 
-Aero images (the ones the workflow labels) older than a week that no container uses are pruned after each deployment, so a week of tags can be rolled back to. Other images and all volumes are never pruned.
+After each deployment (and before the pull, to make room) the workflow removes old app images from the server. It keeps the images of the last 5 deployments (one tag = one deployment, newest by image creation time) and every tag that `/opt/aero/.env` names for the four app services, so the last 5 tags can be rolled back to (and a tag you rolled back to is kept even when it is older). Only the images `${IMAGE_REPO}-gateway`, `-flightapi`, `-flightweb` and `-fidsweb` are candidates; an image a container still uses is never forced out (it is reported and skipped), nor is an image whose creation time cannot be read, and other images and all volumes are never touched. The cleanup never fails the deployment; it prints how many tags were kept and images removed and the disk use of the server (the Docker data folder, or `/opt/aero` or `/` when that cannot be read), with a warning at 85 percent or more. The number 5 is `keep` in `prune_old_images` in `.github/workflows/deploy.yml`.
 
 ## Logs
 
