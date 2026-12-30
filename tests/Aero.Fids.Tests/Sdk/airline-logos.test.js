@@ -9,10 +9,10 @@ const vm = require('node:vm');
 const sdk = fs.readFileSync(path.join(__dirname, '../../../src/Fids/Aero.Fids.Web/wwwroot/sdk/v1/fids-client.js'), 'utf8');
 
 // `answer` is what the fake server says: { ok, body }. `requests` collects the addresses asked for.
-function load(answer = { ok: true, body: { logos: [] } }) {
+function load(answer = { ok: true, body: { logos: [] } }, search = '') {
     const requests = [];
     const context = {
-        location: { pathname: '/screen/', search: '', replace() {} },
+        location: { pathname: '/screen/', search, replace() {} },
         signalR: {}, console: { log() {}, error() {} }, URLSearchParams, Intl,
         setTimeout: () => 1, clearTimeout() {}, document: {},
         fetch(url) { requests.push(url); return Promise.resolve({ ok: answer.ok, json: () => Promise.resolve(answer.body) }); },
@@ -62,4 +62,35 @@ test('airlineLogos gives the entries, and an empty list when the server has none
     const entries = [{ airlineCode: 'KL', size: 'counter', purpose: '', kind: 'image', width: 10, height: 5, url: '/images/airlines/KL/counter?v=ab' }];
     assert.deepStrictEqual(JSON.parse(JSON.stringify(await load({ ok: true, body: { logos: entries } }).client.airlineLogos('KL'))), entries);
     assert.deepStrictEqual(JSON.parse(JSON.stringify(await load({ ok: false, body: null }).client.airlineLogos('KL'))), []);
+});
+
+// ---- the page's own tenant ----
+// A screen is not signed in and sends no Referer, so its logo requests have to name the airport themselves.
+
+const page = '?tenant=ZMA&name=ARR-1';
+
+test('airlineLogo uses the tenant of the page address when none is given', () => {
+    const { client } = load(undefined, page);
+    assert.strictEqual(client.airlineLogo('KL', 'list'), '/images/airlines/KL/list?tenant=ZMA');
+    assert.strictEqual(client.airlineLogo('KL', 'counter', 'BUSINESS'), '/images/airlines/KL/counter?purpose=BUSINESS&tenant=ZMA');
+});
+
+test('an explicit options.tenant wins over the page address', () => {
+    const { client } = load(undefined, page);
+    assert.strictEqual(client.airlineLogo('KL', 'list', '', { tenant: 'AYT' }), '/images/airlines/KL/list?tenant=AYT');
+});
+
+test('with a baseUrl and no tenant nothing is added, and a page without a tenant adds nothing', () => {
+    assert.strictEqual(load(undefined, page).client.airlineLogo('KL', 'list', '', { baseUrl: 'https://fids.example' }), 'https://fids.example/images/airlines/KL/list');
+    assert.strictEqual(load(undefined, '?sample=x.json').client.airlineLogo('KL', 'list'), '/images/airlines/KL/list');
+});
+
+test('airlineLogos follows the same rule', async () => {
+    const { client, requests } = load(undefined, page);
+    await client.airlineLogos('KL');
+    await client.airlineLogos(['KL', 'TK']);
+    await client.airlineLogos(undefined, { tenant: 'AYT' });
+    await client.airlineLogos('KL', { baseUrl: 'https://fids.example' });
+    assert.deepStrictEqual(requests, [
+        '/images/airlines/KL?tenant=ZMA', '/images/airlines?codes=KL,TK&tenant=ZMA', '/images/airlines?tenant=AYT', 'https://fids.example/images/airlines/KL']);
 });

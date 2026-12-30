@@ -198,7 +198,12 @@ The answer is the image itself. It is looked up in this order, and the first one
 4. nothing: the server answers 404, and the design hides the image (`onerror="this.remove()"`).
 
 A text entry has no image: it is skipped in this order, so the step after it answers. A purpose entry alone is never sent for a request
-without a purpose. If the page is not served by the FIDS server, add `?tenant=<tenant id>` (the SDK function below does this for you).
+without a purpose.
+
+**Name the airport in the address.** A screen page is not signed in and is served without a `Referer`, so when the server hosts more than one airport it can only
+know which airport's logos you mean from `?tenant=<tenant id>`; without it the answer is 404 and the logo is not found. `FidsClient.airlineLogo` and
+`airlineLogos` add the screen's own tenant (`FidsClient.params().tenant`) for you. A design that builds `/images/airlines/...` addresses itself must add
+`?tenant=` from `FidsClient.params().tenant` (and `&purpose=` after it). In sample mode (no `tenant` in the page address) nothing is added.
 
 ### Which purpose a counter uses
 
@@ -259,7 +264,8 @@ FidsClient.airlineLogos().then(logos => { ... });              // of every airli
 `kind` is `image` or `text`. An image has `url` (take it as it is: the `v` value changes when the picture is replaced); a text has
 `defaultText` and `texts` by language code and no `url`. The text for a language is `texts[info.language] || defaultText`.
 The catalog lists what the airport uploaded; it does not list the old logo folder. Both functions take `options.baseUrl` and
-`options.tenant` for a page that is not served by the FIDS server.
+`options.tenant` for a page that is not served by the FIDS server. Without `options.tenant` they use the tenant of the page's own address, unless
+`options.baseUrl` is given: then nothing is added, so name the tenant yourself.
 
 ```js
 // Show the business class logo of the airline at a counter, else its normal one, else its text.

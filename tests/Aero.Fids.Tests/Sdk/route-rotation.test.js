@@ -227,12 +227,12 @@ test('designatorAt goes through the operating flight and its code shares and wra
 test('a flight list shows one flight number at a time and changes it together with the airport', () => {
     const s = screen('DepartureFlightList', [rowOf('BCN', 'Barcelona', 2, shared()), rowOf('ZMB', 'Zeta North', 1)]);
 
-    assert.match(s.body.innerHTML, /data-share="flight" data-flight="2"><div class="flight-cell"><span class="flight-cell__number"><bdi dir="ltr">KL 1001<\/bdi><\/span><img class="flight-cell__logo" alt="" src="\/images\/airlines\/KL\/list" [^>]*onerror="[^"]*" \/><span class="flight-cell__name"><bdi>KLM<\/bdi>/);
+    assert.match(s.body.innerHTML, /data-share="flight" data-flight="2"><div class="flight-cell"><span class="flight-cell__number"><bdi dir="ltr">KL 1001<\/bdi><\/span><img class="flight-cell__logo" alt="" src="\/images\/airlines\/KL\/list\?tenant=T" [^>]*onerror="[^"]*" \/><span class="flight-cell__name"><bdi>KLM<\/bdi>/);
     assert.doesNotMatch(s.body.innerHTML, /DL 9431/);
     assert.match(s.body.innerHTML, /<bdi>Lyon<\/bdi>/);
 
     s.step(1);
-    assert.match(s.body.innerHTML, /<bdi dir="ltr">DL 9431<\/bdi><\/span><img class="flight-cell__logo" alt="" src="\/images\/airlines\/DL\/list"[^>]*\/><span class="flight-cell__name"><bdi>Delta Air Lines<\/bdi>/);
+    assert.match(s.body.innerHTML, /<bdi dir="ltr">DL 9431<\/bdi><\/span><img class="flight-cell__logo" alt="" src="\/images\/airlines\/DL\/list\?tenant=T"[^>]*\/><span class="flight-cell__name"><bdi>Delta Air Lines<\/bdi>/);
     assert.doesNotMatch(s.body.innerHTML, /KL 1001|KLM/);
     assert.match(s.body.innerHTML, /<bdi>Barcelona<\/bdi>/);
     assert.match(s.body.innerHTML, /<bdi dir="ltr">KL 1<\/bdi>/);
@@ -248,12 +248,12 @@ for (const [type, extra, size, name] of [
 ]) {
     test(type + ' screen changes the number, the airline name and the logo together', () => {
         const s = screen(type, [rowOf('BCN', 'Barcelona', 2, shared(extra))]);
-        assert.match(s.body.innerHTML, new RegExp('data-share="logo" data-flight="2"><img [^>]*/airlines/KL/' + size + '"'));
+        assert.match(s.body.innerHTML, new RegExp('data-share="logo" data-flight="2"><img [^>]*/airlines/KL/' + size + '\\?tenant=T"'));
 
         s.step(1);
 
         assert.ok(s.body.innerHTML.includes(name), s.body.innerHTML);
-        assert.match(s.body.innerHTML, new RegExp('/airlines/DL/' + size + '"[^>]*data-fallback="/images/airlines/DL/lg"'));
+        assert.match(s.body.innerHTML, new RegExp('/airlines/DL/' + size + '\\?tenant=T"[^>]*data-fallback="/images/airlines/DL/lg\\?tenant=T"'));
         assert.doesNotMatch(s.body.innerHTML, /\/airlines\/KL\/|KL 1001/);
     });
 }
@@ -277,14 +277,14 @@ const openCounter = (extra = {}) => rowOf('LHR', 'London Heathrow', 3, { counter
 test('a counter without logoPurpose or logoText shows the logo of the counter size, and lg when that does not exist', () => {
     const s = screen('Counter', [openCounter({ counterClassCode: 'BUSINESS' })]);
 
-    assert.match(s.body.innerHTML, /<img class="desk__logo" alt="" src="\/images\/airlines\/KL\/counter" data-fallback="\/images\/airlines\/KL\/lg" onerror/);
+    assert.match(s.body.innerHTML, /<img class="desk__logo" alt="" src="\/images\/airlines\/KL\/counter\?tenant=T" data-fallback="\/images\/airlines\/KL\/lg\?tenant=T" onerror/);
     assert.doesNotMatch(s.body.innerHTML, /desk__logo-text|purpose=/);
 });
 
 test('a counter with logoPurpose asks for the counter size of that purpose', () => {
     const s = screen('Counter', [openCounter({ counterClassCode: 'BUSINESS', logoPurpose: 'BUSINESS' })]);
 
-    assert.match(s.body.innerHTML, /src="\/images\/airlines\/KL\/counter\?purpose=BUSINESS" data-fallback="\/images\/airlines\/KL\/lg" onerror/);
+    assert.match(s.body.innerHTML, /src="\/images\/airlines\/KL\/counter\?purpose=BUSINESS&amp;tenant=T" data-fallback="\/images\/airlines\/KL\/lg\?tenant=T" onerror/);
 });
 
 test('a counter with a logo text shows it instead of the image, in the language of the screen when it has one', () => {
@@ -305,7 +305,7 @@ test('a code share keeps its own airline logo of the screen size; the counter lo
 
     assert.match(s.body.innerHTML, /data-share="logo" data-flight="3"><div class="desk__logo-text"><bdi>Business Class Counter<\/bdi>/);
     s.step(1);
-    assert.match(s.body.innerHTML, /data-share="logo" data-flight="3"><img class="desk__logo" alt="" src="\/images\/airlines\/DL\/counter" data-fallback="\/images\/airlines\/DL\/lg"/);
+    assert.match(s.body.innerHTML, /data-share="logo" data-flight="3"><img class="desk__logo" alt="" src="\/images\/airlines\/DL\/counter\?tenant=T" data-fallback="\/images\/airlines\/DL\/lg\?tenant=T"/);
     s.step(1);
     assert.match(s.body.innerHTML, /desk__logo-text/);
 });
@@ -326,7 +326,7 @@ test('a gate with logoPurpose asks for the gate size of that purpose and a gate 
     const text = screen('Gate', [rowOf('LHR', 'London Heathrow', 3, { gateCode: 'D5', logoPurpose: 'D5', logoText: 'Pier D', logoTexts: { tr: 'D İskelesi' } })], { language: 'tr' });
     const none = screen('Gate', [rowOf('LHR', 'London Heathrow', 3, { gateCode: 'D5' })]);
 
-    assert.match(image.body.innerHTML, /src="\/images\/airlines\/KL\/gate\?purpose=D5" data-fallback="\/images\/airlines\/KL\/lg" onerror/);
+    assert.match(image.body.innerHTML, /src="\/images\/airlines\/KL\/gate\?purpose=D5&amp;tenant=T" data-fallback="\/images\/airlines\/KL\/lg\?tenant=T" onerror/);
     assert.match(text.body.innerHTML, /<div class="desk__logo-text"><bdi>D İskelesi<\/bdi><\/div>/);
-    assert.match(none.body.innerHTML, /src="\/images\/airlines\/KL\/gate" data-fallback="\/images\/airlines\/KL\/lg"/);
+    assert.match(none.body.innerHTML, /src="\/images\/airlines\/KL\/gate\?tenant=T" data-fallback="\/images\/airlines\/KL\/lg\?tenant=T"/);
 });

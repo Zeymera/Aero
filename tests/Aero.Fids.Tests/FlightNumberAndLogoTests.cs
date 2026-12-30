@@ -134,6 +134,8 @@ public class FlightNumberAndLogoTests
         Assert.Contains("'arrival-belt'", script);
         Assert.Contains("'departure-belt'", script);
         Assert.Contains("data-fallback", script);
+        Assert.Contains("{ tenant: tenant }", script); // a screen names its airport in the logo address
+        Assert.Contains("params().tenant", Text(files, "sdk/v1/fids-client.js"));
         Assert.DoesNotContain("d.airlineCode + ' ' + d.flightNumber", script); // the number is shown as received
         Assert.Contains(".flight-cell__name", Text(files, "fids-screen.css"));
 
@@ -141,6 +143,7 @@ public class FlightNumberAndLogoTests
         Assert.Contains("Show the flight number as it is", readme);
         Assert.Contains("### Which size the standard design uses", readme);
         Assert.Contains("`arrival-belt`", readme);
+        Assert.Contains("Name the airport in the address", readme);
     }
 
     [Theory]

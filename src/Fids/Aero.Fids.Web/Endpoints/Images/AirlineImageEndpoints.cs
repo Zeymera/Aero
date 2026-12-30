@@ -129,8 +129,9 @@ public static class AirlineImageEndpoints
     }
 
     /// <summary>
-    /// The screens ask for a logo with a plain image URL, so the request does not have to name the tenant. In this order: the signed-in user's tenant (the admin page),
-    /// <c>?tenant=</c>, the <c>tenant</c> of the screen page that sent the request (Referer), and the only active tenant that has a FIDS database.
+    /// Which airport a logo request is for. In this order: the signed-in user's tenant (the admin page), <c>?tenant=</c> (a screen design adds it: design pages are
+    /// served with <c>Referrer-Policy: no-referrer</c>, so their images carry no Referer), the <c>tenant</c> of the page that sent the request (Referer; pages that
+    /// are not designs, such as the admin pages), and the only active tenant that has a FIDS database. With several such tenants and none of these, there is no tenant (404).
     /// </summary>
     internal static async Task<string?> ResolveTenantAsync(HttpContext ctx, ITenantStore tenantStore, CancellationToken ct)
     {

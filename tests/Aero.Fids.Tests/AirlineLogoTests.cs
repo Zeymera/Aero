@@ -509,6 +509,59 @@ public class AirlineLogoTests
         Assert.Equal("LTBA", await TenantOfAsync(store: new TwoTenantStore(onlyFirst: true)));
     }
 
+    // ---- a screen asks with ?tenant= (it is not signed in and sends no Referer), on a server with more than one airport ----
+
+    [Fact]
+    public async Task A_screen_request_with_the_tenant_finds_the_logo_of_that_airport_and_without_it_there_is_none()
+    {
+        var factory = new InMemoryTenantFactory();
+        await Service(factory, _tenantA).UploadAsync("KL", "list", null, Png(30, 10), "a", TestContext.Current.CancellationToken);
+
+        Assert.Equal(200, (await ServeAsync(factory, "KL", "list", query: "?tenant=LTBA")).Status);
+        Assert.Equal(404, (await ServeAsync(factory, "KL", "list", query: "?tenant=ZZZZ")).Status);
+        Assert.Equal(404, (await ServeAsync(factory, "KL", "list")).Status); // two airports, nothing to tell them apart
+        Assert.Equal(404, (await ServeAsync(factory, "KL", "list", referer: "")).Status);
+        Assert.Equal(200, (await ServeAsync(factory, "KL", "list", store: new TwoTenantStore(onlyFirst: true))).Status); // one airport: plain request works
+    }
+
+    [Fact]
+    public async Task An_inactive_tenant_or_one_without_a_fids_database_is_refused_and_does_not_count_as_a_second_airport()
+    {
+        var active = Info("LTBA", active: true, fids: true);
+        var inactive = Info("OLD1", active: false, fids: true);
+        var noFids = Info("NOFD", active: true, fids: false);
+
+        Assert.Null(await TenantOfAsync(query: "?tenant=OLD1", store: new ListTenantStore(active, inactive, noFids)));
+        Assert.Null(await TenantOfAsync(query: "?tenant=NOFD", store: new ListTenantStore(active, inactive, noFids)));
+        Assert.Equal("LTBA", await TenantOfAsync(query: "?tenant=LTBA", store: new ListTenantStore(active, inactive, noFids)));
+        // Only one active tenant has a FIDS database, so a plain request is for it.
+        Assert.Equal("LTBA", await TenantOfAsync(store: new ListTenantStore(active, inactive, noFids)));
+        // Two do: no tenant without a hint.
+        Assert.Null(await TenantOfAsync(store: new ListTenantStore(active, Info("ZZZZ", true, true), noFids)));
+    }
+
+    [Fact]
+    public async Task The_signed_in_users_tenant_wins_over_the_query_with_two_airports()
+    {
+        Assert.Equal("ZZZZ", await TenantOfAsync(query: "?tenant=LTBA", claim: "ZZZZ"));
+        Assert.Null(await TenantOfAsync(query: "?tenant=LTBA", claim: "NOPE"));
+    }
+
+    private static TenantInfo Info(string id, bool active, bool fids) => new(id, id, id, active,
+        fids ? [new TenantInterfaceInfo(TenantInterfaceSettingConst.FidsInterfaceCodeKey,
+            [new TenantInterfaceSettingInfo(TenantInterfaceSettingConst.FidsConnectionStringKey, InMemoryTenantFactory.ConnectionStringOf(id))])] : []);
+
+    private sealed class ListTenantStore(params TenantInfo[] tenants) : ITenantStore
+    {
+        public Task<TenantInfo?> FindAsync(string tenantId, CancellationToken ct = default) =>
+            Task.FromResult(tenants.FirstOrDefault(t => string.Equals(t.Id, tenantId, StringComparison.OrdinalIgnoreCase)));
+
+        public Task<IReadOnlyList<TenantInfo>> GetActiveTenantsAsync(CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<TenantInfo>>([.. tenants.Where(t => t.IsActive)]);
+
+        public void Invalidate() { }
+    }
+
     // ---- fakes ----
 
     // One in-memory database per connection string, so every tenant has its own, like the real one-database-per-tenant setup.

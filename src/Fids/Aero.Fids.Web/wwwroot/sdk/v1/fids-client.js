@@ -586,19 +586,26 @@ window.FidsClient = (function () {
 
     // The address of an airline's logo image: /images/airlines/<code>/<size>, with ?purpose=<purpose> when there is one. size is the name
     // the airport chose (list, counter, gate, ...); it is 'lg' when left out. options.baseUrl and options.tenant are for a screen that is not
-    // served by the FIDS server itself (a tenant is only needed then); the server answers 404 when there is no logo, so hide the image.
+    // served by the FIDS server itself; the server answers 404 when there is no logo, so hide the image.
+    // The airport comes from options.tenant, else from the tenant of this page's own URL (a screen is not signed in and sends no Referer, so
+    // the server could not tell the airport otherwise when it hosts more than one). With options.baseUrl and no tenant nothing is added.
+    function logoTenant(o) {
+        return o.tenant || (o.baseUrl ? null : params().tenant);
+    }
+
     function airlineLogo(code, size, purpose, options) {
         var o = options || {};
         var query = [];
+        var tenant = logoTenant(o);
         if (purpose) query.push('purpose=' + encodeURIComponent(purpose));
-        if (o.tenant) query.push('tenant=' + encodeURIComponent(o.tenant));
+        if (tenant) query.push('tenant=' + encodeURIComponent(tenant));
         return (o.baseUrl || '') + '/images/airlines/' + encodeURIComponent(code || '') + '/' + encodeURIComponent(size || 'lg') +
             (query.length ? '?' + query.join('&') : '');
     }
 
     // The catalog of airline logos, as a promise of the entries [{ airlineCode, size, purpose, kind, width, height, url, defaultText, texts }]:
     // those of one code ('KL'), of several (['KL', 'TK']) or of every airline (no code). kind is 'image' or 'text'; a text entry has no url.
-    // options.baseUrl and options.tenant as for airlineLogo. A tenant or airline without entries gives [].
+    // options.baseUrl and options.tenant, and the page's own tenant, as for airlineLogo. A tenant or airline without entries gives [].
     function airlineLogos(codes, options) {
         var o = options || {};
         var list = codes == null ? [] : (Array.isArray(codes) ? codes : [codes]).filter(Boolean);
@@ -607,7 +614,8 @@ window.FidsClient = (function () {
         if (codes != null && list.length === 0) return Promise.resolve([]);
         if (list.length === 1) path += '/' + encodeURIComponent(list[0]);
         else if (list.length > 1) query.push('codes=' + list.map(encodeURIComponent).join(','));
-        if (o.tenant) query.push('tenant=' + encodeURIComponent(o.tenant));
+        var tenant = logoTenant(o);
+        if (tenant) query.push('tenant=' + encodeURIComponent(tenant));
         return fetch((o.baseUrl || '') + path + (query.length ? '?' + query.join('&') : ''), { credentials: 'omit' })
             .then(function (response) { return response.ok ? response.json() : { logos: [] }; })
             .then(function (catalog) { return (catalog && catalog.logos) || []; });

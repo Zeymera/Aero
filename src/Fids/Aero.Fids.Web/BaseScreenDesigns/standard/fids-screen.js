@@ -354,7 +354,8 @@
     // before the sizes existed still shows; a failing lg removes the image.
     function logoImg(airline, size, purpose, cls, noFallback) {
         if (!airline) return '';
-        var url = function (s, p) { return FidsClient.airlineLogo(airline, s, p); };
+        // The airport is named in the address: a screen sends no Referer and is not signed in, so a server with several airports could not tell it.
+        var url = function (s, p) { return FidsClient.airlineLogo(airline, s, p, { tenant: tenant }); };
         var fallback = !noFallback && size && size !== 'lg' ? ' data-fallback="' + esc(url('lg')) + '"' : '';
         return '<img class="' + (cls || 'desk__logo') + '" alt="" src="' + esc(url(size || 'lg', purpose)) + '"' + fallback +
             ' onerror="var f=this.getAttribute(\'data-fallback\');if(f){this.removeAttribute(\'data-fallback\');this.src=f}else{this.remove()}" />';
