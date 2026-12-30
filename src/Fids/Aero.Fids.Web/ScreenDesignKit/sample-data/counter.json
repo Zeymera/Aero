@@ -5,7 +5,7 @@
   },
   "items": [
     {
-      "flightId": 1001, "flightType": "Departure", "designators": [ { "airlineCode": "KL", "flightNumber": "1001", "airlineName": "KLM" }, { "airlineCode": "DL", "flightNumber": "9431", "airlineName": "Delta Air Lines" }, { "airlineCode": "VS", "flightNumber": "6001", "airlineName": "Virgin Atlantic" } ],
+      "flightId": 1001, "flightType": "Departure", "designators": [ { "airlineCode": "KL", "flightNumber": "KL 1001", "airlineName": "KLM" }, { "airlineCode": "DL", "flightNumber": "DL 9431", "airlineName": "Delta Air Lines" }, { "airlineCode": "VS", "flightNumber": "VS 6001", "airlineName": "Virgin Atlantic" } ],
       "status": "SCHEDULED", "scheduledTime": "2026-12-05T07:10:00+00:00", "scheduledTimeLocal": "08:10",
       "counterCode": "11", "counterStatus": "OPEN", "counterDisplayCode": "11-12", "counterClassCode": "BUSINESS", "counterClassDescription": "Business",
       "logoText": "Business Class Counter", "logoTexts": { "en": "Business Class Counter", "tr": "Business Sınıfı Kontuar" }, "logoPurpose": "BUSINESS",
@@ -13,7 +13,7 @@
       "routeAirports": [ { "code": "DUB", "name": "Dublin", "countryName": "Ireland" }, { "code": "LHR", "name": "London Heathrow", "countryName": "United Kingdom" } ], "airlineName": "KLM"
     },
     {
-      "flightId": 1005, "flightType": "Departure", "designators": [ { "airlineCode": "KL", "flightNumber": "1229", "airlineName": "KLM" }, { "airlineCode": "DL", "flightNumber": "9563", "airlineName": "Delta Air Lines" } ],
+      "flightId": 1005, "flightType": "Departure", "designators": [ { "airlineCode": "KL", "flightNumber": "KL 1229", "airlineName": "KLM" }, { "airlineCode": "DL", "flightNumber": "DL 9563", "airlineName": "Delta Air Lines" } ],
       "status": "SCHEDULED", "scheduledTime": "2026-12-05T09:20:00+00:00", "scheduledTimeLocal": "10:20",
       "estimatedTime": "2026-12-05T09:45:00+00:00", "estimatedTimeLocal": "10:45", "shownEstimatedTimeLocal": "10:45",
       "counterCode": "11", "counterStatus": "CLOSED",

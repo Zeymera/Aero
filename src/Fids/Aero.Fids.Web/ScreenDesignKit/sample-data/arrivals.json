@@ -5,7 +5,7 @@
   },
   "items": [
     {
-      "flightId": 2001, "flightType": "Arrival", "designators": [ { "airlineCode": "KL", "flightNumber": "1002", "airlineName": "KLM" }, { "airlineCode": "DL", "flightNumber": "9432", "airlineName": "Delta Air Lines" }, { "airlineCode": "KQ", "flightNumber": "1002", "airlineName": "Kenya Airways" } ],
+      "flightId": 2001, "flightType": "Arrival", "designators": [ { "airlineCode": "KL", "flightNumber": "KL 1002", "airlineName": "KLM" }, { "airlineCode": "DL", "flightNumber": "DL 9432", "airlineName": "Delta Air Lines" }, { "airlineCode": "KQ", "flightNumber": "KQ 1002", "airlineName": "Kenya Airways" } ],
       "status": "LANDED", "scheduledTime": "2026-12-05T07:05:00+00:00", "scheduledTimeLocal": "08:05",
       "estimatedTime": "2026-12-05T06:58:00+00:00", "estimatedTimeLocal": "07:58",
       "terminalCode": "B", "routeAirportCode": "LHR", "routeAirportName": "London Heathrow", "routeCountryName": "United Kingdom",
@@ -13,7 +13,7 @@
       "airlineName": "KLM", "resources": [ { "kind": "Belt", "code": "12", "status": "OPEN" }, { "kind": "Gate", "code": "D5" } ]
     },
     {
-      "flightId": 2002, "flightType": "Arrival", "designators": [ { "airlineCode": "ZA", "flightNumber": "1951", "airlineName": "Zeta Air" } ],
+      "flightId": 2002, "flightType": "Arrival", "designators": [ { "airlineCode": "ZA", "flightNumber": "ZA 1951", "airlineName": "Zeta Air" } ],
       "status": "SCHEDULED", "scheduledTime": "2026-12-05T07:50:00+00:00", "scheduledTimeLocal": "08:50",
       "estimatedTime": "2026-12-05T08:20:00+00:00", "estimatedTimeLocal": "09:20",
       "shownEstimatedTimeLocal": "09:20", "remark": { "code": "EXPECTED", "tone": "info", "time": "09:20" },
@@ -21,7 +21,7 @@
       "airlineName": "Zeta Air", "resources": [ { "kind": "Belt", "code": "14" } ]
     },
     {
-      "flightId": 2003, "flightType": "Arrival", "designators": [ { "airlineCode": "IB", "flightNumber": "3712", "airlineName": "Iberia" } ],
+      "flightId": 2003, "flightType": "Arrival", "designators": [ { "airlineCode": "IB", "flightNumber": "IB 3712", "airlineName": "Iberia" } ],
       "status": "DIVERTED", "scheduledTime": "2026-12-05T08:30:00+00:00", "scheduledTimeLocal": "09:30",
       "terminalCode": "A", "routeAirportCode": "MAD", "routeAirportName": "Madrid", "routeCountryName": "Spain",
       "routeAirports": [ { "code": "MAD", "name": "Madrid", "countryName": "Spain" }, { "code": "LIS", "name": "Lisbon", "countryName": "Portugal" } ],

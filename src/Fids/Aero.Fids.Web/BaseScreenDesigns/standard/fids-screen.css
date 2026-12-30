@@ -170,10 +170,43 @@ html, body {
 /* A filled Estimated cell is the one that differs from the schedule by more than the limit: it takes the warn tone (colour set in Settings). */
 .board td.c-est--shown { color: var(--warn); font-weight: 700; }
 .board .c-place { width: 22%; font-weight: 500; }
-.board .c-flight { width: 14%; font-weight: 600; }
-.board .c-res { width: 14%; }
-.board .c-gate { width: 7%; }
+.board .c-flight { width: 24%; font-weight: 600; }
+.board .c-res { width: 12%; }
+.board .c-gate { width: 6%; }
 .board .c-remark { width: auto; }
+
+/* The flight cell: the flight number (never cut), the airline's logo (absent when it has none, no empty box) and the airline name,
+   which is cut with an ellipsis. The logo is smaller than the row, so a row keeps its height with and without a logo. The row is
+   a flex line, so right-to-left screens mirror it by themselves. */
+.flight-cell {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    height: var(--row-h, calc(var(--u) * 2.75));
+    min-width: 0;
+}
+
+.flight-cell__number { flex: 0 0 auto; }
+
+.flight-cell__logo {
+    flex: 0 0 auto;
+    height: calc(var(--row-h, calc(var(--u) * 2.75)) * 0.72);
+    max-width: 4.2em;
+    object-fit: contain;
+}
+
+.flight-cell__name {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+    font-size: 0.9em;
+    color: var(--muted);
+}
+
+.row--cancelled .flight-cell__logo { opacity: 0.55; }
 
 .board th.c-res, .board th.c-gate, .board td.c-res, .board td.c-gate { text-align: center; }
 

@@ -5,7 +5,7 @@
   },
   "items": [
     {
-      "flightId": 1001, "flightType": "Departure", "designators": [ { "airlineCode": "KL", "flightNumber": "1001", "airlineName": "KLM" }, { "airlineCode": "DL", "flightNumber": "9431", "airlineName": "Delta Air Lines" }, { "airlineCode": "VS", "flightNumber": "6001", "airlineName": "Virgin Atlantic" } ],
+      "flightId": 1001, "flightType": "Departure", "designators": [ { "airlineCode": "KL", "flightNumber": "KL 1001", "airlineName": "KLM" }, { "airlineCode": "DL", "flightNumber": "DL 9431", "airlineName": "Delta Air Lines" }, { "airlineCode": "VS", "flightNumber": "VS 6001", "airlineName": "Virgin Atlantic" } ],
       "status": "BOARDING", "scheduledTime": "2026-12-05T07:10:00+00:00", "scheduledTimeLocal": "08:10",
       "estimatedTime": "2026-12-05T07:20:00+00:00", "estimatedTimeLocal": "08:20",
       "terminalCode": "B", "routeAirportCode": "LHR", "routeAirportName": "London Heathrow", "routeCountryName": "United Kingdom",
@@ -13,7 +13,7 @@
       "airlineName": "KLM", "resources": [ { "kind": "Counter", "code": "11", "status": "OPEN", "counterClassCode": "BUSINESS", "counterClassDescription": "Business" }, { "kind": "Counter", "code": "12", "status": "OPEN" }, { "kind": "Gate", "code": "D5", "status": "OPEN" } ]
     },
     {
-      "flightId": 1002, "flightType": "Departure", "designators": [ { "airlineCode": "ZA", "flightNumber": "1952", "airlineName": "Zeta Air" } ],
+      "flightId": 1002, "flightType": "Departure", "designators": [ { "airlineCode": "ZA", "flightNumber": "ZA 1952", "airlineName": "Zeta Air" } ],
       "status": "SCHEDULED", "scheduledTime": "2026-12-05T07:40:00+00:00", "scheduledTimeLocal": "08:40",
       "estimatedTime": "2026-12-05T08:05:00+00:00", "estimatedTimeLocal": "09:05",
       "shownEstimatedTimeLocal": "09:05", "remark": { "code": "DELAYED", "tone": "alert", "time": "09:05" },
@@ -21,18 +21,24 @@
       "airlineName": "Zeta Air", "resources": [ { "kind": "Counter", "code": "14", "status": "OPEN" }, { "kind": "Gate", "code": "D7" } ]
     },
     {
-      "flightId": 1003, "flightType": "Departure", "designators": [ { "airlineCode": "LH", "flightNumber": "2303", "airlineName": "Lufthansa" } ],
+      "flightId": 1003, "flightType": "Departure", "designators": [ { "airlineCode": "LH", "flightNumber": "LH 2303", "airlineName": "Lufthansa" } ],
       "status": "CANCELLED", "scheduledTime": "2026-12-05T08:15:00+00:00", "scheduledTimeLocal": "09:15",
       "terminalCode": "A", "routeAirportCode": "MUC", "routeAirportName": "Munich", "routeCountryName": "Germany",
       "airlineName": "Lufthansa", "resources": []
     },
     {
-      "flightId": 1004, "flightType": "Departure", "designators": [ { "airlineCode": "HV", "flightNumber": "5131", "airlineName": "Transavia" }, { "airlineCode": "AF", "flightNumber": "4912", "airlineName": "Air France" } ],
+      "flightId": 1004, "flightType": "Departure", "designators": [ { "airlineCode": "HV", "flightNumber": "HV 5131", "airlineName": "Transavia" }, { "airlineCode": "AF", "flightNumber": "AF 4912", "airlineName": "Air France" } ],
       "status": "SCHEDULED", "scheduledTime": "2026-12-05T09:00:00+00:00", "scheduledTimeLocal": "10:00",
       "estimatedTime": "2026-12-05T08:35:00+00:00", "estimatedTimeLocal": "09:35", "shownEstimatedTimeLocal": "09:35",
       "terminalCode": "A", "routeAirportCode": "BCN", "routeAirportName": "Barcelona", "routeCountryName": "Spain",
       "routeAirports": [ { "code": "LYS", "name": "Lyon", "countryName": "France" }, { "code": "BCN", "name": "Barcelona", "countryName": "Spain" } ],
       "airlineName": "Transavia", "resources": [ { "kind": "Counter", "code": "21" }, { "kind": "Counter", "code": "22" }, { "kind": "Counter", "code": "23" } ]
+    },
+    {
+      "flightId": 1005, "flightType": "Departure", "designators": [ { "airlineCode": "TK", "flightNumber": "TK 2563", "airlineName": "Turkish Airlines" } ],
+      "status": "SCHEDULED", "scheduledTime": "2026-12-05T09:30:00+00:00", "scheduledTimeLocal": "10:30",
+      "terminalCode": "A", "routeAirportCode": "IST", "routeAirportName": "Istanbul", "routeCountryName": "Türkiye",
+      "airlineName": "Turkish Airlines", "resources": [ { "kind": "Counter", "code": "24" } ]
     }
   ]
 }

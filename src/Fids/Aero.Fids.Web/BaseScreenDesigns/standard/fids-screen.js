@@ -75,9 +75,10 @@
         return FidsClient.designatorAt(f, routeStep);
     }
 
+    // The flight number as received: it carries its own airline code part ("TK 2563"), so nothing is put in front of it.
+    // The airline code is for the logo (and the name when there is none).
     function flightNumberOf(f) {
-        var d = designatorOf(f);
-        return (d.airlineCode + ' ' + d.flightNumber).trim();
+        return String(designatorOf(f).flightNumber || '').trim();
     }
 
     function airlineOf(f) {
@@ -102,7 +103,15 @@
             var name = designatorOf(f).airlineName;
             return ltr(flightNumberOf(f)) + (name ? ' <span class="desk__airline-name">' + bdi(name) + '</span>' : '');
         },
-        logo: function (f) { return logoFor(f, designatorOf(f)); }
+        logo: function (f) { return logoFor(f, designatorOf(f)); },
+        // Flight lists: the flight cell. The number comes first so it stays where it is whether or not the airline has a logo; then the logo
+        // (size list, simply absent when the airline has none) and the airline name, which is cut with an ellipsis when it is too long.
+        flight: function (f) {
+            var d = designatorOf(f);
+            return '<div class="flight-cell"><span class="flight-cell__number">' + ltr(flightNumberOf(f)) + '</span>' +
+                logoImg(d.airlineCode, 'list', '', 'flight-cell__logo', true) +
+                '<span class="flight-cell__name">' + bdi(airlineOf(f)) + '</span></div>';
+        }
     };
 
     function shareHtml(f, part, tag, cls) {
@@ -282,7 +291,7 @@
             '<td class="c-time">' + ltr(f.scheduledTimeLocal) + '</td>' +
             '<td class="c-est' + (f.shownEstimatedTimeLocal ? ' c-est--shown' : '') + '">' + ltr(f.shownEstimatedTimeLocal || '') + '</td>' +
             placeHtml(f, 'td', 'c-place') +
-            shareHtml(f, 'number', 'td', 'c-flight') +
+            shareHtml(f, 'flight', 'td', 'c-flight') +
             '<td class="c-res">' + (res ? '<span class="chip">' + ltr(res) + '</span>' : '') + '</td>' +
             (dep ? '<td class="c-gate">' + ltr(gate) + '</td>' : '') +
             '<td class="c-remark remark--' + remark.tone + '">' + esc(remark.text) + '</td>' +
@@ -340,15 +349,31 @@
         if (label) el('foot').innerHTML += '<span class="screen-foot__page">' + esc(label) + '</span>';
     }
 
-    function logoImg(airline, size, purpose) {
+    // An airline's logo of one size. The image is simply removed when it does not exist (no empty box). On the counter, gate and belt
+    // screens a missing image of the screen's own size is tried once more as the lg logo, so a logo that showed
+    // before the sizes existed still shows; a failing lg removes the image.
+    function logoImg(airline, size, purpose, cls, noFallback) {
         if (!airline) return '';
-        var query = purpose ? '?purpose=' + encodeURIComponent(purpose) : '';
-        return '<img class="desk__logo" alt="" src="/images/airlines/' + encodeURIComponent(airline) + '/' + (size || 'lg') + query + '" onerror="this.remove()" />';
+        var url = function (s, p) { return FidsClient.airlineLogo(airline, s, p); };
+        var fallback = !noFallback && size && size !== 'lg' ? ' data-fallback="' + esc(url('lg')) + '"' : '';
+        return '<img class="' + (cls || 'desk__logo') + '" alt="" src="' + esc(url(size || 'lg', purpose)) + '"' + fallback +
+            ' onerror="var f=this.getAttribute(\'data-fallback\');if(f){this.removeAttribute(\'data-fallback\');this.src=f}else{this.remove()}" />';
+    }
+
+    // The logo size of this screen: its own size name, so each screen gets the picture made for it.
+    function screenLogoSize() {
+        switch (info.type) {
+            case 'Counter': return 'counter';
+            case 'Gate': return 'gate';
+            case 'ArrivalBelt': return 'arrival-belt';
+            case 'DepartureBelt': return 'departure-belt';
+            default: return 'lg';
+        }
     }
 
     // The logo of a designator. A counter data set may carry a logo of its own for the counter's counter class, a gate data set one for the
     // gate code (the operating airline's): logoText, a text shown instead of the image, or logoPurpose, the purpose an image is uploaded for
-    // (size counter or gate). Without either, and for every other screen, it is the airline's lg logo as before.
+    // (size counter or gate). Without either it is the logo of the screen's own size (counter, gate, arrival-belt or departure-belt), then lg.
     function logoFor(f, designator) {
         var operating = FidsClient.designators(f)[0];
         if (operating.airlineCode === designator.airlineCode) {
@@ -356,7 +381,7 @@
             if (text) return '<div class="desk__logo-text">' + bdi(text) + '</div>';
             if (f.logoPurpose) return logoImg(designator.airlineCode, info.type === 'Gate' ? 'gate' : 'counter', f.logoPurpose);
         }
-        return logoImg(designator.airlineCode);
+        return logoImg(designator.airlineCode, screenLogoSize());
     }
 
     function nextList(title, flights) {

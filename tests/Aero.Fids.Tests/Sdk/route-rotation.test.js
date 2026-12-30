@@ -145,7 +145,7 @@ function screen(type, items, extra = {}) {
 }
 
 const rowOf = (code, name, flightId, extra = {}) => Object.assign({
-    flightId, flightType: 'Departure', designators: [{ airlineCode: 'KL', flightNumber: String(flightId) }], status: 'SCHEDULED',
+    flightId, flightType: 'Departure', designators: [{ airlineCode: 'KL', flightNumber: 'KL ' + flightId }], status: 'SCHEDULED',
     scheduledTime: '2026-12-05T07:10:00+00:00', scheduledTimeLocal: '08:10', routeAirportCode: code, routeAirportName: name, resources: [],
 }, extra);
 
@@ -211,15 +211,15 @@ test('a new displayInfo starts the rotation again from the first airport with th
 
 const shared = (extra = {}) => Object.assign({
     designators: [
-        { airlineCode: 'KL', flightNumber: '1001', airlineName: 'KLM' },
-        { airlineCode: 'DL', flightNumber: '9431', airlineName: 'Delta Air Lines' },
+        { airlineCode: 'KL', flightNumber: 'KL 1001', airlineName: 'KLM' },
+        { airlineCode: 'DL', flightNumber: 'DL 9431', airlineName: 'Delta Air Lines' },
     ], airlineName: 'KLM', routeAirports: viaFlight.routeAirports,
 }, extra);
 
 test('designatorAt goes through the operating flight and its code shares and wraps around', () => {
     const { FidsClient } = load();
 
-    assert.deepStrictEqual([0, 1, 2, -1].map(step => FidsClient.designatorAt(shared(), step).flightNumber), ['1001', '9431', '1001', '9431']);
+    assert.deepStrictEqual([0, 1, 2, -1].map(step => FidsClient.designatorAt(shared(), step).flightNumber), ['KL 1001', 'DL 9431', 'KL 1001', 'DL 9431']);
     assert.strictEqual(FidsClient.designatorAt({ designators: [{ airlineCode: 'ZA', flightNumber: '1' }], airlineName: 'Zeta' }, 5).airlineName, 'Zeta');
     assert.strictEqual(FidsClient.designatorAt({ designators: [] }, 1).flightNumber, '');
 });
@@ -227,13 +227,13 @@ test('designatorAt goes through the operating flight and its code shares and wra
 test('a flight list shows one flight number at a time and changes it together with the airport', () => {
     const s = screen('DepartureFlightList', [rowOf('BCN', 'Barcelona', 2, shared()), rowOf('ZMB', 'Zeta North', 1)]);
 
-    assert.match(s.body.innerHTML, /data-share="number" data-flight="2"><bdi dir="ltr">KL 1001<\/bdi>/);
+    assert.match(s.body.innerHTML, /data-share="flight" data-flight="2"><div class="flight-cell"><span class="flight-cell__number"><bdi dir="ltr">KL 1001<\/bdi><\/span><img class="flight-cell__logo" alt="" src="\/images\/airlines\/KL\/list" [^>]*onerror="[^"]*" \/><span class="flight-cell__name"><bdi>KLM<\/bdi>/);
     assert.doesNotMatch(s.body.innerHTML, /DL 9431/);
     assert.match(s.body.innerHTML, /<bdi>Lyon<\/bdi>/);
 
     s.step(1);
-    assert.match(s.body.innerHTML, /<bdi dir="ltr">DL 9431<\/bdi>/);
-    assert.doesNotMatch(s.body.innerHTML, /KL 1001/);
+    assert.match(s.body.innerHTML, /<bdi dir="ltr">DL 9431<\/bdi><\/span><img class="flight-cell__logo" alt="" src="\/images\/airlines\/DL\/list"[^>]*\/><span class="flight-cell__name"><bdi>Delta Air Lines<\/bdi>/);
+    assert.doesNotMatch(s.body.innerHTML, /KL 1001|KLM/);
     assert.match(s.body.innerHTML, /<bdi>Barcelona<\/bdi>/);
     assert.match(s.body.innerHTML, /<bdi dir="ltr">KL 1<\/bdi>/);
 
@@ -241,20 +241,20 @@ test('a flight list shows one flight number at a time and changes it together wi
     assert.match(s.body.innerHTML, /<bdi dir="ltr">KL 1001<\/bdi>/);
 });
 
-for (const [type, extra, name] of [
-    ['Counter', { counterStatus: 'OPEN' }, 'data-share="airline" data-flight="2"><bdi>Delta Air Lines</bdi>'],
-    ['Gate', { gateCode: 'D5' }, 'data-share="title" data-flight="2"><bdi dir="ltr">DL 9431</bdi> <span class="desk__airline-name"><bdi>Delta Air Lines</bdi>'],
-    ['ArrivalBelt', { flightType: 'Arrival', beltStatus: 'OPEN' }, 'data-share="title" data-flight="2"><bdi dir="ltr">DL 9431</bdi>'],
+for (const [type, extra, size, name] of [
+    ['Counter', { counterStatus: 'OPEN' }, 'counter', 'data-share="airline" data-flight="2"><bdi>Delta Air Lines</bdi>'],
+    ['Gate', { gateCode: 'D5' }, 'gate', 'data-share="title" data-flight="2"><bdi dir="ltr">DL 9431</bdi> <span class="desk__airline-name"><bdi>Delta Air Lines</bdi>'],
+    ['ArrivalBelt', { flightType: 'Arrival', beltStatus: 'OPEN' }, 'arrival-belt', 'data-share="title" data-flight="2"><bdi dir="ltr">DL 9431</bdi>'],
 ]) {
     test(type + ' screen changes the number, the airline name and the logo together', () => {
         const s = screen(type, [rowOf('BCN', 'Barcelona', 2, shared(extra))]);
-        assert.match(s.body.innerHTML, /data-share="logo" data-flight="2"><img [^>]*\/airlines\/KL\/lg/);
+        assert.match(s.body.innerHTML, new RegExp('data-share="logo" data-flight="2"><img [^>]*/airlines/KL/' + size + '"'));
 
         s.step(1);
 
         assert.ok(s.body.innerHTML.includes(name), s.body.innerHTML);
-        assert.match(s.body.innerHTML, /\/airlines\/DL\/lg/);
-        assert.doesNotMatch(s.body.innerHTML, /\/airlines\/KL\/lg|KL 1001/);
+        assert.match(s.body.innerHTML, new RegExp('/airlines/DL/' + size + '"[^>]*data-fallback="/images/airlines/DL/lg"'));
+        assert.doesNotMatch(s.body.innerHTML, /\/airlines\/KL\/|KL 1001/);
     });
 }
 
@@ -274,17 +274,17 @@ test('the lists of later flights and a closed counter show code shares too', () 
 
 const openCounter = (extra = {}) => rowOf('LHR', 'London Heathrow', 3, { counterStatus: 'OPEN', counterCode: '11', ...extra });
 
-test('a counter without logoPurpose or logoText shows the airline lg logo as before', () => {
+test('a counter without logoPurpose or logoText shows the logo of the counter size, and lg when that does not exist', () => {
     const s = screen('Counter', [openCounter({ counterClassCode: 'BUSINESS' })]);
 
-    assert.match(s.body.innerHTML, /<img class="desk__logo" alt="" src="\/images\/airlines\/KL\/lg" onerror/);
+    assert.match(s.body.innerHTML, /<img class="desk__logo" alt="" src="\/images\/airlines\/KL\/counter" data-fallback="\/images\/airlines\/KL\/lg" onerror/);
     assert.doesNotMatch(s.body.innerHTML, /desk__logo-text|purpose=/);
 });
 
 test('a counter with logoPurpose asks for the counter size of that purpose', () => {
     const s = screen('Counter', [openCounter({ counterClassCode: 'BUSINESS', logoPurpose: 'BUSINESS' })]);
 
-    assert.match(s.body.innerHTML, /src="\/images\/airlines\/KL\/counter\?purpose=BUSINESS" onerror/);
+    assert.match(s.body.innerHTML, /src="\/images\/airlines\/KL\/counter\?purpose=BUSINESS" data-fallback="\/images\/airlines\/KL\/lg" onerror/);
 });
 
 test('a counter with a logo text shows it instead of the image, in the language of the screen when it has one', () => {
@@ -300,12 +300,12 @@ test('a counter with a logo text shows it instead of the image, in the language 
     assert.doesNotMatch(en.body.innerHTML, /<img/);
 });
 
-test('a code share keeps its own airline lg logo; the counter logo is the operating airline\'s', () => {
+test('a code share keeps its own airline logo of the screen size; the counter logo is the operating airline\'s', () => {
     const s = screen('Counter', [openCounter(shared({ logoPurpose: 'BUSINESS', logoText: 'Business Class Counter' }))]);
 
     assert.match(s.body.innerHTML, /data-share="logo" data-flight="3"><div class="desk__logo-text"><bdi>Business Class Counter<\/bdi>/);
     s.step(1);
-    assert.match(s.body.innerHTML, /data-share="logo" data-flight="3"><img class="desk__logo" alt="" src="\/images\/airlines\/DL\/lg"/);
+    assert.match(s.body.innerHTML, /data-share="logo" data-flight="3"><img class="desk__logo" alt="" src="\/images\/airlines\/DL\/counter" data-fallback="\/images\/airlines\/DL\/lg"/);
     s.step(1);
     assert.match(s.body.innerHTML, /desk__logo-text/);
 });
@@ -326,7 +326,7 @@ test('a gate with logoPurpose asks for the gate size of that purpose and a gate 
     const text = screen('Gate', [rowOf('LHR', 'London Heathrow', 3, { gateCode: 'D5', logoPurpose: 'D5', logoText: 'Pier D', logoTexts: { tr: 'D İskelesi' } })], { language: 'tr' });
     const none = screen('Gate', [rowOf('LHR', 'London Heathrow', 3, { gateCode: 'D5' })]);
 
-    assert.match(image.body.innerHTML, /src="\/images\/airlines\/KL\/gate\?purpose=D5" onerror/);
+    assert.match(image.body.innerHTML, /src="\/images\/airlines\/KL\/gate\?purpose=D5" data-fallback="\/images\/airlines\/KL\/lg" onerror/);
     assert.match(text.body.innerHTML, /<div class="desk__logo-text"><bdi>D İskelesi<\/bdi><\/div>/);
-    assert.match(none.body.innerHTML, /src="\/images\/airlines\/KL\/lg"/);
+    assert.match(none.body.innerHTML, /src="\/images\/airlines\/KL\/gate" data-fallback="\/images\/airlines\/KL\/lg"/);
 });

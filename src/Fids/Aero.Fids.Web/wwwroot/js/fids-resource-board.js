@@ -3,9 +3,10 @@
 // status, and applies the FieldMapping rule — these pages just format the ResourceOverviewItem[]
 // they're sent. No grouping, filtering, or status interpretation happens here.
 window.FidsResourceBoard = (function () {
+    // The flight numbers as received: each carries its own airline code part ("TK 2563"), so no airline code is put in front.
     function fmtDesignators(designators) {
         if (!designators || designators.length === 0) return '—';
-        return designators.map(function (d) { return d.airlineCode + d.flightNumber; }).join(' / ');
+        return designators.map(function (d) { return d.flightNumber; }).join(' / ');
     }
 
     // The client is a dumb renderer — the FIDS server already converted this to the airport's own

@@ -55,6 +55,7 @@
              Dense="true" Hover="true" Striped="true" Elevation="1" RowsPerPage="@Aero.Shared.Contracts.GridDefaults.RowsPerPage">
     <Columns>
         <PropertyColumn Property="x => x.Direction" Title="Direction" />
+        <PropertyColumn Property="x => x.AirlineCode" Title="Airline code" />
         <PropertyColumn Property="x => x.Flight" Title="Flight" />
         <PropertyColumn Property="x => x.CodeShares" Title="Code shares" />
         <PropertyColumn Property="x => x.Airline" Title="Airline" />
@@ -92,46 +93,11 @@
             .. Store.GetAll(Tenant.TenantId)
                 .Where(f => string.IsNullOrEmpty(_direction) || f.FlightType == _direction)
                 .Where(f => string.IsNullOrEmpty(_status) || f.Status == _status)
-                .Where(f => string.IsNullOrWhiteSpace(_flightNumber) || f.Designators.Any(d =>
-                    $"{d.AirlineCode}{d.FlightNumber}".Contains(_flightNumber.Trim().Replace(" ", ""), StringComparison.OrdinalIgnoreCase)
-                    || d.FlightNumber.Contains(_flightNumber.Trim(), StringComparison.OrdinalIgnoreCase)))
-                .Where(f => string.IsNullOrWhiteSpace(_airline) || f.Designators.Any(d =>
-                    d.AirlineCode.Contains(_airline.Trim(), StringComparison.OrdinalIgnoreCase)
-                    || d.AirlineName?.Contains(_airline.Trim(), StringComparison.OrdinalIgnoreCase) == true))
+                .Where(f => FlightRow.MatchesFlightNumber(f, _flightNumber))
+                .Where(f => FlightRow.MatchesAirline(f, _airline))
                 .Select(f => FlightRow.From(f, zone)),
         ];
     }
 
-    private bool Matches(FlightRow row) =>
-        string.IsNullOrWhiteSpace(_search) || row.Text.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase);
-
-    private sealed record FlightRow(
-        string Direction, string Flight, string CodeShares, string Airline, string Route, string Status,
-        string Scheduled, string Estimated, string Terminal, string Resources, string CounterClasses)
-    {
-        // The status of the flight is the one the status mapping gives, the one the screens show.
-        public string Text => string.Join(' ', Direction, Flight, CodeShares, Airline, Route, Status, Scheduled, Estimated, Terminal, Resources, CounterClasses);
-
-        public static FlightRow From(FidsFlight f, string zone)
-        {
-            var main = f.Designators.Count > 0 ? f.Designators[0] : null;
-            var route = f.RouteAirports is { Count: > 0 } airports
-                ? string.Join(" → ", airports.Select(a => a.Name is null ? a.Code : $"{a.Code} {a.Name}"))
-                : f.RouteAirportName is null ? f.RouteAirportCode : $"{f.RouteAirportCode} {f.RouteAirportName}";
-            return new(
-                f.FlightType,
-                main is null ? "" : $"{main.AirlineCode}{main.FlightNumber}",
-                string.Join(", ", f.Designators.Skip(1).Select(d => $"{d.AirlineCode}{d.FlightNumber}")),
-                f.AirlineName ?? main?.AirlineCode ?? "",
-                route,
-                f.Status,
-                TenantLocalTime.FormatDateTime(f.ScheduledTime, zone),
-                f.EstimatedTime is { } estimated ? TenantLocalTime.FormatDateTime(estimated, zone) : "",
-                f.TerminalCode ?? "",
-                string.Join(", ", f.Resources.Select(r => r.Code)),
-                // Counters with their class, e.g. "11 Business, 12 Normal"; a code the list does not know is shown as sent.
-                string.Join(", ", f.Resources.Where(r => r.Kind == ResourceKinds.Counter && r.CounterClassCode is not null)
-                    .Select(r => $"{r.Code} {r.CounterClassDescription ?? r.CounterClassCode}")));
-        }
-    }
+    private bool Matches(FlightRow row) => row.MatchesSearch(_search);
 }
