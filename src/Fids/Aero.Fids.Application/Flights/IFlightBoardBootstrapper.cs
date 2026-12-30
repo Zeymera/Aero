@@ -5,6 +5,9 @@ namespace Aero.Fids.Application.Flights;
 
 public interface IFlightBoardBootstrapper
 {
+    /// <summary>True while a start-up load or a reload of the tenant is running (the scheduled reload then waits for its next tick).</summary>
+    bool IsBusy(string tenantId);
+
     Task EnsureBootstrappedAsync(string tenantId, string flightType, CancellationToken ct);
 
     /// <summary>

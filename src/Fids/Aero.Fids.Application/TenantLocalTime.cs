@@ -28,6 +28,10 @@ public static class TenantLocalTime
     public static DateOnly DateOf(DateTimeOffset utc, string tenantTimeZoneId) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(utc, Resolve(tenantTimeZoneId)).DateTime);
 
+    /// <summary>The wall-clock date and time at the tenant, for an instant. An unknown time zone falls back to UTC.</summary>
+    public static DateTime LocalNow(DateTimeOffset utc, string tenantTimeZoneId) =>
+        TimeZoneInfo.ConvertTime(utc, Resolve(tenantTimeZoneId)).DateTime;
+
     private static TimeZoneInfo Resolve(string tenantTimeZoneId)
     {
         try

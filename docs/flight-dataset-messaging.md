@@ -216,7 +216,7 @@ When requests are sent:
 
 | Who | When |
 |---|---|
-| FIDS | when the service starts (per active tenant: flights A, flights D, metadata); when the first screen of a tenant needs a board; when someone presses "Request flight data" on Display clients |
+| FIDS | when the service starts (per active tenant: flights A, flights D, metadata); when the first screen of a tenant needs a board; when someone presses "Request flight data" on Display clients; once a day at the per-airport daily reload time (setting `Display.DailyReloadTime`, `HH:mm` airport local time, default 00:10; Settings page), flights and metadata like the button with "Also reload metadata", once per local date, retried every 5 minutes on failure (the start-up load of that date counts, so a restart after the time does not reload again) |
 | Scanner | when the data exchange service starts (per tenant with the FLIGHT interface); the existing retry every 30 seconds if a request failed. No periodic re-sync. No button in the first release |
 
 What the consumer does with a reply:

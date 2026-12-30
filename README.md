@@ -59,7 +59,7 @@ set `FlightApi__BaseAddress` to the gateway's address, and point the gateway at 
 The `/flight` route has its own rate limit (`RateLimit:Internal:PermitLimit`, per minute and client address, because the
 web hosts call for all their users), a 10 MB body limit and a 2 minute activity timeout.
 
-`fids-service` does not call the Flight API over HTTP. At start-up and on the "Request flight data" button of Display clients it sends a dataset request over RabbitMQ (`aeroflight.dataset-requests`) and reads the gzip reply from `aerofids.dataset-replies`; see `docs/flight-dataset-messaging.md`. `scanner-data-exchange` does the same with `aeroscanner.dataset-replies`. Neither has a client secret: the Flight API has no client-token endpoint any more.
+`fids-service` does not call the Flight API over HTTP. At start-up, on the "Request flight data" button of Display clients, and once a day at the airport's daily reload time (Settings page, default 00:10 local time, flights and metadata) it sends a dataset request over RabbitMQ (`aeroflight.dataset-requests`) and reads the gzip reply from `aerofids.dataset-replies`; see `docs/flight-dataset-messaging.md`. `scanner-data-exchange` does the same with `aeroscanner.dataset-replies`. Neither has a client secret: the Flight API has no client-token endpoint any more.
 
 Flights can be exported to CSV, printed as a day sheet and created from a CSV file; see `docs/flight-csv-import-export.md`.
 

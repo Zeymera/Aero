@@ -3,9 +3,20 @@ using Aero.Fids.Application.ReferenceData;
 
 namespace Aero.Fids.Web.Boards;
 
-/// <summary>Requests a tenant's boards, or some of its reference data lists, from Flight and sends the result to its connected screens.</summary>
-internal sealed class BoardReloader(IFlightBoardBootstrapper bootstrapper, BoardPublisher publisher, IReferenceDataStore referenceData)
+/// <summary>The flights reload of <see cref="BoardReloader"/>, as the daily reload service uses it.</summary>
+internal interface IBoardReloader
 {
+    Task<BoardReloadResult> ReloadAsync(string tenantId, bool reloadMetadata, CancellationToken ct);
+
+    /// <summary>True while a start-up load or a reload of the tenant is running.</summary>
+    bool IsBusy(string tenantId);
+}
+
+/// <summary>Requests a tenant's boards, or some of its reference data lists, from Flight and sends the result to its connected screens.</summary>
+internal sealed class BoardReloader(IFlightBoardBootstrapper bootstrapper, BoardPublisher publisher, IReferenceDataStore referenceData) : IBoardReloader
+{
+    public bool IsBusy(string tenantId) => bootstrapper.IsBusy(tenantId);
+
     public async Task<BoardReloadResult> ReloadAsync(string tenantId, bool reloadMetadata, CancellationToken ct)
     {
         var result = await bootstrapper.ReloadAsync(tenantId, reloadMetadata, ct);

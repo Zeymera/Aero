@@ -163,7 +163,30 @@
     <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveBoardRemovalAsync" Disabled="_savingRemoval">Save</MudButton>
 </MudPaper>
 
+<MudPaper Class="pa-4 mb-4" Style="max-width:720px">
+    <MudText Typo="Typo.h6" Class="mb-1">Daily reload of flights and metadata</MudText>
+    <MudText Typo="Typo.body2" Class="mb-3">
+        Aero Flight is asked for all flights and metadata once a day at this time, airport local time. Live updates continue in between.
+        A new time applies at the next minute, without restarting. Empty means @DailyReload.DefaultText.
+    </MudText>
+
+    @if (_reloadError is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-3">@_reloadError</MudAlert>
+    }
+
+    <MudTextField T="string" @bind-Value="_dailyReloadTime" Label="Daily reload time (HH:mm)"
+                  HelperText="@($"Airport local time, default {DailyReload.DefaultText}")"
+                  Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" Style="max-width:280px" />
+
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveDailyReloadAsync" Disabled="_savingReload">Save</MudButton>
+</MudPaper>
+
 @code {
+    private string _dailyReloadTime = DailyReload.DefaultText;
+    private string? _reloadError;
+    private bool _savingReload;
+
     private int _arrivalRemoval = BoardRemoval.DefaultArrivalMinutes;
     private int _departureRemoval = BoardRemoval.DefaultDepartureMinutes;
     private string? _removalError;
@@ -213,6 +236,27 @@
         var removal = await SettingsService.GetBoardRemovalAsync(CancellationToken.None);
         _arrivalRemoval = removal.Arrival;
         _departureRemoval = removal.Departure;
+        _dailyReloadTime = DailyReload.Format(await SettingsService.GetDailyReloadTimeAsync(CancellationToken.None));
+    }
+
+    private async Task SaveDailyReloadAsync()
+    {
+        _savingReload = true;
+        _reloadError = null;
+        try
+        {
+            await SettingsService.SetDailyReloadTimeAsync(_dailyReloadTime, CancellationToken.None);
+            _dailyReloadTime = DailyReload.Format(await SettingsService.GetDailyReloadTimeAsync(CancellationToken.None));
+            Snackbar.Add("Daily reload time saved.", Severity.Success);
+        }
+        catch (FidsValidationException ex)
+        {
+            _reloadError = ex.Message;
+        }
+        finally
+        {
+            _savingReload = false;
+        }
     }
 
     private async Task SaveBoardRemovalAsync()

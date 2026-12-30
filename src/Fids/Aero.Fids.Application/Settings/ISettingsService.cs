@@ -35,6 +35,12 @@ public interface ISettingsService
     /// </summary>
     Task SetBoardRemovalAsync(BoardRemovalMinutes minutes, CancellationToken ct);
 
+    /// <summary>The time of day (airport local time) at which Aero Flight is asked for all flights and metadata once a day. 00:10 when not set.</summary>
+    Task<TimeOnly> GetDailyReloadTimeAsync(CancellationToken ct);
+
+    /// <summary>Saves the time (HH:mm). Empty saves the default 00:10; anything else that is not a time is rejected. The next tick of the daily reload uses it.</summary>
+    Task SetDailyReloadTimeAsync(string? time, CancellationToken ct);
+
     Task<LanguageRotation> GetLanguageRotationAsync(CancellationToken ct);
 
     /// <summary>

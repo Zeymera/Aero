@@ -7,8 +7,8 @@ namespace Aero.Fids.Web.BackgroundServices;
 
 /// <summary>
 /// Requests the reference data of tenants that have flights but no reference data yet (Flight did not answer when the service started), and
-/// redraws their boards once it arrives. There is no periodic reload: the data is requested at start-up and by the "Request flight data"
-/// button, and the Flight metadata change messages keep it current.
+/// redraws their boards once it arrives. It is not the periodic reload: the data is requested at start-up, by the "Request flight data"
+/// button and once a day by <see cref="DailyReloadService"/> (flights and metadata), and the Flight metadata change messages keep it current.
 /// </summary>
 internal sealed class ReferenceDataRefreshService(
     IReferenceDataStore referenceData, IFlightBoardStore flights, BoardPublisher publisher, TimeProvider clock,

@@ -13,6 +13,13 @@ internal sealed partial class FidsSettingSeeder(FidsDbContext db, ITenantContext
 {
     public async Task SeedAsync(CancellationToken ct)
     {
+        // The daily reload time is added only when its row is missing: an admin's value is never overwritten.
+        if (!await db.FidsSettingSet.AnyAsync(s => s.Key == FidsSettingKeys.DailyReloadTime, ct))
+        {
+            db.FidsSettingSet.Add(FidsSetting.Create(FidsSettingKeys.DailyReloadTime, DailyReload.DefaultText));
+            await db.SaveChangesAsync(ct);
+        }
+
         var timeZone = tenant.GetSettingValue(TenantInterfaceSettingConst.FidsTimeZoneKey);
         if (string.IsNullOrWhiteSpace(timeZone))
         {

@@ -23,6 +23,9 @@ public static class FidsSettingKeys
     // Minutes after its actual take-off time a departure leaves the boards (BoardRemoval). 30 when not set.
     public const string DepartureRemovalMinutes = "Display.DepartureRemovalMinutes";
 
+    // Time of day (HH:mm, airport local time) at which FIDS asks Aero Flight once a day for all flights and metadata (DailyReload). 00:10 when not set or invalid.
+    public const string DailyReloadTime = "Display.DailyReloadTime";
+
     // JSON array of the built-in languages and texts ("ar", "ar/COL_TIME") already seeded, so a seeding run never brings
     // back what an admin removed.
     public const string SeededTexts = "Display.SeededTexts";

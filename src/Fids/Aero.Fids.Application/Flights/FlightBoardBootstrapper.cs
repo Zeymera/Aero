@@ -31,6 +31,11 @@ public sealed class FlightBoardBootstrapper(
 
     private readonly ConcurrentDictionary<string, Lazy<Task<BoardReloadResult>>> _reloads = new(StringComparer.OrdinalIgnoreCase);
 
+    public bool IsBusy(string tenantId) =>
+        _reloads.ContainsKey(tenantId)
+        || _bootstraps.Any(b => string.Equals(b.Key.TenantId, tenantId, StringComparison.OrdinalIgnoreCase)
+            && b.Value is { IsValueCreated: true } lazy && !lazy.Value.IsCompleted);
+
     public Task<BoardReloadResult> ReloadAsync(string tenantId, CancellationToken ct) => ReloadAsync(tenantId, true, ct);
 
     // Clicks while a reload of the tenant is running share it (and its choice about the metadata).

@@ -9,7 +9,7 @@ namespace Aero.Fids.Application.Settings;
 
 public sealed class SettingsService(
     IFidsDbContext db, ITenantTimeZones timeZones, ITenantContext tenant, IScreenLanguageRegistry languages,
-    ITenantBoardRemoval? boardRemoval = null) : ISettingsService
+    ITenantBoardRemoval? boardRemoval = null, ITenantDailyReload? dailyReload = null) : ISettingsService
 {
     public async Task<BoardRemovalMinutes> GetBoardRemovalAsync(CancellationToken ct) => new(
         BoardRemoval.Parse(await ValueAsync(FidsSettingKeys.ArrivalRemovalMinutes, ct), BoardRemoval.DefaultArrivalMinutes),
@@ -26,6 +26,21 @@ public sealed class SettingsService(
         await SaveSettingAsync(FidsSettingKeys.DepartureRemovalMinutes, minutes.Departure.ToString(System.Globalization.CultureInfo.InvariantCulture), ct);
         await db.SaveChangesAsync(ct);
         boardRemoval?.Set(tenant.TenantId, minutes);
+    }
+
+    public async Task<TimeOnly> GetDailyReloadTimeAsync(CancellationToken ct) =>
+        DailyReload.Parse(await ValueAsync(FidsSettingKeys.DailyReloadTime, ct));
+
+    public async Task SetDailyReloadTimeAsync(string? time, CancellationToken ct)
+    {
+        // Empty means the default, never "off".
+        var parsed = DailyReload.Default;
+        if (!string.IsNullOrWhiteSpace(time) && !DailyReload.TryParse(time, out parsed))
+            throw new FidsValidationException($"'{time}' is not a time of day. Use HH:mm, such as {DailyReload.DefaultText}.");
+
+        await SaveSettingAsync(FidsSettingKeys.DailyReloadTime, DailyReload.Format(parsed), ct);
+        await db.SaveChangesAsync(ct);
+        dailyReload?.Set(tenant.TenantId, parsed);
     }
 
     private async Task SaveSettingAsync(string key, string value, CancellationToken ct)
