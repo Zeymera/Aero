@@ -19,6 +19,16 @@ public static class CounterTextTranslations
     /// <summary>The Turkish wording of each changed text. Placeholders would stay exactly as in English; these texts have none.</summary>
     public static readonly IReadOnlyDictionary<string, string> TurkishTexts = new Dictionary<string, string>
     {
+        [RemarkCodes.CounterOpen] = "Kontuar açık",
+        ["TITLE_COUNTER"] = "Kontuar",
+        ["COL_COUNTER"] = "Kontuar",
+        ["FOOT_DEPARTURES"] = "Lütfen pasaportunuzu ve biniş kartınızı hazır bulundurun. Kontuar, kalkıştan 60 dakika önce kapanır.",
+        ["BELT_FOOT_DEPARTURE"] = "Bagaj yalnızca kontuarda kabul edilir.",
+    };
+
+    // The Turkish wording an earlier version of this step wrote (with the other counter word): a row that still has it is replaced.
+    private static readonly Dictionary<string, string> _earlierTurkish = new()
+    {
         [RemarkCodes.CounterOpen] = "Gişe açık",
         ["TITLE_COUNTER"] = "Gişe",
         ["COL_COUNTER"] = "Gişe",
@@ -33,15 +43,33 @@ public static class CounterTextTranslations
         ["BELT_FOOT_DEPARTURE"] = "تُقبل الأمتعة عند تسجيل السفر فقط.",
     };
 
-    /// <summary>The number of rows added or replaced.</summary>
-    public static async Task<int> MigrateAsync(IFidsDbContext db, CancellationToken ct)
+    /// <summary>What a run did: the Arabic defaults replaced, the Turkish rows added and replaced, and the codes of the Turkish languages found.</summary>
+    public sealed record Result(int ArabicReplaced, int TurkishAdded, int TurkishReplaced, IReadOnlyList<string> TurkishCodes)
     {
-        var changed = await ArabicAsync(db, ct);
-        if (await db.ScreenLanguageSet.AnyAsync(l => l.Code == Turkish, ct))
-            changed += await TurkishAsync(db, ct);
-        if (changed > 0)
+        public int Total => ArabicReplaced + TurkishAdded + TurkishReplaced;
+    }
+
+    /// <summary>A language is Turkish when its code is tr or starts with tr- (codes are stored in lower case), or its name says so.</summary>
+    public static bool IsTurkish(ScreenLanguage language) =>
+        language.Code == Turkish || language.Code.StartsWith(Turkish + "-", StringComparison.Ordinal)
+        || language.Name.StartsWith("turk", StringComparison.OrdinalIgnoreCase) || language.Name.StartsWith("türk", StringComparison.OrdinalIgnoreCase);
+
+    public static async Task<Result> MigrateAsync(IFidsDbContext db, CancellationToken ct)
+    {
+        var arabic = await ArabicAsync(db, ct);
+        var codes = (await db.ScreenLanguageSet.ToListAsync(ct)).Where(IsTurkish).Select(l => l.Code).Order(StringComparer.Ordinal).ToList();
+        int added = 0, replaced = 0;
+        foreach (var code in codes)
+        {
+            var (a, r) = await TurkishAsync(db, code, ct);
+            added += a;
+            replaced += r;
+        }
+
+        var result = new Result(arabic, added, replaced, codes);
+        if (result.Total > 0)
             await db.SaveChangesAsync(ct);
-        return changed;
+        return result;
     }
 
     private static async Task<int> ArabicAsync(IFidsDbContext db, CancellationToken ct)
@@ -58,35 +86,39 @@ public static class CounterTextTranslations
         return changed;
     }
 
-    private static async Task<int> TurkishAsync(IFidsDbContext db, CancellationToken ct)
+    private static async Task<(int Added, int Replaced)> TurkishAsync(IFidsDbContext db, string code, CancellationToken ct)
     {
         var keys = TurkishTexts.Keys.ToList();
-        var rows = (await db.ScreenTranslationSet.Where(t => t.LanguageCode == Turkish && keys.Contains(t.Key)).ToListAsync(ct))
+        var rows = (await db.ScreenTranslationSet.Where(t => t.LanguageCode == code && keys.Contains(t.Key)).ToListAsync(ct))
             .ToDictionary(t => t.Key);
         var english = ScreenTexts.All.ToDictionary(t => t.Key, t => t.Default);
 
-        var changed = 0;
+        int added = 0, replaced = 0;
         foreach (var (key, text) in TurkishTexts)
         {
             if (!rows.TryGetValue(key, out var row))
             {
-                db.ScreenTranslationSet.Add(ScreenTranslation.Create(Turkish, key, text));
-                changed++;
+                db.ScreenTranslationSet.Add(ScreenTranslation.Create(code, key, text));
+                added++;
             }
-            else if (row.Text != text && IsFormerWording(row.Text, english[key]))
+            else if (row.Text != text && IsFormerWording(key, row.Text, english[key]))
             {
                 row.Update(text, row.IsHidden);
-                changed++;
+                replaced++;
             }
         }
-        return changed;
+        return (added, replaced);
     }
 
-    // Still a former wording: it names the former word in any spelling, or it is just the English text (never translated).
-    private static bool IsFormerWording(string text, string english) =>
+    // Still a former wording: empty, just the English text (never translated), the former word in any spelling, the word for registration,
+    // or what an earlier version of this step wrote. Anything else was written by the admin.
+    private static bool IsFormerWording(string key, string text, string english) =>
         string.IsNullOrWhiteSpace(text)
         || text.Equals(english, StringComparison.OrdinalIgnoreCase)
         || text.Contains(_former, StringComparison.OrdinalIgnoreCase)
         || text.Contains(_former.Replace("-", string.Empty), StringComparison.OrdinalIgnoreCase)
-        || text.Contains(_former.Replace("-", " "), StringComparison.OrdinalIgnoreCase);
+        || text.Contains(_former.Replace("-", " "), StringComparison.OrdinalIgnoreCase)
+        || text.Contains("kayıt", StringComparison.OrdinalIgnoreCase)
+        || text.Contains("kayit", StringComparison.OrdinalIgnoreCase)
+        || text == _earlierTurkish[key];
 }

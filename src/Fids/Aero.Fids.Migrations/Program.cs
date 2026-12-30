@@ -74,8 +74,13 @@ foreach (var tenant in tenants)
 
     await services.GetRequiredService<FidsIdentitySeeder>().SeedAsync(ct);
     // The data stored under the former counter class names moves first, so the seeders do not add the new rows next to the old ones.
-    await CounterClassRename.MigrateAsync(db, ct);
-    await CounterTextTranslations.MigrateAsync(db, ct);
+    var renamed = await CounterClassRename.MigrateAsync(db, ct);
+    logger.LogInformation("Tenant {TenantId}: moved {Count} row(s) from the former counter class names (field mappings, screen texts, seeded markers).", tenant.Id, renamed);
+    var counterTexts = await CounterTextTranslations.MigrateAsync(db, ct);
+    logger.LogInformation(
+        "Tenant {TenantId}: counter texts: {ArabicReplaced} Arabic replaced, {TurkishAdded} Turkish added, {TurkishReplaced} Turkish replaced; Turkish language code(s) found: {TurkishCodes}.",
+        tenant.Id, counterTexts.ArabicReplaced, counterTexts.TurkishAdded, counterTexts.TurkishReplaced,
+        counterTexts.TurkishCodes.Count == 0 ? "none" : string.Join(", ", counterTexts.TurkishCodes));
     await services.GetRequiredService<FieldMappingSeeder>().SeedAsync(ct);
     await services.GetRequiredService<StatusMappingSeeder>().SeedAsync(ct);
     await services.GetRequiredService<FlightTypeMappingSeeder>().SeedAsync(ct);

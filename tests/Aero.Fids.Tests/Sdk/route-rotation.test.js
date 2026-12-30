@@ -288,14 +288,14 @@ test('a counter with logoPurpose asks for the counter size of that purpose', () 
 });
 
 test('a counter with a logo text shows it instead of the image, in the language of the screen when it has one', () => {
-    const item = openCounter({ logoPurpose: 'BUSINESS', logoText: 'Business Class Counter', logoTexts: { tr: 'Business Sınıfı Gişe' } });
+    const item = openCounter({ logoPurpose: 'BUSINESS', logoText: 'Business Class Counter', logoTexts: { tr: 'Business Sınıfı Kontuar' } });
 
     const en = screen('Counter', [item]);
     const tr = screen('Counter', [item], { language: 'tr' });
     const nl = screen('Counter', [item], { language: 'nl' });
 
     assert.match(en.body.innerHTML, /<div class="desk__logo-text"><bdi>Business Class Counter<\/bdi><\/div>/);
-    assert.match(tr.body.innerHTML, /<div class="desk__logo-text"><bdi>Business Sınıfı Gişe<\/bdi><\/div>/);
+    assert.match(tr.body.innerHTML, /<div class="desk__logo-text"><bdi>Business Sınıfı Kontuar<\/bdi><\/div>/);
     assert.match(nl.body.innerHTML, /<bdi>Business Class Counter<\/bdi>/, 'a language without a text gets the default');
     assert.doesNotMatch(en.body.innerHTML, /<img/);
 });

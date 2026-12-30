@@ -170,7 +170,7 @@ public class AirlineLogoPurposeTests
         var s = new Setup();
         await s.AddLanguagesAsync(_tenantA, "en", "tr");
 
-        var saved = await s.Service().SaveTextAsync("KLM", "counter", "business", " Business Class Counter ", new Dictionary<string, string> { ["tr"] = "Business Sınıfı Gişe" }, "admin", Ct);
+        var saved = await s.Service().SaveTextAsync("KLM", "counter", "business", " Business Class Counter ", new Dictionary<string, string> { ["tr"] = "Business Sınıfı Kontuar" }, "admin", Ct);
 
         Assert.False(saved.Replaced);
         await using var db = s.Factory.Create(InMemoryTenantFactory.ConnectionStringOf(_tenantA));
@@ -178,10 +178,10 @@ public class AirlineLogoPurposeTests
         Assert.Equal((AirlineLogoKind.Text, "BUSINESS", "Business Class Counter"), (row.Kind, row.Purpose, row.DefaultText));
         Assert.Equal(("", 0, 0, ""), (row.ContentType, row.Width, row.Height, row.Checksum));
         Assert.Empty(row.ImageData);
-        Assert.Equal("Business Sınıfı Gişe", Assert.Single(row.Texts).Text);
+        Assert.Equal("Business Sınıfı Kontuar", Assert.Single(row.Texts).Text);
         var listed = Assert.Single(await s.Service().ListAsync(Ct));
         Assert.Equal(("text", "Business Class Counter"), (listed.Kind, listed.DefaultText));
-        Assert.Equal("Business Sınıfı Gişe", listed.Texts!["tr"]);
+        Assert.Equal("Business Sınıfı Kontuar", listed.Texts!["tr"]);
     }
 
     [Fact]
@@ -439,7 +439,7 @@ public class AirlineLogoPurposeTests
     {
         var s = new Setup();
         await s.AddLanguagesAsync(_tenantA, "en", "tr");
-        await s.Service().SaveTextAsync("ZA", "counter", "BUSINESS", "Business Class Counter", new Dictionary<string, string> { ["tr"] = "Business Sınıfı Gişe" }, "a", Ct);
+        await s.Service().SaveTextAsync("ZA", "counter", "BUSINESS", "Business Class Counter", new Dictionary<string, string> { ["tr"] = "Business Sınıfı Kontuar" }, "a", Ct);
         await s.Service().UploadAsync("ZA", "counter", "FIRST", Png(10, 10), "a", Ct);
         var logos = await s.Directory.GetAsync(_tenantA, Ct);
 
@@ -448,7 +448,7 @@ public class AirlineLogoPurposeTests
 
         Assert.Equal("BUSINESS", business.LogoPurpose);
         Assert.Equal("Business Class Counter", business.LogoText);
-        Assert.Equal("Business Sınıfı Gişe", business.LogoTexts!["tr"]);
+        Assert.Equal("Business Sınıfı Kontuar", business.LogoTexts!["tr"]);
         // An image entry for the class: the purpose, no text.
         Assert.Equal(("FIRST", null, null), (first.LogoPurpose, first.LogoText, first.LogoTexts));
     }

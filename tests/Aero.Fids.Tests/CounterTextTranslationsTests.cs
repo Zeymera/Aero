@@ -11,12 +11,12 @@ public class CounterTextTranslationsTests
     private static readonly CancellationToken _ct = TestContext.Current.CancellationToken;
     private static readonly string _former = string.Concat("Check", "-in");
 
-    private static async Task<IFidsDbContext> DatabaseAsync(bool turkish = true)
+    private static async Task<IFidsDbContext> DatabaseAsync(bool turkish = true, string turkishCode = "tr")
     {
         var db = new InMemoryFidsFactory().Create(InMemoryFidsFactory.ConnectionString);
         db.ScreenLanguageSet.Add(ScreenLanguage.Create("ar", "العربية", true));
         if (turkish)
-            db.ScreenLanguageSet.Add(ScreenLanguage.Create("tr", "Türkçe", false));
+            db.ScreenLanguageSet.Add(ScreenLanguage.Create(turkishCode, "Türkçe", false));
         await db.SaveChangesAsync(_ct);
         return db;
     }
@@ -33,10 +33,10 @@ public class CounterTextTranslationsTests
 
         var rows = await RowsAsync(db, "tr");
         Assert.Equal(CounterTextTranslations.TurkishTexts.Count, rows.Count);
-        Assert.Equal("Gişe açık", rows["COUNTER_OPEN"].Text);
-        Assert.Equal("Gişe", rows["TITLE_COUNTER"].Text);
-        Assert.Equal("Bagaj yalnızca gişede kabul edilir.", rows["BELT_FOOT_DEPARTURE"].Text);
-        Assert.Contains("Gişe, kalkıştan 60 dakika önce kapanır.", rows["FOOT_DEPARTURES"].Text);
+        Assert.Equal("Kontuar açık", rows["COUNTER_OPEN"].Text);
+        Assert.Equal("Kontuar", rows["TITLE_COUNTER"].Text);
+        Assert.Equal("Bagaj yalnızca kontuarda kabul edilir.", rows["BELT_FOOT_DEPARTURE"].Text);
+        Assert.Contains("Kontuar, kalkıştan 60 dakika önce kapanır.", rows["FOOT_DEPARTURES"].Text);
     }
 
     [Fact]
@@ -45,17 +45,17 @@ public class CounterTextTranslationsTests
         using var db = await DatabaseAsync();
         db.ScreenTranslationSet.Add(ScreenTranslation.Create("tr", "TITLE_COUNTER", _former));
         db.ScreenTranslationSet.Add(ScreenTranslation.Create("tr", "COL_COUNTER", _former.Replace("-", string.Empty).ToUpperInvariant()));
-        db.ScreenTranslationSet.Add(ScreenTranslation.Create("tr", "BELT_FOOT_DEPARTURE", "Bagaj yalnızca check in gişesinde kabul edilir.", isHidden: true));
+        db.ScreenTranslationSet.Add(ScreenTranslation.Create("tr", "BELT_FOOT_DEPARTURE", "Bagaj yalnızca check in kontuarında kabul edilir.", isHidden: true));
         db.ScreenTranslationSet.Add(ScreenTranslation.Create("tr", "COUNTER_OPEN", "Counter open"));
         await db.SaveChangesAsync(_ct);
 
         await CounterTextTranslations.MigrateAsync(db, _ct);
 
         var rows = await RowsAsync(db, "tr");
-        Assert.Equal("Gişe", rows["TITLE_COUNTER"].Text);
-        Assert.Equal("Gişe", rows["COL_COUNTER"].Text);
-        Assert.Equal("Gişe açık", rows["COUNTER_OPEN"].Text);
-        Assert.Equal(("Bagaj yalnızca gişede kabul edilir.", true), (rows["BELT_FOOT_DEPARTURE"].Text, rows["BELT_FOOT_DEPARTURE"].IsHidden));
+        Assert.Equal("Kontuar", rows["TITLE_COUNTER"].Text);
+        Assert.Equal("Kontuar", rows["COL_COUNTER"].Text);
+        Assert.Equal("Kontuar açık", rows["COUNTER_OPEN"].Text);
+        Assert.Equal(("Bagaj yalnızca kontuarda kabul edilir.", true), (rows["BELT_FOOT_DEPARTURE"].Text, rows["BELT_FOOT_DEPARTURE"].IsHidden));
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public class CounterTextTranslationsTests
     {
         using var db = await DatabaseAsync(turkish: false);
 
-        Assert.Equal(0, await CounterTextTranslations.MigrateAsync(db, _ct));
+        Assert.Equal(0, (await CounterTextTranslations.MigrateAsync(db, _ct)).Total);
 
         Assert.Empty(await db.ScreenTranslationSet.ToListAsync(_ct));
         Assert.DoesNotContain(await db.ScreenLanguageSet.ToListAsync(_ct), l => l.Code == "tr");
@@ -87,9 +87,9 @@ public class CounterTextTranslationsTests
         using var db = await DatabaseAsync();
         db.ScreenTranslationSet.Add(ScreenTranslation.Create("tr", "TITLE_COUNTER", _former));
         await db.SaveChangesAsync(_ct);
-        Assert.True(await CounterTextTranslations.MigrateAsync(db, _ct) > 0);
+        Assert.True((await CounterTextTranslations.MigrateAsync(db, _ct)).Total > 0);
 
-        Assert.Equal(0, await CounterTextTranslations.MigrateAsync(db, _ct));
+        Assert.Equal(0, (await CounterTextTranslations.MigrateAsync(db, _ct)).Total);
     }
 
     [Fact]
@@ -107,5 +107,37 @@ public class CounterTextTranslationsTests
         Assert.Equal(arabic["FOOT_DEPARTURES"], rows["FOOT_DEPARTURES"].Text);
         Assert.Contains("الكاونتر", rows["FOOT_DEPARTURES"].Text);
         Assert.Equal(("نص كتبه المسؤول", true), (rows["BELT_FOOT_DEPARTURE"].Text, rows["BELT_FOOT_DEPARTURE"].IsHidden));
+    }
+
+    [Fact]
+    public async Task A_language_code_with_a_region_counts_as_Turkish_and_the_counts_are_returned()
+    {
+        using var db = await DatabaseAsync(turkishCode: "tr-tr");
+        db.ScreenTranslationSet.Add(ScreenTranslation.Create("tr-tr", "TITLE_COUNTER", _former));
+        await db.SaveChangesAsync(_ct);
+
+        var result = await CounterTextTranslations.MigrateAsync(db, _ct);
+
+        Assert.Equal((0, 4, 1), (result.ArabicReplaced, result.TurkishAdded, result.TurkishReplaced));
+        Assert.Equal(["tr-tr"], result.TurkishCodes);
+        Assert.Equal("Kontuar", (await RowsAsync(db, "tr-tr"))["TITLE_COUNTER"].Text);
+    }
+
+    [Fact]
+    public async Task The_earlier_Gise_wording_and_the_word_for_registration_become_Kontuar()
+    {
+        using var db = await DatabaseAsync();
+        db.ScreenTranslationSet.Add(ScreenTranslation.Create("tr", "TITLE_COUNTER", "Gişe"));
+        db.ScreenTranslationSet.Add(ScreenTranslation.Create("tr", "COUNTER_OPEN", "Gişe açık"));
+        db.ScreenTranslationSet.Add(ScreenTranslation.Create("tr", "COL_COUNTER", "Kayıt"));
+        db.ScreenTranslationSet.Add(ScreenTranslation.Create("tr", "BELT_FOOT_DEPARTURE", "Bagaj yalnızca gişede kabul edilir.", isHidden: true));
+        await db.SaveChangesAsync(_ct);
+
+        var result = await CounterTextTranslations.MigrateAsync(db, _ct);
+
+        var rows = await RowsAsync(db, "tr");
+        Assert.Equal(("Kontuar", "Kontuar açık", "Kontuar"), (rows["TITLE_COUNTER"].Text, rows["COUNTER_OPEN"].Text, rows["COL_COUNTER"].Text));
+        Assert.Equal(("Bagaj yalnızca kontuarda kabul edilir.", true), (rows["BELT_FOOT_DEPARTURE"].Text, rows["BELT_FOOT_DEPARTURE"].IsHidden));
+        Assert.Equal((1, 4), (result.TurkishAdded, result.TurkishReplaced));
     }
 }

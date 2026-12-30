@@ -175,7 +175,7 @@ several entries, each for a **size name** and a **purpose**.
   counter class (`BUSINESS`, `FIRST`, `PRIORITY`, ...), a gate's purpose is its gate code, and the airport can make up others. An airline
   can have a normal logo and, for the same size, a separate logo or text for business class counter.
 - An entry is **an image** (it has `width` and `height` in pixels) or **a text** (a default text and one text per language code, for
-  example `{ "en": "Business Class Counter", "tr": "Business Sınıfı Gişe" }`), shown instead of a picture.
+  example `{ "en": "Business Class Counter", "tr": "Business Sınıfı Kontuar" }`), shown instead of a picture.
 
 Airline codes, size names and purposes are not case sensitive (`kl`, `Counter` and `business` find the same entries).
 
@@ -229,7 +229,7 @@ FidsClient.airlineLogos().then(logos => { ... });              // of every airli
   { "airlineCode": "KL", "size": "counter", "purpose": "", "kind": "image", "width": 200, "height": 60,
     "url": "/images/airlines/KL/counter?v=3f2a9c1b7d4e" },
   { "airlineCode": "KL", "size": "counter", "purpose": "BUSINESS", "kind": "text", "width": 0, "height": 0,
-    "defaultText": "Business Class Counter", "texts": { "en": "Business Class Counter", "tr": "Business Sınıfı Gişe" } }
+    "defaultText": "Business Class Counter", "texts": { "en": "Business Class Counter", "tr": "Business Sınıfı Kontuar" } }
 ]
 ```
 
@@ -348,7 +348,7 @@ above (including `routeAirports`), without `terminalCode` and `resources`, plus 
 
 | Screen type | Resource fields |
 |---|---|
-| `Counter` | `counterCode`, `counterStatus`, `counterDisplayCode` (the counters to show together, e.g. `11-12`), `counterClassCode` and `counterClassDescription` (the counter class of the counter, e.g. `BUSINESS` and `Business`; the default class when the counter has none; the description is missing for a code that is not in the class list), `logoPurpose`, `logoText` and `logoTexts` (the logo of the operating airline for this counter, the same fields as on `Gate`; all three are missing when the airport has set nothing for it, and then the old `/images/airlines/<airline>/lg` logo is what the standard design shows; `logoPurpose` is the counter class an image for size `counter` was uploaded for: ask for `/images/airlines/<airline>/counter?purpose=<logoPurpose>`; `logoText` is a text to show instead of the logo, `logoTexts` the same text by language code, e.g. `{ "en": "Business Class Counter", "tr": "Business Sınıfı Gişe" }`; use `FidsClient.logoText(item, info)` to pick the one for the screen language) |
+| `Counter` | `counterCode`, `counterStatus`, `counterDisplayCode` (the counters to show together, e.g. `11-12`), `counterClassCode` and `counterClassDescription` (the counter class of the counter, e.g. `BUSINESS` and `Business`; the default class when the counter has none; the description is missing for a code that is not in the class list), `logoPurpose`, `logoText` and `logoTexts` (the logo of the operating airline for this counter, the same fields as on `Gate`; all three are missing when the airport has set nothing for it, and then the old `/images/airlines/<airline>/lg` logo is what the standard design shows; `logoPurpose` is the counter class an image for size `counter` was uploaded for: ask for `/images/airlines/<airline>/counter?purpose=<logoPurpose>`; `logoText` is a text to show instead of the logo, `logoTexts` the same text by language code, e.g. `{ "en": "Business Class Counter", "tr": "Business Sınıfı Kontuar" }`; use `FidsClient.logoText(item, info)` to pick the one for the screen language) |
 | `Gate` | `gateCode`, `gateStatus`, `remark`, `logoPurpose`, `logoText` and `logoTexts` (as on `Counter`, but for size `gate` and the gate code as the purpose: an entry the airport made for the operating airline and this gate, else the airline's normal `gate` text; missing when there is none, and then the standard design shows the old `lg` logo) |
 | `ArrivalBelt`, `DepartureBelt` | `beltCode`, `beltStatus`, `remark` |
 | `Spot` | `spotCode`, `spotStatus` |
