@@ -21,6 +21,8 @@ A missing or negative minutes value counts as 10. Values are read through `IAero
 
 With `AutoSet.Touchdown.Enabled` on, when an arrival is saved with an on block time and no touchdown, touchdown is set to on block minus N. This holds for the API and screens (`FlightUpdateService.ReplaceArrivalAsync`) and for inbound messages (`PatchArrivalAsync`). A touchdown that is already set is never changed. There is no ATA; the arrival actual time is calculated (see `docs/flight-status-rules.md`).
 
+The arrival edit panel can clear a saved touchdown or on block with the X in its time field (the request carries `ClearTouchDown` / `ClearOnBlock`; a missing time alone still means no change). The save that clears touchdown does not fill it again, but while on block is set and auto touchdown is on, the next job run fills it again (on block minus N). Clear on block too to remove both. Clearing does not change the status: an arrival in ONB with its on block cleared stays ONB.
+
 ## Departure and status: the job
 
 `AutoSetFlightJob` runs every 60 seconds for each tenant (`JobSchedule`, seeded for every tenant, a no-op while both switches are off). `AutoSetFlightProcessor` does the work; the arrival lines need auto touchdown on, the departure lines need auto take-off on:
