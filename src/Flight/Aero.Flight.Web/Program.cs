@@ -95,6 +95,7 @@ builder.Services.AddHttpClient<ICompanyExtrasClient, CompanyExtrasClient>(client
 });
 
 builder.Services.AddScoped<PermissionsState>();
+builder.Services.AddScoped<Aero.Flight.Web.Services.NavDrawerState>();
 builder.Services.AddHttpClient<IPermissionsClient, PermissionsClient>(client =>
 {
     client.BaseAddress = remoteApi;

@@ -456,8 +456,14 @@ window.ganttTimeline = (function () {
             instance.timeline.setOptions({ height: height + 'px' });
         };
 
+        let lastWidth = 0;
         const observer = new ResizeObserver(() => requestAnimationFrame(() => {
-            if (instances[elementId] === instance) fit();
+            if (instances[elementId] !== instance) return;
+            fit();
+            if (page.clientWidth !== lastWidth) {
+                lastWidth = page.clientWidth;
+                instance.timeline.redraw();
+            }
         }));
         observer.observe(page);
         window.addEventListener('resize', fit);

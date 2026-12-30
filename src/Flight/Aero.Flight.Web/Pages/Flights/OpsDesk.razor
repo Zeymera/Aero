@@ -2,6 +2,7 @@
 @page "/"
 @attribute [Authorize]
 @using Aero.Flight.Domain.Identity
+@inject Aero.Flight.Web.Services.NavDrawerState NavDrawer
 
 <PageTitle>Ops Desk — AeroFlight</PageTitle>
 
@@ -13,10 +14,10 @@
     <p>Movements, gate and resource allocation and turnaround status in one place.</p>
 </div>
 
-<MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" @bind-ActivePanelIndex="_activeTab"
+<MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" @bind-ActivePanelIndex="ActiveTab"
          TabHeaderClass="aero-tabs" TabPanelsClass="ops-desk__panels">
     <MudTabPanel Text="Overview">
-        <OverviewPanel OnShowGantt="@(() => _activeTab = _ganttTab)" />
+        <OverviewPanel OnShowGantt="@(() => ActiveTab = _ganttTab)" />
     </MudTabPanel>
     <MudTabPanel Text="Movements">
         <MovementsTable />
@@ -30,5 +31,17 @@
 
 @code {
     private const int _ganttTab = 2;
+    private const int _movementsTab = 1;
     private int _activeTab;
+
+    private int ActiveTab
+    {
+        get => _activeTab;
+        set
+        {
+            if (_activeTab == value) return;
+            _activeTab = value;
+            if (value is _movementsTab or _ganttTab) NavDrawer.RequestClose();
+        }
+    }
 }
