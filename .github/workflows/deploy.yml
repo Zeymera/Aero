@@ -22,6 +22,14 @@ permissions:
   contents: read
   packages: write
 
+# One deployment at a time: a second push waits until the running one has finished (migrations on the server must not overlap).
+# A running deployment is never cancelled. GitHub keeps one waiting run per group and cancels an older waiting run when a newer
+# one arrives; nothing is lost, because every push run builds and migrates all images of its own commit.
+# Pull requests only build (no server access), they use their own group per branch so they never queue behind or replace a deployment.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('build-{0}', github.ref) || 'deploy-prd' }}
+  cancel-in-progress: false
+
 env:
   REGISTRY: ghcr.io
 

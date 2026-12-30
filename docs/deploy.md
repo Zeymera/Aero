@@ -108,6 +108,10 @@ Every push to `main` builds all images with the commit sha as tag and deploys it
 containers: if the pull fails the running stack is untouched. Containers are recreated one service at a time by `up`; the data
 volumes are never removed (there is no `down -v` and no `volume prune`).
 
+Deployments never run at the same time: the workflow has a lock (`concurrency`, group `deploy-prd`). A push made while a deployment
+runs waits for it; a running deployment is never cancelled. If several pushes wait, only the newest one runs (GitHub keeps one
+waiting run), which is enough because every push builds and migrates all images of its own commit.
+
 **Rollback**: Actions → *Build & Deploy* → Run workflow on `main` with `image_tag` = the earlier commit sha. It skips the
 image build and deploys that tag (the previous one is in `/opt/aero/deploy/.previous-tag`). Migrations only go forward: an older
 image running against a newer schema works only if the newer migrations were additive. If a migration itself broke the data,
