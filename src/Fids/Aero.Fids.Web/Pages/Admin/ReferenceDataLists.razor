@@ -111,19 +111,6 @@
                         <MudSwitch T="bool" Value="@context.Item.Requested" ValueChanged="@(v => ChangeAsync(context.Item, v))" Color="Color.Primary" />
                     </CellTemplate>
                 </TemplateColumn>
-                <TemplateColumn Title="Setting" Sortable="false">
-                    <CellTemplate>@(context.Item.Saved ? "Saved" : "Default")</CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn Title="" Sortable="false" CellStyle="text-align:right">
-                    <CellTemplate>
-                        @if (context.Item.Saved)
-                        {
-                            <MudTooltip Text="Back to the default">
-                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => ResetAsync(context.Item))" />
-                            </MudTooltip>
-                        }
-                    </CellTemplate>
-                </TemplateColumn>
             </Columns>
             <NoRecordsContent>
                 <MudText Class="pa-4">No flight types yet.</MudText>
@@ -190,12 +177,6 @@
             _newName = null;
             await LoadTypesAsync();
         }
-    }
-
-    private async Task ResetAsync(FlightTypeMappingResponse type)
-    {
-        await FlightTypeService.DeleteAsync(type.Code, CancellationToken.None);
-        await LoadTypesAsync();
     }
 
     private async Task<bool> TrySaveAsync(string code, string? name, string? category, bool requested)
