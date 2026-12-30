@@ -14,6 +14,13 @@ public sealed class DepartureFlightCreatedProcessor(
 
     protected override async Task ApplyAsync(DepartureFlightCreated m, CancellationToken ct)
     {
+        if (!HasValidNumbers(m.FlightNumber, m.Codeshares?.Select(cs => cs.FlightNumber)))
+        {
+            logger.LogWarning("Inbound departure create of {Airline}{FlightNumber} on {Date} was ignored: the flight number is not valid.",
+                m.AirlineCode, m.FlightNumber, DateOnly.FromDateTime(m.Std.Date));
+            return;
+        }
+
         var input = new DepartureFlightCreationInput(
             m.AirlineCode, m.FlightNumber, m.Std, m.DestinationAirportCode,
             FlightTypeCode: m.FlightTypeCode,

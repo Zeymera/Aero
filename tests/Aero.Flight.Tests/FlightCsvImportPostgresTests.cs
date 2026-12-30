@@ -139,4 +139,20 @@ public class FlightCsvImportPostgresTests
         Assert.Equal("LHR", arrival.PreviousAirportCode);
         Assert.Equal(1, await CountAsync(db));
     }
+
+    [Fact]
+    public async Task A_flight_number_with_a_one_character_code_is_an_error_row()
+    {
+        await using var container = await StartAsync();
+        await using var db = await SeedAsync(container);
+
+        var result = await Importer(db).ImportAsync(File(
+            "A,TK,Y 75201,2026-12-30 10:00,LHR,\nA,TK,Y75202,2026-12-30 11:00,LHR,\nA,TK,TK 2563,2026-12-30 12:00,LHR,\nD,TK,TK 123456,2026-12-30 13:00,LHR,"),
+            dryRun: true, allowErrors: false, Ct);
+
+        var report = result.Report!;
+        Assert.Equal(["error", "error", "ok", "error"], report.Rows.Select(r => r.Status));
+        Assert.Contains("The code portion must be 2 to 3 characters.", report.Rows[0].Message);
+        Assert.Contains("The code portion must be 2 to 3 characters.", report.Rows[1].Message);
+    }
 }

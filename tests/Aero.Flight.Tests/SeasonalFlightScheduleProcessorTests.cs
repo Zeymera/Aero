@@ -64,10 +64,10 @@ public class SeasonalFlightScheduleProcessorTests
     }
 
     private static async Task<DepartureFlightCreationInput[]> RunDepartureAsync(
-        string? zoneId, DateTimeOffset now, DateTimeOffset std, string opsDays = _allDays, bool overMidnight = false, ListLogger? logger = null)
+        string? zoneId, DateTimeOffset now, DateTimeOffset std, string opsDays = _allDays, bool overMidnight = false, ListLogger? logger = null, string flightNumber = "TK 100")
     {
         await using var db = await DbAsync(zoneId);
-        var flight = SeasonalFlightScheduleDepartureFlight.Create("S26", "TK", "100", std, Utc(2026, 1, 1), Utc(2027, 12, 31), "LHR", "I");
+        var flight = SeasonalFlightScheduleDepartureFlight.Create("S26", "TK", flightNumber, std, Utc(2026, 1, 1), Utc(2027, 12, 31), "LHR", "I");
         flight.UpdateOperationalDays(opsDays, 0, overMidnight);
         db.Add(flight);
         await db.SaveChangesAsync(Ct);
@@ -207,7 +207,7 @@ public class SeasonalFlightScheduleProcessorTests
     public async Task Arrival_uses_the_same_local_time_rules()
     {
         await using var db = await DbAsync("Europe/Berlin");
-        var flight = SeasonalFlightScheduleArrivalFlight.Create("S26", "TK", "101", new DateTimeOffset(2026, 1, 10, 10, 0, 0, TimeSpan.FromHours(1)),
+        var flight = SeasonalFlightScheduleArrivalFlight.Create("S26", "TK", "TK 101", new DateTimeOffset(2026, 1, 10, 10, 0, 0, TimeSpan.FromHours(1)),
             Utc(2026, 1, 1), Utc(2027, 12, 31), "LHR", "I");
         flight.UpdateOperationalDays(_allDays, 0);
         db.Add(flight);
@@ -216,5 +216,16 @@ public class SeasonalFlightScheduleProcessorTests
         await new SeasonalFlightScheduleProcessorJob(null!, null!, new FixedClock(Utc(2026, 6, 30, 12, 0)), NullLogger<SeasonalFlightScheduleProcessorJob>.Instance)
             .ProcessAsync(db, recorder, "t", Ct);
         Assert.Equal(Utc(2026, 7, 1, 8, 0), Assert.Single(recorder.Arrivals).Sta);
+    }
+
+    [Fact]
+    public async Task A_line_with_a_rule_breaking_flight_number_is_skipped_with_a_warning()
+    {
+        var logger = new ListLogger();
+
+        var made = await RunDepartureAsync("Europe/Istanbul", Utc(2026, 12, 14, 22, 30), Utc(2026, 1, 1, 10, 0), logger: logger, flightNumber: "Y 75201");
+
+        Assert.Empty(made);
+        Assert.Contains("not valid", Assert.Single(logger.Warnings));
     }
 }

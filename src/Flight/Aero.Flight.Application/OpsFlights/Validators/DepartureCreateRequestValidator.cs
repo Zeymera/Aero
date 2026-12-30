@@ -9,8 +9,8 @@ public sealed class DepartureCreateRequestValidator : AbstractValidator<Departur
     {
         RuleFor(x => x.AirlineCode).NotEmpty().MaximumLength(3);
         RuleFor(x => x.FlightNumber).NotEmpty().MaximumLength(FlightNumberFormat.MaxLength)
-            .Must(FlightNumberFormat.IsValid)
-            .WithMessage("Flight number must be a code (max 3 chars) followed by a number (max 5 digits), e.g. \"TK 2563\" or \"SXS45862\".");
+            .Must(n => FlightNumberFormat.Validate(n) is null)
+            .WithMessage((_, n) => FlightNumberFormat.Validate(n));
         RuleFor(x => x.DestinationAirportCode).NotEmpty().When(x => string.IsNullOrWhiteSpace(x.NextAirportCode))
             .WithMessage("Give the final destination or the next airport.").MaximumLength(4);
         RuleFor(x => x.NextAirportCode).MaximumLength(4);

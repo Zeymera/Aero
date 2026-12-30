@@ -36,7 +36,7 @@ A,TK,TK 1234,2026-12-31 14:35,IST
 |---|---|---|
 | direction | yes | A, D, ARR, DEP (also Arrival, Departure) |
 | airline | yes | IATA or ICAO code (or the airline key); must exist |
-| flight_number | yes | `TK 1234`; digits only (`1234`) are completed with the airline's IATA code and reported as a warning |
+| flight_number | yes | `TK 1234` (a 2 to 3 character airline code, then 1 to 5 digits, at most 8 characters; a one-character code such as `Y 75201` is an error); digits only (`1234`) are completed with the airline's IATA code and reported as a warning |
 | scheduled | yes | STA for an arrival, STD for a departure, in the airport's local time: `yyyy-MM-dd HH:mm`, `dd.MM.yyyy HH:mm`. A `date` column (`yyyy-MM-dd` or `dd.MM.yyyy`) plus a `time` column (`HH:mm`) works too |
 | other_airport | yes | origin for an arrival, destination for a departure; IATA or ICAO code, must exist |
 | registration | no | must be in the aircraft registry, otherwise the row is an error |

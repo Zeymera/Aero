@@ -107,6 +107,7 @@ There is no `atd`: the departure actual time is calculated (take-off, else off b
 - No `tenant` header, or an unknown tenant: the message goes to the dead-letter queue.
 - A code the database does not have: look at `LastError` in `messaging."InboxMessage"`.
 - A create for a flight number that already exists on that day: only a warning in the Flight API log.
+- A create for a flight number that breaks the rule (airline code of 2 to 3 characters, then 1 to 5 digits, 8 characters at most, e.g. `Y 75201`): ignored, only a warning in the Flight API log. The same goes for a code share number that breaks it.
 
 The older examples further down use codes that may not exist in your database (for example airline `BA`).
 

@@ -26,6 +26,9 @@ public abstract class FlightInboundProcessor<TMessage>(IFlightDbContext db) : II
 
     protected abstract Task ApplyAsync(TMessage message, CancellationToken ct);
 
+    protected static bool HasValidNumbers(string flightNumber, IEnumerable<string>? codeshareNumbers) =>
+        FlightNumberFormat.IsValid(flightNumber) && (codeshareNumbers ?? []).All(FlightNumberFormat.IsValid);
+
     protected async Task<ArrivalFlight> FindArrivalAsync(long? id, string flightNumber, DateTimeOffset sta, CancellationToken ct)
     {
         if (id is { } flightId)

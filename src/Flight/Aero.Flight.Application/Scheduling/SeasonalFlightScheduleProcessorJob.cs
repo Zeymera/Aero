@@ -80,6 +80,12 @@ internal sealed class SeasonalFlightScheduleProcessorJob(
                 || !OperatesOn(candidate.OpsDays, ScheduleTime.IsoDayOfWeek(opsDate)))
                 continue;
 
+            if (!FlightNumberFormat.IsValid(candidate.FlightNumber))
+            {
+                logger.LogWarning("Seasonal schedule arrival {FlightNumber} skipped: the flight number is not valid.", candidate.FlightNumber);
+                continue;
+            }
+
             var time = ScheduleTime.FlightTime(targetDate, candidate.Sta, zone, logger);
             var input = new ArrivalFlightCreationInput(
                 candidate.AirlineCode, candidate.FlightNumber, time, candidate.OriginAirportCode,
@@ -114,6 +120,12 @@ internal sealed class SeasonalFlightScheduleProcessorJob(
             if (!Covers(candidate.PeriodBegin, candidate.PeriodEnd, opsDate) || !Covers(candidate.Season!.BeginDate, candidate.Season.EndDate, opsDate)
                 || !OperatesOn(candidate.OpsDays, ScheduleTime.IsoDayOfWeek(opsDate)))
                 continue;
+
+            if (!FlightNumberFormat.IsValid(candidate.FlightNumber))
+            {
+                logger.LogWarning("Seasonal schedule departure {FlightNumber} skipped: the flight number is not valid.", candidate.FlightNumber);
+                continue;
+            }
 
             var time = ScheduleTime.FlightTime(targetDate, candidate.Std, zone, logger);
             var input = new DepartureFlightCreationInput(

@@ -6,6 +6,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Aero.Flight.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\Aspire\Aero.ServiceDefaults\Aero.ServiceDefaults.csproj" />
     <ProjectReference Include="..\..\Shared\Aero.Shared.Ui\Aero.Shared.Ui.csproj" />
     <ProjectReference Include="..\..\Shared\Aero.Shared.Application\Aero.Shared.Application.csproj" />
