@@ -22,3 +22,6 @@ src/Scanner/Aero.Scanner.WebApp/wwwroot/app.gen.css
 # Local leftovers
 *.bak
 scheduled_tasks.lock
+
+# Playwright E2E results (screenshots, traces)
+test-results/

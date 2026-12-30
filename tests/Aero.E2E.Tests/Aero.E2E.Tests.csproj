@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Browser tests (Playwright). They need a running stack and are skipped unless AERO_E2E_FLIGHT_WEB_URL is set, so a plain
+       "dotnet test Aero.slnx" stays fast. Run them with: pwsh scripts/e2e/run-e2e.ps1 (see docs/e2e-tests.md).
+       The project references no src project on purpose: it drives the apps through the browser only. -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Microsoft.Playwright" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="Microsoft.Playwright" />
+    <Using Include="Aero.E2E.Tests.Support" />
+  </ItemGroup>
+
+</Project>
