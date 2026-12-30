@@ -3,4 +3,4 @@ using Aero.Shared.Infrastructure.Persistence.Configuration;
 
 namespace Aero.Flight.Infrastructure.Persistence.Configurations.Audits.Metadata;
 
-internal sealed class CheckinClassAuditConfiguration : BaseAuditConfiguration<CheckinClassAudit> { }
+internal sealed class CounterClassAuditConfiguration : BaseAuditConfiguration<CounterClassAudit> { }

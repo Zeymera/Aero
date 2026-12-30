@@ -50,7 +50,7 @@ public static class MetadataDataServiceCollectionExtensions
         services.AddCachedMetadataLookup<DeBoardingStatus, DeBoardingStatusResponse, DeBoardingStatusReader>();
         services.AddCachedMetadataLookup<FlightStatus, FlightStatusResponse, FlightStatusReader>();
         services.AddCachedMetadataLookup<FlightType, FlightTypeResponse, FlightTypeReader>();
-        services.AddCachedMetadataLookup<CheckinClass, CheckinClassResponse, CheckinClassReader>();
+        services.AddCachedMetadataLookup<CounterClass, CounterClassResponse, CounterClassReader>();
         services.AddCachedMetadataLookup<GateStatus, GateStatusResponse, GateStatusReader>();
         services.AddCachedMetadataLookup<GateType, GateTypeResponse, GateTypeReader>();
         services.AddCachedMetadataLookup<ParkPositionType, ParkPositionTypeResponse, ParkPositionTypeReader>();

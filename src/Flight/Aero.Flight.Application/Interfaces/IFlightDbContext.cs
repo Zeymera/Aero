@@ -61,7 +61,7 @@ public interface IFlightDbContext : IDataStoreContext
     DbSet<Company> CompanySet { get; }
     DbSet<CompanyType> CompanyTypeSet { get; }
     DbSet<CompanyContact> CompanyContactSet { get; }
-    DbSet<CheckinClass> CheckinClassSet { get; }
+    DbSet<CounterClass> CounterClassSet { get; }
     DbSet<AircraftType> AircraftTypeSet { get; }
     DbSet<Aircraft> AircraftSet { get; }
     DbSet<Terminal> TerminalSet { get; }
@@ -104,7 +104,7 @@ public interface IFlightDbContext : IDataStoreContext
     DbSet<TerminalAudit> TerminalAuditSet { get; }
     DbSet<CompanyAudit> CompanyAuditSet { get; }
     DbSet<CompanyTypeAudit> CompanyTypeAuditSet { get; }
-    DbSet<CheckinClassAudit> CheckinClassAuditSet { get; }
+    DbSet<CounterClassAudit> CounterClassAuditSet { get; }
     DbSet<SystemProperty> SystemPropertySet { get; }
     DbSet<OutboxMessage> OutboxMessageSet { get; }
     DbSet<InboxMessage> InboxMessageSet { get; }

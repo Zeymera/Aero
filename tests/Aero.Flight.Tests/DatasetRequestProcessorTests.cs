@@ -122,8 +122,8 @@ public class DatasetRequestProcessorTests
             _ => new ListHandler<Airport, AirportResponse>([new AirportResponse("ZMA", "ZMA", "LZMA", "Zeta", "Zeta", "ZZ", "UTC")]));
         services.AddScoped<IQueryHandler<MetadataListQuery<FlightType>, IReadOnlyList<FlightTypeResponse>>>(
             _ => new ListHandler<FlightType, FlightTypeResponse>([new FlightTypeResponse("C", "Charter Passenger", "P", "P")]));
-        services.AddScoped<IQueryHandler<MetadataListQuery<CheckinClass>, IReadOnlyList<CheckinClassResponse>>>(
-            _ => new ListHandler<CheckinClass, CheckinClassResponse>([new CheckinClassResponse("NORMAL", "Normal", true, 10, true), new CheckinClassResponse("BUSINESS", "Business", false, 20, true)]));
+        services.AddScoped<IQueryHandler<MetadataListQuery<CounterClass>, IReadOnlyList<CounterClassResponse>>>(
+            _ => new ListHandler<CounterClass, CounterClassResponse>([new CounterClassResponse("NORMAL", "Normal", true, 10, true), new CounterClassResponse("BUSINESS", "Business", false, 20, true)]));
         services.AddScoped<IQueryHandler<MetadataListQuery<Gate>, IReadOnlyList<GateResponse>>>(
             _ => new ListHandler<Gate, GateResponse>([new GateResponse("A1", null, "T1", null, null, false, false), new GateResponse("A2", null, "T1", null, null, false, false)]));
         foreach (var missing in new[]
@@ -218,10 +218,10 @@ public class DatasetRequestProcessorTests
         var type = Assert.Single(types.GetProperty("data").GetProperty("flighttypes").EnumerateArray());
         Assert.Equal(("C", "Charter Passenger", "P"), (type.GetProperty("code").GetString(), type.GetProperty("description").GetString(), type.GetProperty("category").GetString()));
 
-        var classes = Read(await RunAsync(processor, Input(Body("metadata", """{"names":["checkinclasses"]}"""))));
-        var normal = classes.GetProperty("data").GetProperty("checkinclasses")[0];
+        var classes = Read(await RunAsync(processor, Input(Body("metadata", """{"names":["counterclasses"]}"""))));
+        var normal = classes.GetProperty("data").GetProperty("counterclasses")[0];
         Assert.Equal(("NORMAL", "Normal", true), (normal.GetProperty("code").GetString(), normal.GetProperty("description").GetString(), normal.GetProperty("isDefault").GetBoolean()));
-        Assert.False(classes.GetProperty("data").GetProperty("checkinclasses")[1].GetProperty("isDefault").GetBoolean());
+        Assert.False(classes.GetProperty("data").GetProperty("counterclasses")[1].GetProperty("isDefault").GetBoolean());
 
         var all = Read(await RunAsync(processor, Input(Body("metadata", "{}"))));
         Assert.Equal(MetadataDatasetNames.All.Count, all.GetProperty("counts").EnumerateObject().Count());

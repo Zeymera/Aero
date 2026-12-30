@@ -15,10 +15,10 @@
                 <MudItem xs="12" md="6">
                     <CodeSelect Options="@(StatusOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" Value="@_model.StatusCode" ValueChanged="OnStatusCodeChanged" Label="Status" />
                 </MudItem>
-                @if (CheckinClassOptions is not null)
+                @if (CounterClassOptions is not null)
                 {
                     <MudItem xs="12" md="6">
-                        <CodeSelect Options="@(CheckinClassOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" @bind-Value="_model.CheckinClassCode" Label="Check-in Class" Clearable="true" />
+                        <CodeSelect Options="@(CounterClassOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" @bind-Value="_model.CounterClassCode" Label="Counter Class" Clearable="true" />
                     </MudItem>
                 }
                 <MudItem xs="12" md="6">
@@ -85,9 +85,9 @@
     [Parameter]
     public IReadOnlyList<FlightResourceCodeOption> StatusOptions { get; set; } = [];
 
-    /// <summary>Set for counters only: the form then asks for a check-in class.</summary>
+    /// <summary>Set for counters only: the form then asks for a counter class.</summary>
     [Parameter]
-    public IReadOnlyList<FlightResourceCodeOption>? CheckinClassOptions { get; set; }
+    public IReadOnlyList<FlightResourceCodeOption>? CounterClassOptions { get; set; }
 
     [Parameter]
     public int DefaultDurationMinutes { get; set; } = ResourceDefaultsConstants.FallbackDurationMinutes;
@@ -118,7 +118,7 @@
         {
             _model.Code = e.Code ?? "";
             _model.StatusCode = e.StatusCode ?? "";
-            _model.CheckinClassCode = e.CheckinClassCode ?? "";
+            _model.CounterClassCode = e.CounterClassCode ?? "";
             _model.PayerCompanyCode = e.PayerCompanyCode ?? "";
             _model.IsComplimentary = e.IsComplimentary;
             if (e.BeginPlan is { } bp)
@@ -149,8 +149,8 @@
         else
         {
             _model.StatusCode = StatusOptions.FirstOrDefault(s => s.IsDefault)?.Code ?? StatusOptions.FirstOrDefault()?.Code ?? "";
-            if (CheckinClassOptions is not null)
-                _model.CheckinClassCode = CheckinClassOptions.FirstOrDefault(c => c.IsDefault)?.Code ?? "";
+            if (CounterClassOptions is not null)
+                _model.CounterClassCode = CounterClassOptions.FirstOrDefault(c => c.IsDefault)?.Code ?? "";
             var nowLocal = TimeZoneManager.ToLocal(DateTimeOffset.UtcNow, _TimeZoneManager);
             var endLocal = nowLocal.AddMinutes(DefaultDurationMinutes);
             _beginDate = nowLocal.Date;
@@ -180,7 +180,7 @@
             endActual,
             Blank(_model.PayerCompanyCode),
             _model.IsComplimentary,
-            CheckinClassOptions is null ? null : Blank(_model.CheckinClassCode));
+            CounterClassOptions is null ? null : Blank(_model.CounterClassCode));
 
         MudDialog.Close(DialogResult.Ok(request));
     }
@@ -267,7 +267,7 @@
     {
         public string Code { get; set; } = "";
         public string StatusCode { get; set; } = "";
-        public string CheckinClassCode { get; set; } = "";
+        public string CounterClassCode { get; set; } = "";
         public string PayerCompanyCode { get; set; } = "";
         public bool IsComplimentary { get; set; }
     }

@@ -2,7 +2,7 @@ namespace Aero.Flight.Domain.Ops.Resources;
 
 public sealed class OpsCounter : ResourceBase
 {
-    public string? CheckinClassCode { get; private set; }
+    public string? CounterClassCode { get; private set; }
 
     private OpsCounter() { }
 
@@ -10,5 +10,5 @@ public sealed class OpsCounter : ResourceBase
 
     public static OpsCounter Create(long flightId, string? code = null) => new(flightId, code);
 
-    public void UpdateCheckin(string? checkinClassCode) => CheckinClassCode = checkinClassCode;
+    public void UpdateCounterClass(string? counterClassCode) => CounterClassCode = counterClassCode;
 }

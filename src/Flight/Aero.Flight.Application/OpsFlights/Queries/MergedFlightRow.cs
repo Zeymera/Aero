@@ -50,4 +50,4 @@ public sealed record MergedFlightRow(
 
 public sealed record FlightCodeShare(string AirlineCode, string FlightNumber);
 
-public sealed record CounterAllocation(string Code, string? CheckinClassCode);
+public sealed record CounterAllocation(string Code, string? CounterClassCode);

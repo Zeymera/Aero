@@ -40,9 +40,9 @@
     <HeaderContent>
         <MudTh>Code</MudTh>
         <MudTh>Status</MudTh>
-        @if (HasCheckinClass)
+        @if (HasCounterClass)
         {
-            <MudTh>Check-in Class</MudTh>
+            <MudTh>Counter Class</MudTh>
         }
         <MudTh>Plan Begin</MudTh>
         <MudTh>Actual Begin</MudTh>
@@ -61,10 +61,10 @@
             <CodeSelect Options="@(StatusOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" Value="@(context.StatusCode ?? "")" ValueChanged="@(v => UpdateStatusAsync(context, v))"
                         Margin="Margin.Dense" Dense="true" Disabled="@(ReadOnly || !_canUpdate)" Style="min-width:110px" />
         </MudTd>
-        @if (HasCheckinClass)
+        @if (HasCounterClass)
         {
-            <MudTd DataLabel="Check-in Class">
-                <CodeSelect Options="@(CheckinClassOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" Value="@(context.CheckinClassCode ?? "")" ValueChanged="@(v => UpdateCheckinClassAsync(context, v))"
+            <MudTd DataLabel="Counter Class">
+                <CodeSelect Options="@(CounterClassOptions.Select(o => new CodeSelectOption(o.Code, o.Label)))" Value="@(context.CounterClassCode ?? "")" ValueChanged="@(v => UpdateCounterClassAsync(context, v))"
                             Clearable="true" Margin="Margin.Dense" Dense="true" Disabled="@(ReadOnly || !_canUpdate)" Style="min-width:130px" />
             </MudTd>
         }
@@ -156,9 +156,9 @@
         _canDelete = permissions.Contains(FlightPermissions.FlightDelete);
     }
 
-    /// <summary>Counters: each allocation also has a check-in class, and the grid leaves out the payer.</summary>
+    /// <summary>Counters: each allocation also has a counter class, and the grid leaves out the payer.</summary>
     [Parameter]
-    public bool HasCheckinClass { get; set; }
+    public bool HasCounterClass { get; set; }
 
     [CascadingParameter]
     private Task<AuthenticationState>? AuthState { get; set; }
@@ -166,7 +166,7 @@
     private List<FlightResourceResponse> _items = [];
     private List<FlightResourceCodeOption> _codeOptions = [];
     private List<FlightResourceCodeOption> _statusOptions = [];
-    private List<FlightResourceCodeOption> _checkinClassOptions = [];
+    private List<FlightResourceCodeOption> _counterClassOptions = [];
     private int _defaultDurationMinutes = ResourceDefaultsConstants.FallbackDurationMinutes;
     private bool _loading;
     private string? _loadedRoute;
@@ -179,7 +179,7 @@
 
     private IReadOnlyList<FlightResourceCodeOption> CodeOptions => _codeOptions;
     private IReadOnlyList<FlightResourceCodeOption> StatusOptions => _statusOptions;
-    private IReadOnlyList<FlightResourceCodeOption> CheckinClassOptions => _checkinClassOptions;
+    private IReadOnlyList<FlightResourceCodeOption> CounterClassOptions => _counterClassOptions;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -197,8 +197,8 @@
         _loadedRoute = RouteBase;
         _codeOptions = await LoadOptionsAsync(MetadataRoute, "Metadata codes");
         _statusOptions = await LoadOptionsAsync(StatusMetadataRoute, "statuses");
-        if (HasCheckinClass)
-            _checkinClassOptions = await LoadOptionsAsync(MetadataCatalog.RouteOf("checkinclasses"), "check-in classes");
+        if (HasCounterClass)
+            _counterClassOptions = await LoadOptionsAsync(MetadataCatalog.RouteOf("counterclasses"), "counter classes");
         await LoadDefaultDurationAsync();
         await LoadGridDateFormatAsync();
         await LoadAsync();
@@ -231,7 +231,7 @@
                 if (string.IsNullOrWhiteSpace(code))
                     continue;
 
-                // Reference lists that carry an isActive flag (check-in classes) offer only the active rows.
+                // Reference lists that carry an isActive flag (counter classes) offer only the active rows.
                 if (row.TryGetValue("isActive", out var activeElement) && activeElement.ValueKind == JsonValueKind.False)
                     continue;
 
@@ -298,7 +298,7 @@
         {
             { x => x.CodeOptions, _codeOptions },
             { x => x.StatusOptions, _statusOptions },
-            { x => x.CheckinClassOptions, HasCheckinClass ? _checkinClassOptions : null },
+            { x => x.CounterClassOptions, HasCounterClass ? _counterClassOptions : null },
             { x => x.DefaultDurationMinutes, _defaultDurationMinutes },
         };
         var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true };
@@ -326,7 +326,7 @@
             { x => x.Existing, existing },
             { x => x.CodeOptions, _codeOptions },
             { x => x.StatusOptions, _statusOptions },
-            { x => x.CheckinClassOptions, HasCheckinClass ? _checkinClassOptions : null },
+            { x => x.CounterClassOptions, HasCounterClass ? _counterClassOptions : null },
             { x => x.DefaultDurationMinutes, _defaultDurationMinutes },
         };
         var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true };
@@ -396,7 +396,7 @@
     }
 
     private Task UpdateCodeAsync(FlightResourceResponse item, string? value) =>
-        UpdateFieldAsync(item, code: value, statusCode: item.StatusCode, checkinClassCode: item.CheckinClassCode, beginPlan: item.BeginPlan, endPlan: item.EndPlan, beginActual: item.BeginActual, endActual: item.EndActual);
+        UpdateFieldAsync(item, code: value, statusCode: item.StatusCode, counterClassCode: item.CounterClassCode, beginPlan: item.BeginPlan, endPlan: item.EndPlan, beginActual: item.BeginActual, endActual: item.EndActual);
 
     // Reverse of the double-click gesture: manually picking Occupied/Closed from the inline Status
     // dropdown stamps the matching Actual time to now too, same as the edit dialog's Status select.
@@ -410,35 +410,35 @@
         else if (selected?.IsCloseValue == true)
             endActual = NowStamp();
 
-        return UpdateFieldAsync(item, code: item.Code, statusCode: value, checkinClassCode: item.CheckinClassCode, beginPlan: item.BeginPlan, endPlan: item.EndPlan, beginActual: beginActual, endActual: endActual);
+        return UpdateFieldAsync(item, code: item.Code, statusCode: value, counterClassCode: item.CounterClassCode, beginPlan: item.BeginPlan, endPlan: item.EndPlan, beginActual: beginActual, endActual: endActual);
     }
 
-    private Task UpdateCheckinClassAsync(FlightResourceResponse item, string? value) =>
-        UpdateFieldAsync(item, code: item.Code, statusCode: item.StatusCode, checkinClassCode: value, beginPlan: item.BeginPlan, endPlan: item.EndPlan, beginActual: item.BeginActual, endActual: item.EndActual);
+    private Task UpdateCounterClassAsync(FlightResourceResponse item, string? value) =>
+        UpdateFieldAsync(item, code: item.Code, statusCode: item.StatusCode, counterClassCode: value, beginPlan: item.BeginPlan, endPlan: item.EndPlan, beginActual: item.BeginActual, endActual: item.EndActual);
 
     private Task UpdateBeginDateAsync(FlightResourceResponse item, DateTime? date) =>
-        UpdateFieldAsync(item, code: item.Code, statusCode: item.StatusCode, checkinClassCode: item.CheckinClassCode, beginPlan: CombineDate(item.BeginPlan, date), endPlan: item.EndPlan, beginActual: item.BeginActual, endActual: item.EndActual);
+        UpdateFieldAsync(item, code: item.Code, statusCode: item.StatusCode, counterClassCode: item.CounterClassCode, beginPlan: CombineDate(item.BeginPlan, date), endPlan: item.EndPlan, beginActual: item.BeginActual, endActual: item.EndActual);
 
     private Task UpdateBeginTimeAsync(FlightResourceResponse item, TimeSpan? time) =>
-        UpdateFieldAsync(item, code: item.Code, statusCode: item.StatusCode, checkinClassCode: item.CheckinClassCode, beginPlan: CombineTime(item.BeginPlan, time), endPlan: item.EndPlan, beginActual: item.BeginActual, endActual: item.EndActual);
+        UpdateFieldAsync(item, code: item.Code, statusCode: item.StatusCode, counterClassCode: item.CounterClassCode, beginPlan: CombineTime(item.BeginPlan, time), endPlan: item.EndPlan, beginActual: item.BeginActual, endActual: item.EndActual);
 
     private Task UpdateEndDateAsync(FlightResourceResponse item, DateTime? date) =>
-        UpdateFieldAsync(item, code: item.Code, statusCode: item.StatusCode, checkinClassCode: item.CheckinClassCode, beginPlan: item.BeginPlan, endPlan: CombineDate(item.EndPlan, date), beginActual: item.BeginActual, endActual: item.EndActual);
+        UpdateFieldAsync(item, code: item.Code, statusCode: item.StatusCode, counterClassCode: item.CounterClassCode, beginPlan: item.BeginPlan, endPlan: CombineDate(item.EndPlan, date), beginActual: item.BeginActual, endActual: item.EndActual);
 
     private Task UpdateEndTimeAsync(FlightResourceResponse item, TimeSpan? time) =>
-        UpdateFieldAsync(item, code: item.Code, statusCode: item.StatusCode, checkinClassCode: item.CheckinClassCode, beginPlan: item.BeginPlan, endPlan: CombineTime(item.EndPlan, time), beginActual: item.BeginActual, endActual: item.EndActual);
+        UpdateFieldAsync(item, code: item.Code, statusCode: item.StatusCode, counterClassCode: item.CounterClassCode, beginPlan: item.BeginPlan, endPlan: CombineTime(item.EndPlan, time), beginActual: item.BeginActual, endActual: item.EndActual);
 
     private Task UpdateActualBeginDateAsync(FlightResourceResponse item, DateTime? date) =>
-        UpdateFieldAsync(item, code: item.Code, statusCode: item.StatusCode, checkinClassCode: item.CheckinClassCode, beginPlan: item.BeginPlan, endPlan: item.EndPlan, beginActual: CombineDate(item.BeginActual, date), endActual: item.EndActual);
+        UpdateFieldAsync(item, code: item.Code, statusCode: item.StatusCode, counterClassCode: item.CounterClassCode, beginPlan: item.BeginPlan, endPlan: item.EndPlan, beginActual: CombineDate(item.BeginActual, date), endActual: item.EndActual);
 
     private Task UpdateActualBeginTimeAsync(FlightResourceResponse item, TimeSpan? time) =>
-        UpdateFieldAsync(item, code: item.Code, statusCode: item.StatusCode, checkinClassCode: item.CheckinClassCode, beginPlan: item.BeginPlan, endPlan: item.EndPlan, beginActual: CombineTime(item.BeginActual, time), endActual: item.EndActual);
+        UpdateFieldAsync(item, code: item.Code, statusCode: item.StatusCode, counterClassCode: item.CounterClassCode, beginPlan: item.BeginPlan, endPlan: item.EndPlan, beginActual: CombineTime(item.BeginActual, time), endActual: item.EndActual);
 
     private Task UpdateActualEndDateAsync(FlightResourceResponse item, DateTime? date) =>
-        UpdateFieldAsync(item, code: item.Code, statusCode: item.StatusCode, checkinClassCode: item.CheckinClassCode, beginPlan: item.BeginPlan, endPlan: item.EndPlan, beginActual: item.BeginActual, endActual: CombineDate(item.EndActual, date));
+        UpdateFieldAsync(item, code: item.Code, statusCode: item.StatusCode, counterClassCode: item.CounterClassCode, beginPlan: item.BeginPlan, endPlan: item.EndPlan, beginActual: item.BeginActual, endActual: CombineDate(item.EndActual, date));
 
     private Task UpdateActualEndTimeAsync(FlightResourceResponse item, TimeSpan? time) =>
-        UpdateFieldAsync(item, code: item.Code, statusCode: item.StatusCode, checkinClassCode: item.CheckinClassCode, beginPlan: item.BeginPlan, endPlan: item.EndPlan, beginActual: item.BeginActual, endActual: CombineTime(item.EndActual, time));
+        UpdateFieldAsync(item, code: item.Code, statusCode: item.StatusCode, counterClassCode: item.CounterClassCode, beginPlan: item.BeginPlan, endPlan: item.EndPlan, beginActual: item.BeginActual, endActual: CombineTime(item.EndActual, time));
 
     // Double-click on the Actual Begin/End time cell is a shortcut for "this just happened, right
     // now" — same gesture as the edit dialog, applied directly to the grid row and saved
@@ -446,13 +446,13 @@
     private Task StampActualBeginNowAsync(FlightResourceResponse item)
     {
         var statusCode = _statusOptions.FirstOrDefault(s => s.IsOpenValue)?.Code ?? item.StatusCode;
-        return UpdateFieldAsync(item, code: item.Code, statusCode: statusCode, checkinClassCode: item.CheckinClassCode, beginPlan: item.BeginPlan, endPlan: item.EndPlan, beginActual: NowStamp(), endActual: item.EndActual);
+        return UpdateFieldAsync(item, code: item.Code, statusCode: statusCode, counterClassCode: item.CounterClassCode, beginPlan: item.BeginPlan, endPlan: item.EndPlan, beginActual: NowStamp(), endActual: item.EndActual);
     }
 
     private Task StampActualEndNowAsync(FlightResourceResponse item)
     {
         var statusCode = _statusOptions.FirstOrDefault(s => s.IsCloseValue)?.Code ?? item.StatusCode;
-        return UpdateFieldAsync(item, code: item.Code, statusCode: statusCode, checkinClassCode: item.CheckinClassCode, beginPlan: item.BeginPlan, endPlan: item.EndPlan, beginActual: item.BeginActual, endActual: NowStamp());
+        return UpdateFieldAsync(item, code: item.Code, statusCode: statusCode, counterClassCode: item.CounterClassCode, beginPlan: item.BeginPlan, endPlan: item.EndPlan, beginActual: item.BeginActual, endActual: NowStamp());
     }
 
     private DateTimeOffset NowStamp()
@@ -461,12 +461,12 @@
         return TimeZoneManager.ToUtcOffset(nowLocal.Date + nowLocal.TimeOfDay, _TimeZoneManager);
     }
 
-    private async Task UpdateFieldAsync(FlightResourceResponse item, string? code, string? statusCode, string? checkinClassCode, DateTimeOffset? beginPlan, DateTimeOffset? endPlan, DateTimeOffset? beginActual, DateTimeOffset? endActual)
+    private async Task UpdateFieldAsync(FlightResourceResponse item, string? code, string? statusCode, string? counterClassCode, DateTimeOffset? beginPlan, DateTimeOffset? endPlan, DateTimeOffset? beginActual, DateTimeOffset? endActual)
     {
         try
         {
             var request = new FlightResourceRequest(Blank(code), beginPlan, endPlan, Blank(statusCode), beginActual, endActual, item.PayerCompanyCode, item.IsComplimentary,
-                HasCheckinClass ? Blank(checkinClassCode) : null);
+                HasCounterClass ? Blank(counterClassCode) : null);
             await Flights.UpdateFlightResourceAsync($"{RouteBase}/{item.Id}", request);
             await LoadAsync();
         }

@@ -61,7 +61,7 @@ public sealed class AeroFlightDbContext(DbContextOptions<AeroFlightDbContext> op
     public DbSet<Company> CompanySet => Set<Company>();
     public DbSet<CompanyType> CompanyTypeSet => Set<CompanyType>();
     public DbSet<CompanyContact> CompanyContactSet => Set<CompanyContact>();
-    public DbSet<CheckinClass> CheckinClassSet => Set<CheckinClass>();
+    public DbSet<CounterClass> CounterClassSet => Set<CounterClass>();
     public DbSet<AircraftType> AircraftTypeSet => Set<AircraftType>();
     public DbSet<Aircraft> AircraftSet => Set<Aircraft>();
     public DbSet<Terminal> TerminalSet => Set<Terminal>();
@@ -106,7 +106,7 @@ public sealed class AeroFlightDbContext(DbContextOptions<AeroFlightDbContext> op
     public DbSet<TerminalAudit> TerminalAuditSet => Set<TerminalAudit>();
     public DbSet<CompanyAudit> CompanyAuditSet => Set<CompanyAudit>();
     public DbSet<CompanyTypeAudit> CompanyTypeAuditSet => Set<CompanyTypeAudit>();
-    public DbSet<CheckinClassAudit> CheckinClassAuditSet => Set<CheckinClassAudit>();
+    public DbSet<CounterClassAudit> CounterClassAuditSet => Set<CounterClassAudit>();
 
     public DbSet<SystemProperty> SystemPropertySet => Set<SystemProperty>();
 

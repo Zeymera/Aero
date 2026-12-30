@@ -474,7 +474,7 @@
                 // A move changes only the code and the plan; send the rest back so the full update keeps status, actuals and payer.
                 warnings = (await Flights.UpdateFlightResourceAsync($"{baseRoute}/{resourceId}", new FlightResourceRequest(
                     newResourceCode, beginPlan, endPlan, current.StatusCode, current.BeginActual, current.EndActual,
-                    current.PayerCompanyCode, current.IsComplimentary, current.CheckinClassCode))).Warnings;
+                    current.PayerCompanyCode, current.IsComplimentary, current.CounterClassCode))).Warnings;
             }
 
             Snackbar.Add($"Moved to {newResourceCode}.", Severity.Success);
@@ -568,7 +568,7 @@
                 await Flights.UpdateFlightResourceAsync($"{baseRoute}/{resourceId}", new FlightResourceRequest(
                     current.Code, current.BeginPlan, current.EndPlan, statusCode,
                     open ? now : current.BeginActual, open ? current.EndActual : now,
-                    current.PayerCompanyCode, current.IsComplimentary, current.CheckinClassCode));
+                    current.PayerCompanyCode, current.IsComplimentary, current.CounterClassCode));
                 Snackbar.Add($"{option.Label} {current.Code} {action}.", Severity.Success);
             }
 

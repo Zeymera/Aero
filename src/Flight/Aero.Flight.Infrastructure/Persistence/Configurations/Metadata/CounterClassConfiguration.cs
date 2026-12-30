@@ -7,11 +7,11 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Aero.Flight.Infrastructure.Persistence.Configurations.Metadata;
 
-internal sealed class CheckinClassConfiguration : IEntityTypeConfiguration<CheckinClass>
+internal sealed class CounterClassConfiguration : IEntityTypeConfiguration<CounterClass>
 {
-    public void Configure(EntityTypeBuilder<CheckinClass> builder)
+    public void Configure(EntityTypeBuilder<CounterClass> builder)
     {
-        builder.ToTable("CheckinClass", "metadata");
+        builder.ToTable("CounterClass", "metadata");
         builder.HasKey(c => c.Id);
         builder.Property(c => c.Id).IsRequired().HasMaxLength(10).HasColumnType("citext").HasColumnName("Code");
         builder.Property(c => c.Description).IsRequired().HasMaxLength(50);
@@ -20,7 +20,7 @@ internal sealed class CheckinClassConfiguration : IEntityTypeConfiguration<Check
         builder.Property(c => c.IsDefault).HasDefaultValue(false);
         builder.HasIndex(c => c.IsDefault).IsUnique().HasFilter("\"IsDefault\"");
 
-        AuditConfiguration.Apply<CheckinClass, string>(builder);
-        builder.HasAuditType<CheckinClass, CheckinClassAudit>();
+        AuditConfiguration.Apply<CounterClass, string>(builder);
+        builder.HasAuditType<CounterClass, CounterClassAudit>();
     }
 }

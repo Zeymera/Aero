@@ -91,7 +91,7 @@ JSON, camelCase, `schemaVersion` 1.
   "dataset": "metadata",
   "reply": { "service": "fids" },
   "filters": {
-    "names": ["airports", "airlines", "countries", "terminals", "gates", "counters", "arrivalbelts", "departurebelts", "parkpositions", "flighttypes", "checkinclasses"],
+    "names": ["airports", "airlines", "countries", "terminals", "gates", "counters", "arrivalbelts", "departurebelts", "parkpositions", "flighttypes", "counterclasses"],
     "since": null
   }
 }
@@ -99,7 +99,7 @@ JSON, camelCase, `schemaVersion` 1.
 
 `flighttypes` rows are `{"code": "C", "description": "Charter Passenger", "displayCode": "P", "category": "P"}`; `category` is one letter: `P` passenger, `F` freight and mail, `O` other. Flight type codes are global (not per tenant) and include `C` and `J`.
 
-`checkinclasses` rows are `{"code": "NORMAL", "description": "Normal", "isDefault": true, "sortOrder": 10, "isActive": true}`. It is a read-only list (Normal, Business, First Class, Priority); exactly one row has `isDefault` true and `sortOrder` gives the display order. Inactive rows are still listed: show only rows with `isActive` true. The value is stored per departure counter allocation: FIDS gets it as `checkinClassCode` on a counter resource row (flight events and flights dataset) and matches it to this list by `code`.
+`counterclasses` rows are `{"code": "NORMAL", "description": "Normal", "isDefault": true, "sortOrder": 10, "isActive": true}`. It is a read-only list (Normal, Business, First Class, Priority); exactly one row has `isDefault` true and `sortOrder` gives the display order. Inactive rows are still listed: show only rows with `isActive` true. The value is stored per departure counter allocation: FIDS gets it as `counterClassCode` on a counter resource row (flight events and flights dataset) and matches it to this list by `code`.
 
 `names` are the route names of the REST metadata lists. Empty = every dataset Flight supports for messaging. `since` (optional) returns only rows created or changed after that time; deleted rows are not reported.
 
@@ -138,15 +138,15 @@ The `x-` headers on the request let Flight answer even if the body cannot be rea
       "previousAirportCode": "ESB", "nextAirportCode": "ESB",
       "arrivalCodeShares": [], "departureCodeShares": [],
       "departureCounterAllocations": [
-        { "code": "1", "checkinClassCode": "BUSINESS" },
-        { "code": "2", "checkinClassCode": null }
+        { "code": "1", "counterClassCode": "BUSINESS" },
+        { "code": "2", "counterClassCode": null }
       ]
     }
   ]
 }
 ```
 
-For `flights`, `data` is a list of the same rows `GET /api/flights` returns today, so FIDS and the Scanner keep their row mapping. `departureCounters` stays the merged string (`"1-4"`). `departureCounterAllocations` is the additive per-counter list, one `{code, checkinClassCode}` per counter allocation of the departure that has a code, with the same field names as the counter resource row in the flight events. `checkinClassCode` is null when none is set (match it to the `checkinclasses` list by `code`); the list is null for an arrival-only row and when `resources` leaves out `Counter`. `arrivalFlightTypeCode` and `departureFlightTypeCode` are the flight type code of each side (for example `J`, `C`), null for the absent side of a single-sided row. For `metadata`, `data` is an object with one list per requested name (`"airports": [...]`, `"airlines": [...]`), each item the same JSON as the REST list item, plus `counts` per name.
+For `flights`, `data` is a list of the same rows `GET /api/flights` returns today, so FIDS and the Scanner keep their row mapping. `departureCounters` stays the merged string (`"1-4"`). `departureCounterAllocations` is the additive per-counter list, one `{code, counterClassCode}` per counter allocation of the departure that has a code, with the same field names as the counter resource row in the flight events. `counterClassCode` is null when none is set (match it to the `counterclasses` list by `code`); the list is null for an arrival-only row and when `resources` leaves out `Counter`. `arrivalFlightTypeCode` and `departureFlightTypeCode` are the flight type code of each side (for example `J`, `C`), null for the absent side of a single-sided row. For `metadata`, `data` is an object with one list per requested name (`"airports": [...]`, `"airlines": [...]`), each item the same JSON as the REST list item, plus `counts` per name.
 
 The last two fields of a flights row are `arrivalOnBlock` and `departureTakeOff`: the real on-block time of the arrival and the real take-off time of the departure, as recorded on the flight (by hand, by a message or by auto set), with their UTC offset. They are `null` when not set and for the absent side. They are not the calculated actual arrival / departure. The same times reach FIDS live as `flight.onBlock` (arrival events) and `flight.takeOff` (departure events) of the `aeroflight.events` payload, and in `changes` when they change.
 
@@ -269,7 +269,7 @@ REST endpoints, who uses them:
 |---|---|---|---|---|
 | `POST /api/auth/client-token` | yes | yes | no | removed in step 5 (the Text Message Parser keeps its own `POST /api/textparser-auth/client-token`) |
 | `GET /api/flights` | yes | yes | yes | keep |
-| `GET /api/metadata/{airports, airlines, countries, terminals, gates, counters, arrivalbelts, departurebelts, parkpositions, flighttypes, checkinclasses}` | yes | no | yes | keep |
+| `GET /api/metadata/{airports, airlines, countries, terminals, gates, counters, arrivalbelts, departurebelts, parkpositions, flighttypes, counterclasses}` | yes | no | yes | keep |
 
 The tenant time zone has no endpoint of its own: it was part of the client-token response of the Flight API (removed) and now comes in every reply.
 

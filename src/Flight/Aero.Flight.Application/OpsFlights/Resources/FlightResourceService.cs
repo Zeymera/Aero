@@ -84,6 +84,6 @@ public sealed class FlightResourceService<TResource>(
         resource.UpdatePayer(r.PayerCompanyCode);
         resource.UpdateComplimentary(r.IsComplimentary);
         if (resource is OpsCounter counter)
-            counter.UpdateCheckin(r.CheckinClassCode);
+            counter.UpdateCounterClass(r.CounterClassCode);
     }
 }

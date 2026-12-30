@@ -9,7 +9,7 @@ public sealed class FlightResourceRequestValidator : AbstractValidator<FlightRes
     {
         // Code is optional — operators add a placeholder resource first and assign the real code later.
         RuleFor(x => x.Code).MaximumLength(20);
-        RuleFor(x => x.CheckinClassCode).MaximumLength(10);
+        RuleFor(x => x.CounterClassCode).MaximumLength(10);
     }
 }
 

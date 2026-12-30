@@ -9,4 +9,4 @@ public sealed record FlightResourceRequest(
     DateTimeOffset? EndActual = null,
     string? PayerCompanyCode = null,
     bool IsComplimentary = false,
-    string? CheckinClassCode = null);
+    string? CounterClassCode = null);

@@ -13,10 +13,10 @@ internal sealed class DepartureCounterConfiguration : IEntityTypeConfiguration<O
     {
         builder.ToTable("DepartureCounter", "ops");
         builder.Property(c => c.Id).UseSequence("FlightResourceSequence");
-        builder.Property(c => c.CheckinClassCode).HasMaxLength(10);
+        builder.Property(c => c.CounterClassCode).HasMaxLength(10);
         builder.HasIndex(c => new { c.Code, c.BeginPlan, c.EndPlan });
         builder.HasOne<CounterStatus>().WithMany().HasForeignKey(c => c.StatusCode);
-        builder.HasOne<CheckinClass>().WithMany().HasForeignKey(c => c.CheckinClassCode);
+        builder.HasOne<CounterClass>().WithMany().HasForeignKey(c => c.CounterClassCode);
         builder.HasAuditType<OpsCounter, OpsCounterAudit>();
     }
 }

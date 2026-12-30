@@ -208,7 +208,7 @@ There is no separate `flight.status.changed` event (see Scope below) — a cance
 ```
 
 Note: `resource` carries every EF-tracked property of the resource entity generically (so `OpsArrivalBelt.LastBag`,
-`OpsCounter.CheckinClassCode`, etc. show up automatically for those resource kinds) — the fields above are the
+`OpsCounter.CounterClassCode`, etc. show up automatically for those resource kinds) — the fields above are the
 common `ResourceBase` ones shared by all of them. `parkPositionsResources` items carry `OpsFlightParkPosition`'s
 own shape instead (`arrivalFlightId`/`departureFlightId`/`order`/`towCode`/etc. — see example 1), since it isn't
 a `ResourceBase` subtype.

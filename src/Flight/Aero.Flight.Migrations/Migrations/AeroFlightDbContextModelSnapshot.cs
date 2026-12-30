@@ -250,7 +250,7 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ArrivalBeltAudit", "audits");
             });
 
-        modelBuilder.Entity("Aero.Flight.Domain.Audit.MetaData.CheckinClassAudit", b =>
+        modelBuilder.Entity("Aero.Flight.Domain.Audit.MetaData.CounterClassAudit", b =>
             {
                 var id = b.Property<long>("Id")
                     .ValueGeneratedOnAdd()
@@ -283,7 +283,7 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("Action", "Timestamp");
 
-                b.ToTable("CheckinClassAudit", "audits");
+                b.ToTable("CounterClassAudit", "audits");
             });
 
         modelBuilder.Entity("Aero.Flight.Domain.Audit.MetaData.CompanyAudit", b =>
@@ -1669,7 +1669,7 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ArrivalBeltStatus", "metadata");
             });
 
-        modelBuilder.Entity("Aero.Flight.Domain.Metadatas.CheckinClass", b =>
+        modelBuilder.Entity("Aero.Flight.Domain.Metadatas.CounterClass", b =>
             {
                 b.Property<string>("Id")
                     .HasMaxLength(10)
@@ -1717,7 +1717,7 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasFilter("\"IsDefault\"");
 
-                b.ToTable("CheckinClass", "metadata");
+                b.ToTable("CounterClass", "metadata");
             });
 
         modelBuilder.Entity("Aero.Flight.Domain.Metadatas.Company", b =>
@@ -4011,11 +4011,11 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
             {
                 b.HasBaseType("Aero.Flight.Domain.Ops.Resources.ResourceBase");
 
-                b.Property<string>("CheckinClassCode")
+                b.Property<string>("CounterClassCode")
                     .HasMaxLength(10)
                     .HasColumnType("citext");
 
-                b.HasIndex("CheckinClassCode");
+                b.HasIndex("CounterClassCode");
 
                 b.HasIndex("FlightId");
 
@@ -4680,9 +4680,9 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Aero.Flight.Domain.Ops.Resources.OpsCounter", b =>
             {
-                b.HasOne("Aero.Flight.Domain.Metadatas.CheckinClass", null)
+                b.HasOne("Aero.Flight.Domain.Metadatas.CounterClass", null)
                     .WithMany()
-                    .HasForeignKey("CheckinClassCode");
+                    .HasForeignKey("CounterClassCode");
 
                 b.HasOne("Aero.Flight.Domain.Ops.DepartureFlight", null)
                     .WithMany("OpsCounters")

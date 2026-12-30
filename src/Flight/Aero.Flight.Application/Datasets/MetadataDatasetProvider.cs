@@ -23,7 +23,7 @@ internal sealed class MetadataDatasetProvider(IServiceProvider services)
             [MetadataDatasetNames.DepartureBelts] = Source<DepartureBelt, DepartureBeltResponse>(),
             [MetadataDatasetNames.ParkPositions] = Source<ParkPosition, ParkPositionResponse>(),
             [MetadataDatasetNames.FlightTypes] = Source<FlightType, FlightTypeResponse>(),
-            [MetadataDatasetNames.CheckinClasses] = Source<CheckinClass, CheckinClassResponse>(),
+            [MetadataDatasetNames.CounterClasses] = Source<CounterClass, CounterClassResponse>(),
         };
 
     public async Task<Dictionary<string, IReadOnlyCollection<object>>> LoadAsync(DatasetFilters filters, CancellationToken ct)

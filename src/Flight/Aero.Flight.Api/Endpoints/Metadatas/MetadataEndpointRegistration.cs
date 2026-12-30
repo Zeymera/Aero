@@ -37,7 +37,7 @@ public static class MetadataEndpointRegistration
         app.MapMetadataLookupEndpoints<DeBoardingStatus, DeBoardingStatusResponse>("/api/metadata/deboardingstatuses", "Metadata: DeBoarding Statuses");
         app.MapMetadataLookupEndpoints<FlightStatus, FlightStatusResponse>("/api/metadata/flightstatuses", "Metadata: Flight Statuses");
         app.MapMetadataLookupEndpoints<FlightType, FlightTypeResponse>("/api/metadata/flighttypes", "Metadata: Flight Types");
-        app.MapMetadataLookupEndpoints<CheckinClass, CheckinClassResponse>("/api/metadata/checkinclasses", "Metadata: Check-in Classes");
+        app.MapMetadataLookupEndpoints<CounterClass, CounterClassResponse>("/api/metadata/counterclasses", "Metadata: Counter Classes");
         app.MapMetadataLookupEndpoints<GateStatus, GateStatusResponse>("/api/metadata/gatestatuses", "Metadata: Gate Statuses");
         app.MapMetadataLookupEndpoints<GateType, GateTypeResponse>("/api/metadata/gatetypes", "Metadata: Gate Types");
         app.MapMetadataLookupEndpoints<ParkPositionType, ParkPositionTypeResponse>("/api/metadata/parkpositiontypes", "Metadata: Park Position Types");

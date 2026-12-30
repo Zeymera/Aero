@@ -144,7 +144,7 @@ public class CodeShareFeedTests
         var ct = TestContext.Current.CancellationToken;
         await using var context = CreateContext(nameof(The_movements_list_gives_each_counter_with_its_check_in_class));
         var departure = DepartureFlight.Create("TK", "300", _time, "LHR", "D");
-        departure.AddCounter("C1").UpdateCheckin("BUSINESS");
+        departure.AddCounter("C1").UpdateCounterClass("BUSINESS");
         departure.AddCounter("C2");
         departure.AddCounter();
         context.AddRange(departure, ArrivalFlight.Create("TK", "301", _time, "LHR", "D"));
@@ -160,6 +160,6 @@ public class CodeShareFeedTests
         Assert.Null(result.Items.Single(r => r.ArrivalId is not null).DepartureCounterAllocations);
 
         var json = JsonSerializer.Serialize(row.DepartureCounterAllocations, new JsonSerializerOptions(JsonSerializerDefaults.Web));
-        Assert.Equal("""[{"code":"C1","checkinClassCode":"BUSINESS"},{"code":"C2","checkinClassCode":null}]""", json);
+        Assert.Equal("""[{"code":"C1","counterClassCode":"BUSINESS"},{"code":"C2","counterClassCode":null}]""", json);
     }
 }

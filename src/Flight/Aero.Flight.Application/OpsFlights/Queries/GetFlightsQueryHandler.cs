@@ -37,7 +37,7 @@ public sealed class GetFlightsQueryHandler(IFlightDbContext db, ITenantContext t
         d.OpsCounters.Where(c => c.Code != null).Select(c => c.Code!).ToList(),
         d.ParkPositions.Where(p => p.Code != null).Select(p => p.Code!).ToList(),
         d.OpsBelts.Where(b => b.Code != null).Select(b => b.Code!).ToList(),
-        d.OpsCounters.Where(c => c.Code != null).Select(c => new CounterAllocation(c.Code!, c.CheckinClassCode)).ToList(),
+        d.OpsCounters.Where(c => c.Code != null).Select(c => new CounterAllocation(c.Code!, c.CounterClassCode)).ToList(),
         d.FlightTypeCode, d.TakeOff);
 
     public async Task<PagedResult<MergedFlightRow>> HandleAsync(GetFlightsQuery query, CancellationToken ct)
