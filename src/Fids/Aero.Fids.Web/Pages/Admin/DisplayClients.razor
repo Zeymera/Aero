@@ -230,6 +230,9 @@
                         <MudTooltip Text="@(isBank ? "Restart the whole bank (reloads the page)" : "Restart screen (reloads the page)")">
                             <MudIconButton Icon="@Icons.Material.Filled.RestartAlt" Size="Size.Small" OnClick="@(() => RestartAsync(client.Name, null))" />
                         </MudTooltip>
+                        <MudTooltip Text="History (audit log of this client)">
+                            <MudIconButton Icon="@Icons.Material.Filled.History" Size="Size.Small" Href="@($"admin/audit-log?table=DisplayClientAudit&key={client.Id}")" />
+                        </MudTooltip>
                         <MudTooltip Text="Edit (also changes the group)">
                             <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => OpenEditAsync(client))" />
                         </MudTooltip>

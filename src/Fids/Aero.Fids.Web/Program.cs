@@ -1,5 +1,6 @@
 using Aero.Fids.Application;
 using Aero.Fids.Application.Clients;
+using Aero.Fids.Application.Audit;
 using Aero.Fids.Application.AirlineLogos;
 using Aero.Fids.Application.Datasets;
 using Aero.Fids.Application.DisplayClients;
@@ -142,6 +143,7 @@ builder.Services.AddScoped<IFieldMappingService, FieldMappingService>();
 builder.Services.AddScoped<IStatusMappingService, StatusMappingService>();
 builder.Services.AddScoped<IFlightTypeMappingService, FlightTypeMappingService>();
 builder.Services.AddScoped<ISettingsService, SettingsService>();
+builder.Services.AddScoped<IAuditLogService, AuditLogService>();
 builder.Services.AddSingleton<IRemarkStyleReader, RemarkStyleReader>();
 builder.Services.AddScoped<ISignageService, SignageService>();
 builder.Services.AddScoped<IAirlineLogoService, AirlineLogoService>();

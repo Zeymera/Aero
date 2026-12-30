@@ -32,6 +32,17 @@ public static class TenantLocalTime
     public static DateTime LocalNow(DateTimeOffset utc, string tenantTimeZoneId) =>
         TimeZoneInfo.ConvertTime(utc, Resolve(tenantTimeZoneId)).DateTime;
 
+    /// <summary>The instant a calendar day starts at the tenant. An unknown time zone falls back to UTC.</summary>
+    public static DateTimeOffset StartOfDayUtc(DateOnly date, string tenantTimeZoneId)
+    {
+        var zone = Resolve(tenantTimeZoneId);
+        var local = date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
+        // Midnight does not exist where a clock change skips it: the day then starts when the clock restarts.
+        while (zone.IsInvalidTime(local))
+            local = local.AddMinutes(30);
+        return new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(local, zone), TimeSpan.Zero);
+    }
+
     private static TimeZoneInfo Resolve(string tenantTimeZoneId)
     {
         try

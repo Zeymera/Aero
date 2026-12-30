@@ -1,0 +1,220 @@
+@page "/admin/audit-log"
+@attribute [Authorize(Roles = "Admin")]
+@using Aero.Fids.Application
+@using Aero.Fids.Application.Audit
+@using Aero.Fids.Domain
+@using Aero.Shared.Application.Tenancy
+@inject IAuditLogService AuditLogs
+@inject ITenantTimeZones TimeZones
+@inject ITenantContext Tenant
+@inject ISnackbar Snackbar
+
+<PageTitle>Audit log — Aero.Fids</PageTitle>
+
+<div class="d-flex justify-space-between align-center mb-3" style="gap:16px; flex-wrap:wrap">
+    <div>
+        <MudText Typo="Typo.h5">Audit log</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">
+            Who added, changed or deleted what. Times are at the airport (@_zone). The log is read only.
+        </MudText>
+    </div>
+    <div class="d-flex align-center" style="gap:8px">
+        <MudTooltip Text="Refresh">
+            <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="ReloadAsync" />
+        </MudTooltip>
+    </div>
+</div>
+
+<MudPaper Elevation="1" Class="pa-3 mb-3">
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Dense="true" Class="mb-3">@_error</MudAlert>
+    }
+
+    <div class="d-flex align-center" style="gap:12px; flex-wrap:wrap">
+        <MudSelect T="string" @bind-Value="_table" Label="Table" Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:260px; max-width:320px"
+                   Disabled="_tables.Count == 0">
+            @foreach (var group in _tables.GroupBy(t => t.Schema))
+            {
+                <MudSelectItem T="string" Value="@($"header:{group.Key}")" Disabled="true">
+                    <MudText Typo="Typo.overline">@group.Key</MudText>
+                </MudSelectItem>
+                @foreach (var table in group)
+                {
+                    <MudSelectItem T="string" Value="@table.Name">@table.DisplayName</MudSelectItem>
+                }
+            }
+        </MudSelect>
+        <MudTextField T="string" @bind-Value="_recordKey" Label="Record key" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true"
+                      Style="max-width:220px" HelperText="@KeyHelp" />
+        <MudTextField T="string" @bind-Value="_user" Label="User" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Style="max-width:180px" />
+        <MudSelect T="string" @bind-Value="_action" Label="Action" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Style="max-width:160px">
+            <MudSelectItem T="string" Value="@("Added")">Added</MudSelectItem>
+            <MudSelectItem T="string" Value="@("Modified")">Modified</MudSelectItem>
+            <MudSelectItem T="string" Value="@("Deleted")">Deleted</MudSelectItem>
+        </MudSelect>
+        <MudDatePicker @bind-Date="_from" Label="From" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Style="max-width:170px" />
+        <MudDatePicker @bind-Date="_to" Label="To" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Style="max-width:170px" />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Search" OnClick="SearchAsync">Search</MudButton>
+    </div>
+</MudPaper>
+
+<MudDataGrid @ref="_grid" T="AuditLogRow" ServerData="LoadAsync" RowsPerPage="@AuditLogQuery.DefaultPageSize" Filterable="false" SortMode="SortMode.None"
+             Dense="true" Hover="true" Striped="true" Bordered="false" Elevation="1">
+    <Columns>
+        <HierarchyColumn T="AuditLogRow" />
+        <TemplateColumn Title="When" Sortable="false">
+            <CellTemplate>@TenantLocalTime.FormatDateTime(context.Item.Timestamp, _zone)</CellTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Action" Sortable="false">
+            <CellTemplate>
+                <MudChip T="string" Size="Size.Small" Color="@ActionColor(context.Item.Action)">@context.Item.Action</MudChip>
+            </CellTemplate>
+        </TemplateColumn>
+        <PropertyColumn Property="x => x.CreatedBy" Title="User" Sortable="false" />
+        <PropertyColumn Property="x => x.PrimaryKey" Title="Record key" Sortable="false" />
+    </Columns>
+    <ChildRowContent>
+        <div class="pa-3">
+            @if (context.Item.Changes.Count > 0)
+            {
+                <MudSimpleTable Dense="true" Style="max-width:900px">
+                    <thead><tr><th>Field</th><th>Old</th><th>New</th></tr></thead>
+                    <tbody>
+                        @foreach (var change in context.Item.Changes)
+                        {
+                            <tr><td>@change.Field</td><td>@Show(change.Old)</td><td>@Show(change.New)</td></tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            }
+            else if (context.Item.Values.Count > 0)
+            {
+                <MudSimpleTable Dense="true" Style="max-width:900px">
+                    <thead><tr><th>Field</th><th>Value</th></tr></thead>
+                    <tbody>
+                        @foreach (var value in context.Item.Values)
+                        {
+                            <tr><td>@value.Field</td><td>@Show(value.Value)</td></tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            }
+            else
+            {
+                <MudText Typo="Typo.body2" Color="Color.Secondary">Nothing was recorded for this change.</MudText>
+            }
+        </div>
+    </ChildRowContent>
+    <NoRecordsContent>
+        <MudText Class="pa-4">No audit rows found.</MudText>
+    </NoRecordsContent>
+    <PagerContent>
+        <MudDataGridPager T="AuditLogRow" PageSizeOptions="new[] { 25, 50, 100, 200 }" />
+    </PagerContent>
+</MudDataGrid>
+
+@code {
+    private MudDataGrid<AuditLogRow>? _grid;
+    private IReadOnlyList<AuditTableInfo> _tables = [];
+    private string _zone = "UTC";
+
+    private string? _table;
+    private string? _recordKey;
+    private string? _user;
+    private string? _action;
+    private DateTime? _from;
+    private DateTime? _to;
+    private string? _error;
+
+    // The History button of a list opens the log for one record: ?table=DisplayClientAudit&key=5
+    [SupplyParameterFromQuery(Name = "table")]
+    private string? TableQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "key")]
+    private string? KeyQuery { get; set; }
+
+    private string KeyHelp
+    {
+        get
+        {
+            var fields = _tables.FirstOrDefault(t => t.Name == _table)?.KeyFields ?? [];
+            return fields.Count == 1 ? $"{fields[0]}, for example 42" : fields.Count > 1 ? $"JSON of {string.Join(", ", fields)}" : "";
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        _zone = TimeZones.Get(Tenant.TenantId);
+        try
+        {
+            _tables = AuditLogs.Tables();
+        }
+        catch (Exception ex)
+        {
+            _error = $"Failed to load the audit tables: {ex.Message}";
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (_table is null)
+        {
+            _table = _tables.FirstOrDefault(t => t.Name == TableQuery)?.Name ?? _tables.FirstOrDefault()?.Name;
+            _recordKey = KeyQuery;
+        }
+    }
+
+    private async Task<GridData<AuditLogRow>> LoadAsync(GridState<AuditLogRow> state, CancellationToken ct)
+    {
+        if (_table is null || _table.StartsWith("header:"))
+            return new GridData<AuditLogRow> { Items = [], TotalItems = 0 };
+        try
+        {
+            var query = new AuditLogQuery(
+                _table, _recordKey, _user, _action,
+                _from is { } from ? DateOnly.FromDateTime(from) : null,
+                _to is { } to ? DateOnly.FromDateTime(to) : null,
+                state.Page, state.PageSize);
+            var page = await AuditLogs.SearchAsync(query, _zone, ct);
+            _error = null;
+            return new GridData<AuditLogRow> { Items = page.Rows, TotalItems = page.Total };
+        }
+        catch (FidsValidationException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to load the audit log: {ex.Message}", Severity.Error);
+        }
+        return new GridData<AuditLogRow> { Items = [], TotalItems = 0 };
+    }
+
+    private async Task SearchAsync()
+    {
+        if (_grid is null)
+            return;
+        if (_grid.CurrentPage != 0)
+        {
+            _grid.NavigateTo(0);
+            return;
+        }
+        await _grid.ReloadServerData();
+    }
+
+    private Task ReloadAsync() => _grid is null ? Task.CompletedTask : _grid.ReloadServerData();
+
+    private static string Show(string? value) => value ?? "—";
+
+    private static Color ActionColor(string action) => action switch
+    {
+        "Added" => Color.Success,
+        "Deleted" => Color.Error,
+        "Modified" => Color.Warning,
+        _ => Color.Default,
+    };
+}
