@@ -16,7 +16,7 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230105825_RemoveRemarkReference";
+    public override string LastMigrationId => "20261230140000_MoveMessagingTablesToMessagingSchema";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1109,7 +1109,7 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ProcessedAt");
 
-                b.ToTable("InboxMessage", "ops");
+                b.ToTable("InboxMessage", "messaging");
             });
 
         modelBuilder.Entity("Aero.Flight.Domain.Messaging.OutboxMessage", b =>
@@ -1160,7 +1160,7 @@ partial class AeroFlightDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("PublishedAt");
 
-                b.ToTable("OutboxMessage", "ops");
+                b.ToTable("OutboxMessage", "messaging");
             });
 
         modelBuilder.Entity("Aero.Flight.Domain.Metadatas.Aircraft", b =>

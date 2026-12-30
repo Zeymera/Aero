@@ -14,7 +14,7 @@ internal static class FlightRuntimeGrants
     private const string _roleKey = "Tenancy:DatabaseUsers:Flight:Username";
 
     // The schemas of the Flight model, plus public: the sequences and the history table are there.
-    private static readonly string[] _schemas = ["audits", "identity", "metadata", "ops", "public"];
+    private static readonly string[] _schemas = ["audits", "identity", "messaging", "metadata", "ops", "public"];
 
     // One DO block, safe to run again. The values arrive as the transaction settings aero.grant_*
     // (set_config below), never inside the SQL text, and every name is formatted with %I.

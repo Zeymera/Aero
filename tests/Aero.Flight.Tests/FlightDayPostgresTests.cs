@@ -51,7 +51,7 @@ public class FlightDayPostgresTests
 
         Assert.Equal(1, await CountAsync(db, "SELECT count(*) AS \"Value\" FROM ops.\"ArrivalFlight\" WHERE \"FlightDate\" = '2026-12-16' AND \"Sta\" = '2026-12-15 23:15Z'"));
         Assert.Equal(3, await CountAsync(db, "SELECT count(*) AS \"Value\" FROM ops.\"DepartureFlight\" WHERE \"FlightNumber\" = 'TK 200' AND \"FlightDate\" = (\"Std\" AT TIME ZONE 'UTC')::date + 1"));
-        Assert.Equal(0, await CountAsync(db, "SELECT count(*) AS \"Value\" FROM ops.\"OutboxMessage\""));
+        Assert.Equal(0, await CountAsync(db, "SELECT count(*) AS \"Value\" FROM messaging.\"OutboxMessage\""));
     }
 
     [Fact]

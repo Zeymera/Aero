@@ -44,7 +44,7 @@ internal static class TenantQuartzRunner
             _ => throw new ArgumentOutOfRangeException(nameof(target)),
         };
 
-        var sql = $"SELECT \"Id\" FROM ops.\"{table}\" WHERE \"{pendingColumn}\" IS NULL "
+        var sql = $"SELECT \"Id\" FROM messaging.\"{table}\" WHERE \"{pendingColumn}\" IS NULL "
                 + $"ORDER BY \"Id\" LIMIT {batchSize} FOR UPDATE SKIP LOCKED";
         return db.Database.SqlQueryRaw<long>(sql).ToListAsync(ct);
     }

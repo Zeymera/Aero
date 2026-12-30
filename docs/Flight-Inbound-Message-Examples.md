@@ -105,7 +105,7 @@ There is no `atd`: the departure actual time is calculated (take-off, else off b
 ### If nothing shows up
 
 - No `tenant` header, or an unknown tenant: the message goes to the dead-letter queue.
-- A code the database does not have: look at `LastError` in `ops."InboxMessage"`.
+- A code the database does not have: look at `LastError` in `messaging."InboxMessage"`.
 - A create for a flight number that already exists on that day: only a warning in the Flight API log.
 
 The older examples further down use codes that may not exist in your database (for example airline `BA`).
@@ -114,7 +114,7 @@ The older examples further down use codes that may not exist in your database (f
 
 ## What happens to a message that fails
 
-The inbox (`ops."InboxMessage"`) marks a failed message as processed, with `Attempts` and `LastError`; it is not tried
+The inbox (`messaging."InboxMessage"`) marks a failed message as processed, with `Attempts` and `LastError`; it is not tried
 again and the cleanup job deletes it after 7 days. That covers a routing key nothing processes (today `schedule.*.received`,
 `mvt.received` and `ldm.received`), a payload that cannot be read and a change the database refuses. A transient database
 error (lost connection, deadlock, serialization failure) leaves the message pending: the run stops there and the next one
