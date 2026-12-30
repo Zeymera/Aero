@@ -1,14 +1,27 @@
 # Aero
 
-Airport operational database and flight information system. Several .NET services share one tenant
-catalog and talk to each other through RabbitMQ and a gateway.
+[![Build & Deploy](https://github.com/hayriozler/Aero/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/hayriozler/Aero/actions/workflows/deploy.yml)
+
+Aero is an airport operational database (AODB) and flight information system for small and mid-size airports.
+Several .NET services share one tenant catalog and talk to each other through RabbitMQ and a gateway.
+
+- **Flight**: the operations desk. Flights, resources, resource planning on a Gantt chart, rules, status rules and
+  CSV import and export (see `docs/flight-status-rules.md`, `docs/auto-set.md`, `docs/flight-csv-import-export.md`).
+- **FIDS**: flight information display boards and the screen designs they show. It gets its flight data from Flight
+  over RabbitMQ (see `docs/flight-dataset-messaging.md`).
+- **Scanner**: baggage handling, with a handheld app, a web app and baggage events from parsed messages.
+- **TextMessageParser**: reads IATA text messages (for example baggage messages) and publishes what it parsed.
+- **Gateway**: a YARP reverse proxy in front of the APIs.
+- **Tenancy**: multi-tenant, one database per airport, found through a shared tenant catalog.
+
+Built with .NET and Aspire, Blazor with MudBlazor, PostgreSQL and RabbitMQ. Deployment is described in `docs/deploy.md`.
 
 ## Layout
 
 ```
 Aero.slnx  global.json  Directory.Build.props  Directory.Packages.props
 .config/dotnet-tools.json      dotnet-ef (run `dotnet tool restore`)
-.github/workflows/ci.yml
+.github/workflows/deploy.yml
 docs/                          architecture notes, message examples, review notes
 src/
   Aspire/        Aero.AppHost, Aero.ServiceDefaults
