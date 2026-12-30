@@ -1,0 +1,111 @@
+using Aero.Fids.Application.Persistence;
+using Aero.Fids.Domain.Settings;
+using Microsoft.EntityFrameworkCore;
+
+namespace Aero.Fids.Tests;
+
+// The counter wording is written to the database: Turkish for an airport that has it, and the Arabic defaults that still have the former wording.
+// The former wording is written in parts so that no source file carries it.
+public class CounterTextTranslationsTests
+{
+    private static readonly CancellationToken _ct = TestContext.Current.CancellationToken;
+    private static readonly string _former = string.Concat("Check", "-in");
+
+    private static async Task<IFidsDbContext> DatabaseAsync(bool turkish = true)
+    {
+        var db = new InMemoryFidsFactory().Create(InMemoryFidsFactory.ConnectionString);
+        db.ScreenLanguageSet.Add(ScreenLanguage.Create("ar", "العربية", true));
+        if (turkish)
+            db.ScreenLanguageSet.Add(ScreenLanguage.Create("tr", "Türkçe", false));
+        await db.SaveChangesAsync(_ct);
+        return db;
+    }
+
+    private static async Task<Dictionary<string, ScreenTranslation>> RowsAsync(IFidsDbContext db, string language) =>
+        (await db.ScreenTranslationSet.Where(t => t.LanguageCode == language).ToListAsync(_ct)).ToDictionary(t => t.Key);
+
+    [Fact]
+    public async Task A_missing_Turkish_row_is_added_for_every_changed_text()
+    {
+        using var db = await DatabaseAsync();
+
+        await CounterTextTranslations.MigrateAsync(db, _ct);
+
+        var rows = await RowsAsync(db, "tr");
+        Assert.Equal(CounterTextTranslations.TurkishTexts.Count, rows.Count);
+        Assert.Equal("Gişe açık", rows["COUNTER_OPEN"].Text);
+        Assert.Equal("Gişe", rows["TITLE_COUNTER"].Text);
+        Assert.Equal("Bagaj yalnızca gişede kabul edilir.", rows["BELT_FOOT_DEPARTURE"].Text);
+        Assert.Contains("Gişe, kalkıştan 60 dakika önce kapanır.", rows["FOOT_DEPARTURES"].Text);
+    }
+
+    [Fact]
+    public async Task A_Turkish_row_with_the_former_wording_is_replaced_and_stays_hidden()
+    {
+        using var db = await DatabaseAsync();
+        db.ScreenTranslationSet.Add(ScreenTranslation.Create("tr", "TITLE_COUNTER", _former));
+        db.ScreenTranslationSet.Add(ScreenTranslation.Create("tr", "COL_COUNTER", _former.Replace("-", string.Empty).ToUpperInvariant()));
+        db.ScreenTranslationSet.Add(ScreenTranslation.Create("tr", "BELT_FOOT_DEPARTURE", "Bagaj yalnızca check in gişesinde kabul edilir.", isHidden: true));
+        db.ScreenTranslationSet.Add(ScreenTranslation.Create("tr", "COUNTER_OPEN", "Counter open"));
+        await db.SaveChangesAsync(_ct);
+
+        await CounterTextTranslations.MigrateAsync(db, _ct);
+
+        var rows = await RowsAsync(db, "tr");
+        Assert.Equal("Gişe", rows["TITLE_COUNTER"].Text);
+        Assert.Equal("Gişe", rows["COL_COUNTER"].Text);
+        Assert.Equal("Gişe açık", rows["COUNTER_OPEN"].Text);
+        Assert.Equal(("Bagaj yalnızca gişede kabul edilir.", true), (rows["BELT_FOOT_DEPARTURE"].Text, rows["BELT_FOOT_DEPARTURE"].IsHidden));
+    }
+
+    [Fact]
+    public async Task A_Turkish_text_the_admin_wrote_is_kept()
+    {
+        using var db = await DatabaseAsync();
+        db.ScreenTranslationSet.Add(ScreenTranslation.Create("tr", "TITLE_COUNTER", "Kontuar"));
+        await db.SaveChangesAsync(_ct);
+
+        await CounterTextTranslations.MigrateAsync(db, _ct);
+
+        Assert.Equal("Kontuar", (await RowsAsync(db, "tr"))["TITLE_COUNTER"].Text);
+    }
+
+    [Fact]
+    public async Task Without_Turkish_nothing_is_created()
+    {
+        using var db = await DatabaseAsync(turkish: false);
+
+        Assert.Equal(0, await CounterTextTranslations.MigrateAsync(db, _ct));
+
+        Assert.Empty(await db.ScreenTranslationSet.ToListAsync(_ct));
+        Assert.DoesNotContain(await db.ScreenLanguageSet.ToListAsync(_ct), l => l.Code == "tr");
+    }
+
+    [Fact]
+    public async Task Running_it_again_changes_nothing()
+    {
+        using var db = await DatabaseAsync();
+        db.ScreenTranslationSet.Add(ScreenTranslation.Create("tr", "TITLE_COUNTER", _former));
+        await db.SaveChangesAsync(_ct);
+        Assert.True(await CounterTextTranslations.MigrateAsync(db, _ct) > 0);
+
+        Assert.Equal(0, await CounterTextTranslations.MigrateAsync(db, _ct));
+    }
+
+    [Fact]
+    public async Task The_former_Arabic_defaults_are_replaced_and_an_admin_text_is_kept()
+    {
+        using var db = await DatabaseAsync();
+        db.ScreenTranslationSet.Add(ScreenTranslation.Create("ar", "FOOT_DEPARTURES", "يرجى تجهيز جواز السفر وبطاقة الصعود. يُغلق تسجيل السفر قبل الإقلاع بـ 60 دقيقة."));
+        db.ScreenTranslationSet.Add(ScreenTranslation.Create("ar", "BELT_FOOT_DEPARTURE", "نص كتبه المسؤول", isHidden: true));
+        await db.SaveChangesAsync(_ct);
+
+        await CounterTextTranslations.MigrateAsync(db, _ct);
+
+        var arabic = BuiltInLanguages.All.Single(l => l.Code == "ar").Texts;
+        var rows = await RowsAsync(db, "ar");
+        Assert.Equal(arabic["FOOT_DEPARTURES"], rows["FOOT_DEPARTURES"].Text);
+        Assert.Contains("الكاونتر", rows["FOOT_DEPARTURES"].Text);
+        Assert.Equal(("نص كتبه المسؤول", true), (rows["BELT_FOOT_DEPARTURE"].Text, rows["BELT_FOOT_DEPARTURE"].IsHidden));
+    }
+}

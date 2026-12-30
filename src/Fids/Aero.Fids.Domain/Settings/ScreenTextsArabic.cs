@@ -44,7 +44,7 @@ internal static class ScreenTextsArabic
         ["COL_REMARKS"] = "الملاحظات",
         ["EMPTY_DEPARTURES"] = "لا توجد رحلات مغادرة مجدولة.",
         ["EMPTY_ARRIVALS"] = "لا توجد رحلات قادمة مجدولة.",
-        ["FOOT_DEPARTURES"] = "يرجى تجهيز جواز السفر وبطاقة الصعود. يُغلق تسجيل السفر قبل الإقلاع بـ 60 دقيقة.",
+        ["FOOT_DEPARTURES"] = "يرجى تجهيز جواز السفر وبطاقة الصعود. يُغلق الكاونتر قبل الإقلاع بـ 60 دقيقة.",
         ["FOOT_ARRIVALS"] = "أهلاً وسهلاً. استلام الأمتعة والمخرج في صالة الوصول.",
 
         ["COUNTER_CLOSED"] = "الكاونتر مغلق",
@@ -70,7 +70,7 @@ internal static class ScreenTextsArabic
         ["BELT_LATER_ARRIVAL"] = "التالي على هذا السير",
         ["BELT_LATER_DEPARTURE"] = "لاحقاً على هذا السير",
         ["BELT_FOOT_ARRIVAL"] = "يرجى إبلاغ مكتب خدمات الأمتعة عن الأمتعة المفقودة أو المتضررة.",
-        ["BELT_FOOT_DEPARTURE"] = "تُقبل الأمتعة عند تسجيل السفر فقط.",
+        ["BELT_FOOT_DEPARTURE"] = "تُقبل الأمتعة عند الكاونتر فقط.",
 
         ["TITLE_FLIGHTS"] = "معلومات الرحلات",
         ["CONNECTING_TITLE"] = "جارٍ الاتصال",
