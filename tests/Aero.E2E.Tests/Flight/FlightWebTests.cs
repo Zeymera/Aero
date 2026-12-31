@@ -117,6 +117,37 @@ public sealed class FlightWebTests(BrowserFixture browser) : E2ETestBase(browser
         await Expect(detail.OnBlockDate).ToHaveValueAsync("");
     }
 
+    [E2EFact]
+    public async Task On_block_time_earlier_than_now_is_saved_when_the_flight_date_is_tomorrow()
+    {
+        // Flight date tomorrow; the time is 30 minutes ago, so it is today's time and must not be refused as "in the future".
+        var flight = await FlightApi.CreateArrivalAsync(utcHour: 12, dayOffset: 1);
+        var earlier = DateTime.UtcNow.AddMinutes(-30);
+        var time = earlier.ToString("HH:mm");
+        var expectedDate = earlier.Date;
+
+        await Login.LoginAsync(E2EEnvironment.FlightAdmin);
+        var detail = new FlightDetailPage(Page);
+        await detail.GotoAsync("arrival", flight.Id);
+
+        await detail.OnBlockTime.FillAsync(time);
+        await detail.OnBlockTime.PressAsync("Tab");
+        await detail.SaveAsync();
+        await Expect(Page.GetByText("cannot be in the future")).ToHaveCountAsync(0);
+
+        await Page.ReloadAsync();
+        await Page.WaitForBlazorAsync();
+        await detail.OnBlockTime.WaitForAsync();
+        await Expect(detail.OnBlockTime).ToHaveValueAsync(time);
+        var shown = await detail.OnBlockDate.InputValueAsync();
+        Assert.NotEqual(await detail.FlightDate.InputValueAsync(), shown);
+        Assert.Equal(expectedDate.ToString("dd/MM/yyyy"), shown);
+
+        // Headed run for a person watching: keep the result on screen for a few seconds.
+        if (E2EEnvironment.Headed)
+            await Page.WaitForTimeoutAsync(5000);
+    }
+
     private static IPageAssertions Expect(IPage page) => Assertions.Expect(page);
 
     private static ILocatorAssertions Expect(ILocator locator) => Assertions.Expect(locator);

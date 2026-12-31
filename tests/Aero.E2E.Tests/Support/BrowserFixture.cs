@@ -16,7 +16,7 @@ public sealed class BrowserFixture : IAsyncLifetime
             return;
 
         _playwright = await Playwright.CreateAsync();
-        Browser = await _playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = !E2EEnvironment.Headed });
+        Browser = await _playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = !E2EEnvironment.Headed, SlowMo = E2EEnvironment.Headed ? 400 : null });
     }
 
     public async ValueTask DisposeAsync()

@@ -49,6 +49,6 @@ public static class FlightTimeRules
     {
         foreach (var (name, value) in times)
             if (value is { } v && v > now + FutureTolerance)
-                errors.Add($"{name} cannot be in the future.");
+                errors.Add($"{name} cannot be in the future ({v.UtcDateTime:yyyy-MM-dd HH:mm} UTC, now is {now.UtcDateTime:yyyy-MM-dd HH:mm} UTC).");
     }
 }

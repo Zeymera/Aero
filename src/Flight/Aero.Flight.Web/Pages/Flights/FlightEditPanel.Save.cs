@@ -199,11 +199,11 @@ public partial class FlightEditPanel
 
         var missingTime = new List<string>();
         var eta = ResolvePair("ETA", _model.EtaDate, _model.EtaTime, d => _model.EtaDate = d, missingTime);
-        var touchDown = ResolvePair("Touchdown", _model.TouchDownDate, _model.TouchDownTime, d => _model.TouchDownDate = d, missingTime);
-        var onBlock = ResolvePair("On block", _model.OnBlockDate, _model.OnBlockTime, d => _model.OnBlockDate = d, missingTime);
+        var touchDown = ResolvePair("Touchdown", _model.TouchDownDate, _model.TouchDownTime, d => _model.TouchDownDate = d, missingTime, actual: true);
+        var onBlock = ResolvePair("On block", _model.OnBlockDate, _model.OnBlockTime, d => _model.OnBlockDate = d, missingTime, actual: true);
         var etd = ResolvePair("ETD", _model.EtdDate, _model.EtdTime, d => _model.EtdDate = d, missingTime);
-        var offBlock = ResolvePair("Off block", _model.OffBlockDate, _model.OffBlockTime, d => _model.OffBlockDate = d, missingTime);
-        var takeOff = ResolvePair("Take-off", _model.TakeOffDate, _model.TakeOffTime, d => _model.TakeOffDate = d, missingTime);
+        var offBlock = ResolvePair("Off block", _model.OffBlockDate, _model.OffBlockTime, d => _model.OffBlockDate = d, missingTime, actual: true);
+        var takeOff = ResolvePair("Take-off", _model.TakeOffDate, _model.TakeOffTime, d => _model.TakeOffDate = d, missingTime, actual: true);
         if (missingTime.Count > 0)
         {
             Snackbar.Add($"Not saved: enter a time for {string.Join(", ", missingTime)} or clear the date.", Severity.Error);
@@ -472,6 +472,8 @@ public partial class FlightEditPanel
 
     private DateTime FlightDay => _flightDate.ToDateTime(TimeOnly.MinValue);
 
+    private DateTime ActualDay(TimeSpan time) => LocalDateTimePair.DefaultDay(time, FlightDay, _timeZoneManager, TimeProvider.System.GetUtcNow());
+
     private void ClearTouchDown()
     {
         (_model.TouchDownDate, _model.TouchDownTime) = (null, null);
@@ -495,7 +497,7 @@ public partial class FlightEditPanel
     {
         _model.OnBlockTime = value;
         if (value is not null)
-            _model.OnBlockDate ??= FlightDay;
+            _model.OnBlockDate ??= ActualDay(value.Value);
         _clearOnBlock = false;
     }
 
@@ -510,7 +512,7 @@ public partial class FlightEditPanel
     {
         _model.TouchDownTime = value;
         if (value is not null)
-            _model.TouchDownDate ??= FlightDay;
+            _model.TouchDownDate ??= ActualDay(value.Value);
         _clearTouchDown = false;
         _touchDownError = null;
     }
@@ -525,7 +527,7 @@ public partial class FlightEditPanel
     {
         _model.TakeOffTime = value;
         if (value is not null)
-            _model.TakeOffDate ??= FlightDay;
+            _model.TakeOffDate ??= ActualDay(value.Value);
         _takeOffError = null;
     }
 
@@ -547,7 +549,7 @@ public partial class FlightEditPanel
     {
         _model.OffBlockTime = value;
         if (value is not null)
-            _model.OffBlockDate ??= FlightDay;
+            _model.OffBlockDate ??= ActualDay(value.Value);
     }
 
     private (DateTime? Date, TimeSpan? Time) ToLocalPair(DateTimeOffset? utc)
@@ -559,9 +561,9 @@ public partial class FlightEditPanel
         return (local.Date, local.TimeOfDay);
     }
 
-    private DateTimeOffset? ResolvePair(string label, DateTime? date, TimeSpan? time, Action<DateTime?> setDate, List<string> missingTime)
+    private DateTimeOffset? ResolvePair(string label, DateTime? date, TimeSpan? time, Action<DateTime?> setDate, List<string> missingTime, bool actual = false)
     {
-        var result = LocalDateTimePair.Resolve(date, time, FlightDay, _timeZoneManager);
+        var result = LocalDateTimePair.Resolve(date, time, FlightDay, _timeZoneManager, actual ? TimeProvider.System.GetUtcNow() : null);
         if (result.Outcome == LocalDateTimePair.Outcome.TimeMissing)
             missingTime.Add(label);
         else if (result.Outcome == LocalDateTimePair.Outcome.DateDefaulted)

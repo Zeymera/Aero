@@ -13,8 +13,8 @@ public static class FlightApi
     /// <summary>A flight number nobody used in this stack yet ("TK 4831"). Flight number + date must be unique per direction.</summary>
     public static string NewFlightNumber(string prefix = "TK") => $"{prefix} {Random.Shared.Next(1000, 9999)}";
 
-    /// <summary>Creates an arrival of Turkish Airlines (THY) from Istanbul scheduled today at the given UTC hour. Returns its id and number.</summary>
-    public static async Task<CreatedFlight> CreateArrivalAsync(string? flightNumber = null, int utcHour = 12)
+    /// <summary>Creates an arrival of Turkish Airlines (THY) from Istanbul scheduled at the given UTC hour, today or dayOffset days later. Returns its id and number.</summary>
+    public static async Task<CreatedFlight> CreateArrivalAsync(string? flightNumber = null, int utcHour = 12, int dayOffset = 0)
     {
         flightNumber ??= NewFlightNumber();
         using var http = new HttpClient { BaseAddress = new Uri(Environment.GetEnvironmentVariable("AERO_E2E_GATEWAY_URL")!) };
@@ -27,7 +27,7 @@ public static class FlightApi
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         // The tenant is in UTC (ZMA), so "today at 12:00 UTC" is the flight date of today.
-        var sta = new DateTimeOffset(DateTime.UtcNow.Date.AddHours(utcHour), TimeSpan.Zero);
+        var sta = new DateTimeOffset(DateTime.UtcNow.Date.AddDays(dayOffset).AddHours(utcHour), TimeSpan.Zero);
         var response = await http.PostAsJsonAsync($"{tenantPath}/flights/arrivals",
             new { airlineCode = "THY", flightNumber, sta, originAirportCode = "IST", flightTypeCode = "J" });
         if (!response.IsSuccessStatusCode)
